@@ -437,6 +437,7 @@
                         <DataGridTextColumn Header="{loc:Translate '확장자'}" Binding="{Binding Extension}" Width="84" />
                         <DataGridTextColumn Header="{loc:Translate '마지막 기록'}" Binding="{Binding LastSeenText}" Width="150" />
                         <DataGridTextColumn Header="{loc:Translate '횟수'}" Binding="{Binding CountText}" Width="76" />
+                        <DataGridTextColumn Header="{loc:Translate '출처'}" Binding="{Binding SourceSummaryText}" Width="132" />
                         <DataGridTextColumn Header="{loc:Translate '상태'}" Binding="{Binding ExistsText}" Width="104" />
                     </DataGrid.Columns>
                 </DataGrid>

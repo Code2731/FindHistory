@@ -10,7 +10,9 @@ public sealed record RecentItemCandidate(
     string ItemKind,
     string SourceLinkPath,
     DateTimeOffset LinkWriteTime,
-    bool Exists);
+    bool Exists,
+    CollectionSource Source = CollectionSource.Recent,
+    RecordConfidence Confidence = RecordConfidence.Exact);
 
 public sealed record RecentItem(
     long Id,
@@ -23,13 +25,20 @@ public sealed record RecentItem(
     DateTimeOffset LastSeen,
     int OpenCount,
     bool Exists,
-    bool IsEstimatedHistory = false)
+    bool IsEstimatedHistory = false,
+    CollectionSource Source = CollectionSource.Recent,
+    RecordConfidence Confidence = RecordConfidence.Exact)
 {
     public string LastSeenText => LastSeen.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
     public string FolderGroupName => FolderGrouping.GetFolderName(TargetPath);
     public string ItemKindText => LocalizationManager.Instance.Translate(ItemKind);
     public string CountText => LocalizationManager.Instance.Format("{0:N0}회", "{0:N0} opens", OpenCount);
     public string ExistsText => Exists ? string.Empty : LocalizationManager.Instance.Translate("찾을 수 없음");
+    public string SourceText => Source.DisplayName();
+    public string ConfidenceText => Confidence.DisplayName();
+    public string SourceSummaryText => Confidence == RecordConfidence.Estimated
+        ? $"{SourceText} · {ConfidenceText}"
+        : SourceText;
 }
 
 public sealed record HistoryStats(long UniqueItems, long TotalOpenCount);

@@ -17,9 +17,13 @@ public sealed record HistoryExportItem(
     DateTimeOffset LastLinkWriteUtc,
     int OpenCount,
     bool Exists,
-    IReadOnlyList<HistoryExportEvent> Events);
+    IReadOnlyList<HistoryExportEvent> Events,
+    string CollectionSource = "recent",
+    string Confidence = "exact");
 
 public sealed record HistoryExportEvent(
     DateTimeOffset OpenedUtc,
     string SourceLinkPath,
-    bool IsEstimated);
+    bool IsEstimated,
+    string CollectionSource = "recent",
+    string Confidence = "exact");

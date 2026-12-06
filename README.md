@@ -32,6 +32,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
+- 항목별 수집원(최근 항목·Jump List·최근 문서)과 정확·추정 신뢰도를 표시하고 내보내기
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
 - 파일명과 전체 경로 검색, 여러 검색어 조합, `*`/`?` 와일드카드 지원
@@ -77,6 +78,12 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 이전 버전 DB를 처음 열 때 기존 `last_seen` 값은 날짜 이벤트로 이관되며 **추정 기록**으로 표시됩니다.
 
 날짜 이력을 최대한 정확하게 남기려면 **Windows 로그인 시 백그라운드 실행**을 켜 두는 것을 권장합니다.
+
+### 수집원과 신뢰도
+
+각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List), `recentdocs`(최근 문서 MRU)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 최근 문서 > Jump List).
+
+신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. 기존 DB는 처음 열 때 스키마 버전 3으로 자동 이관됩니다.
 
 ### 파일 존재 상태
 
@@ -253,6 +260,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
 - Saves recording pause and excluded-folder settings across restarts
 - Tracks how often an item reappears and when it was last seen
+- Shows each item's collection source (Recent Items, Jump List, or recent documents) and exact/estimated confidence, including in CSV and JSON exports
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
 - Searches file names and full paths with multiple terms and `*`/`?` wildcards
@@ -299,6 +307,12 @@ Date history is subject to limitations in the Windows Recent Items source:
 - When an older FindHistory database is upgraded, each existing `last_seen` value is migrated as an **estimated event**.
 
 For the most accurate date history, enable **background startup at Windows sign-in**.
+
+### Collection source and confidence
+
+Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), and `recentdocs` (the recent-documents MRU). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > recent documents > Jump List).
+
+Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Existing databases are migrated to schema version 3 automatically.
 
 ### Project groups
 

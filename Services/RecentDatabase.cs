@@ -9,7 +9,7 @@ namespace FindHistory.Services;
 
 public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 {
-    private const int CurrentSchemaVersion = 2;
+    private const int CurrentSchemaVersion = 3;
     private const int MaximumActivitySqlBuckets = 366;
     private string _connectionString;
     private string _databasePath;
@@ -23,10 +23,11 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
     private const string UpsertSql = """
         INSERT INTO recent_items (
             target_path, display_name, extension, item_kind, source_link_path,
-            first_seen_utc, last_seen_utc, last_link_write_utc, open_count, exists_flag)
+            first_seen_utc, last_seen_utc, last_link_write_utc, open_count, exists_flag,
+            collection_source, confidence)
         VALUES (
             $targetPath, $displayName, $extension, $itemKind, $sourceLinkPath,
-            $seenUtc, $seenUtc, $linkWriteUtc, 1, $exists)
+            $seenUtc, $seenUtc, $linkWriteUtc, 1, $exists, $collectionSource, $confidence)
         ON CONFLICT(target_path) DO UPDATE SET
             display_name = excluded.display_name,
             extension = excluded.extension,
@@ -41,6 +42,15 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             last_link_write_utc = CASE
                 WHEN excluded.last_link_write_utc > recent_items.last_link_write_utc
                 THEN excluded.last_link_write_utc ELSE recent_items.last_link_write_utc END,
+            collection_source = CASE
+                WHEN (CASE excluded.collection_source
+                          WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END) >=
+                     (CASE recent_items.collection_source
+                          WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END)
+                THEN excluded.collection_source ELSE recent_items.collection_source END,
+            confidence = CASE
+                WHEN recent_items.confidence = 'exact' OR excluded.confidence = 'exact'
+                THEN 'exact' ELSE 'estimated' END,
             exists_flag = excluded.exists_flag
         RETURNING id;
         """;
@@ -174,7 +184,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 last_seen_utc       TEXT NOT NULL,
                 last_link_write_utc TEXT NOT NULL,
                 open_count          INTEGER NOT NULL DEFAULT 1,
-                exists_flag         INTEGER NOT NULL DEFAULT 1
+                exists_flag         INTEGER NOT NULL DEFAULT 1,
+                collection_source   TEXT NOT NULL DEFAULT 'recent',
+                confidence          TEXT NOT NULL DEFAULT 'exact'
             );
 
             CREATE INDEX IF NOT EXISTS ix_recent_items_last_seen
@@ -189,6 +201,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 recent_item_id     INTEGER NOT NULL,
                 opened_utc         TEXT NOT NULL,
                 source_link_path   TEXT NOT NULL,
+                collection_source  TEXT NOT NULL DEFAULT 'recent',
                 is_estimated       INTEGER NOT NULL DEFAULT 0,
                 UNIQUE(recent_item_id, opened_utc),
                 FOREIGN KEY(recent_item_id) REFERENCES recent_items(id) ON DELETE CASCADE
@@ -251,32 +264,112 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
 
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await using var migration = connection.CreateCommand();
-        migration.Transaction = (SqliteTransaction)transaction;
-        migration.CommandText = """
-            INSERT OR IGNORE INTO open_events (
-                recent_item_id, opened_utc, source_link_path, is_estimated)
-            SELECT id, last_seen_utc, source_link_path, 1
-            FROM recent_items;
+        var sqliteTransaction = (SqliteTransaction)transaction;
+        if (version < 2)
+        {
+            await using var migration = connection.CreateCommand();
+            migration.Transaction = sqliteTransaction;
+            migration.CommandText = """
+                INSERT OR IGNORE INTO open_events (
+                    recent_item_id, opened_utc, source_link_path, is_estimated)
+                SELECT id, last_seen_utc, source_link_path, 1
+                FROM recent_items;
 
-            INSERT OR IGNORE INTO history_stats (
-                id, unique_items, total_open_count, stored_events, estimated_events)
-            SELECT 1,
-                   COUNT(*),
-                   COALESCE(SUM(open_count), 0),
-                   (SELECT COUNT(*) FROM open_events),
-                   (SELECT COUNT(*) FROM open_events WHERE is_estimated = 1)
-            FROM recent_items;
+                INSERT OR IGNORE INTO history_stats (
+                    id, unique_items, total_open_count, stored_events, estimated_events)
+                SELECT 1,
+                       COUNT(*),
+                       COALESCE(SUM(open_count), 0),
+                       (SELECT COUNT(*) FROM open_events),
+                       (SELECT COUNT(*) FROM open_events WHERE is_estimated = 1)
+                FROM recent_items;
 
-            UPDATE history_stats
-            SET stored_events = (SELECT COUNT(*) FROM open_events),
-                estimated_events = (SELECT COUNT(*) FROM open_events WHERE is_estimated = 1)
-            WHERE id = 1;
+                UPDATE history_stats
+                SET stored_events = (SELECT COUNT(*) FROM open_events),
+                    estimated_events = (SELECT COUNT(*) FROM open_events WHERE is_estimated = 1)
+                WHERE id = 1;
 
-            PRAGMA user_version = 2;
-            """;
-        await migration.ExecuteNonQueryAsync(cancellationToken);
+                PRAGMA user_version = 2;
+                """;
+            await migration.ExecuteNonQueryAsync(cancellationToken);
+        }
+        if (version < 3)
+        {
+            await EnsureColumnAsync(connection, sqliteTransaction, "recent_items", "collection_source",
+                "ALTER TABLE recent_items ADD COLUMN collection_source TEXT NOT NULL DEFAULT 'recent';",
+                cancellationToken);
+            await EnsureColumnAsync(connection, sqliteTransaction, "recent_items", "confidence",
+                "ALTER TABLE recent_items ADD COLUMN confidence TEXT NOT NULL DEFAULT 'exact';",
+                cancellationToken);
+            await EnsureColumnAsync(connection, sqliteTransaction, "open_events", "collection_source",
+                "ALTER TABLE open_events ADD COLUMN collection_source TEXT NOT NULL DEFAULT 'recent';",
+                cancellationToken);
+
+            await using var sourceMigration = connection.CreateCommand();
+            sourceMigration.Transaction = sqliteTransaction;
+            sourceMigration.CommandText = """
+                CREATE INDEX IF NOT EXISTS ix_recent_items_source_last_seen
+                    ON recent_items(collection_source, last_seen_utc DESC);
+
+                UPDATE recent_items
+                SET confidence = 'estimated'
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM open_events
+                    WHERE open_events.recent_item_id = recent_items.id
+                      AND open_events.is_estimated = 0
+                );
+
+                UPDATE recent_items
+                SET collection_source = 'recent'
+                WHERE collection_source NOT IN ('recent', 'jumplist', 'recentdocs');
+
+                UPDATE open_events
+                SET collection_source = 'recent'
+                WHERE collection_source NOT IN ('recent', 'jumplist', 'recentdocs');
+
+                PRAGMA user_version = 3;
+                """;
+            await sourceMigration.ExecuteNonQueryAsync(cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static async Task EnsureColumnAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string tableName,
+        string columnName,
+        string addColumnSql,
+        CancellationToken cancellationToken)
+    {
+        var exists = false;
+        await using (var infoCommand = connection.CreateCommand())
+        {
+            infoCommand.Transaction = transaction;
+            infoCommand.CommandText = $"PRAGMA table_info({tableName});";
+            await using var reader = await infoCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                if (!string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                exists = true;
+                break;
+            }
+        }
+
+        if (exists)
+        {
+            return;
+        }
+
+        await using var alterCommand = connection.CreateCommand();
+        alterCommand.Transaction = transaction;
+        alterCommand.CommandText = addColumnSql;
+        await alterCommand.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private static async Task EnsureEventStatsSchemaAsync(
@@ -608,7 +701,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     SELECT r.id, r.target_path, r.display_name, r.extension, r.item_kind,
                            r.source_link_path, r.first_seen_utc, r.last_seen_utc,
                            r.last_link_write_utc, r.open_count, r.exists_flag,
-                           e.opened_utc, e.source_link_path, e.is_estimated
+                           e.opened_utc, e.source_link_path, e.is_estimated,
+                           r.collection_source, r.confidence, e.collection_source
                     FROM recent_items AS r
                     {eventJoin}
                     {itemFilter}
@@ -649,7 +743,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             64 * 1024, leaveOpen: true);
         await writer.WriteLineAsync(
             "ItemId,TargetPath,DisplayName,Extension,ItemKind,SourceLinkPath,FirstSeenUtc,LastSeenUtc," +
-            "LastLinkWriteUtc,OpenCount,Exists,EventOpenedUtc,EventSourceLinkPath,EventIsEstimated");
+            "LastLinkWriteUtc,OpenCount,Exists,ItemCollectionSource,ItemConfidence," +
+            "EventOpenedUtc,EventSourceLinkPath,EventIsEstimated,EventCollectionSource,EventConfidence");
         while (await reader.ReadAsync(cancellationToken))
         {
             var itemValues = new string[]
@@ -659,14 +754,18 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 CsvCell(reader.GetString(4)), CsvCell(reader.GetString(5)), CsvCell(reader.GetString(6)),
                 CsvCell(reader.GetString(7)), CsvCell(reader.GetString(8)),
                 reader.GetInt32(9).ToString(CultureInfo.InvariantCulture),
-                reader.GetInt32(10) == 1 ? "true" : "false"
+                reader.GetInt32(10) == 1 ? "true" : "false",
+                CsvCell(reader.IsDBNull(14) ? "recent" : reader.GetString(14)),
+                CsvCell(reader.IsDBNull(15) ? "exact" : reader.GetString(15))
             };
             var eventValues = reader.IsDBNull(11)
-                ? new[] { "", "", "" }
+                ? new[] { "", "", "", "", "" }
                 : new[]
                 {
                     CsvCell(reader.GetString(11)), CsvCell(reader.GetString(12)),
-                    reader.GetInt32(13) == 1 ? "true" : "false"
+                    reader.GetInt32(13) == 1 ? "true" : "false",
+                    CsvCell(reader.IsDBNull(16) ? "recent" : reader.GetString(16)),
+                    reader.GetInt32(13) == 1 ? "estimated" : "exact"
                 };
             await writer.WriteLineAsync(string.Join(",", itemValues.Concat(eventValues)));
         }
@@ -713,14 +812,19 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     itemId, reader.GetString(1), reader.GetString(2), reader.GetString(3),
                     reader.GetString(4), reader.GetString(5), ParseExportDate(reader.GetString(6)),
                     ParseExportDate(reader.GetString(7)), ParseExportDate(reader.GetString(8)),
-                    reader.GetInt32(9), reader.GetInt32(10) == 1, []);
+                    reader.GetInt32(9), reader.GetInt32(10) == 1, [],
+                    reader.IsDBNull(14) ? "recent" : reader.GetString(14),
+                    reader.IsDBNull(15) ? "exact" : reader.GetString(15));
                 currentEvents = [];
             }
 
             if (!reader.IsDBNull(11))
             {
+                var isEstimated = reader.GetInt32(13) == 1;
                 currentEvents!.Add(new HistoryExportEvent(
-                    ParseExportDate(reader.GetString(11)), reader.GetString(12), reader.GetInt32(13) == 1));
+                    ParseExportDate(reader.GetString(11)), reader.GetString(12), isEstimated,
+                    reader.IsDBNull(16) ? "recent" : reader.GetString(16),
+                    isEstimated ? "estimated" : "exact"));
             }
         }
 
@@ -1323,12 +1427,17 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             }
         }
 
-        string[] requiredColumns =
-        [
+        var requiredColumns = new List<string>
+        {
             "id", "target_path", "display_name", "extension", "item_kind",
             "source_link_path", "first_seen_utc", "last_seen_utc",
             "last_link_write_utc", "open_count", "exists_flag"
-        ];
+        };
+        if (schemaVersion >= 3)
+        {
+            requiredColumns.Add("collection_source");
+            requiredColumns.Add("confidence");
+        }
         var missingColumns = requiredColumns.Where(column => !columns.Contains(column)).ToArray();
         if (missingColumns.Length > 0)
         {
@@ -1461,7 +1570,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.CommandText = $"""
             SELECT r.id, r.target_path, r.display_name, r.extension, r.item_kind, r.source_link_path,
                    r.first_seen_utc, {lastSeenColumn}, {openCountColumn}, r.exists_flag,
-                   {estimatedColumn}
+                   {estimatedColumn}, r.collection_source, r.confidence
             FROM recent_items AS r
             {eventJoin}
             {where}
@@ -1487,7 +1596,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     DateTimeStyles.RoundtripKind),
                 reader.GetInt32(8),
                 reader.GetInt32(9) == 1,
-                reader.GetInt32(10) == 1));
+                reader.GetInt32(10) == 1,
+                HistorySource.ParseCollectionSource(reader.IsDBNull(11) ? null : reader.GetString(11)),
+                HistorySource.ParseConfidence(reader.IsDBNull(12) ? null : reader.GetString(12))));
         }
 
         return results;
@@ -1534,6 +1645,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.Parameters.Add("$seenUtc", SqliteType.Text);
         command.Parameters.Add("$linkWriteUtc", SqliteType.Text);
         command.Parameters.Add("$exists", SqliteType.Integer);
+        command.Parameters.Add("$collectionSource", SqliteType.Text);
+        command.Parameters.Add("$confidence", SqliteType.Text);
         command.Prepare();
         return command;
     }
@@ -1546,15 +1659,24 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO open_events (
-                recent_item_id, opened_utc, source_link_path, is_estimated)
-            VALUES ($itemId, $openedUtc, $sourceLinkPath, 0)
+                recent_item_id, opened_utc, source_link_path, is_estimated, collection_source)
+            VALUES ($itemId, $openedUtc, $sourceLinkPath, $isEstimated, $collectionSource)
             ON CONFLICT(recent_item_id, opened_utc) DO UPDATE SET
-                source_link_path = excluded.source_link_path,
-                is_estimated = 0;
+                source_link_path = CASE
+                    WHEN excluded.is_estimated <= open_events.is_estimated
+                    THEN excluded.source_link_path ELSE open_events.source_link_path END,
+                collection_source = CASE
+                    WHEN excluded.is_estimated <= open_events.is_estimated
+                    THEN excluded.collection_source ELSE open_events.collection_source END,
+                is_estimated = CASE
+                    WHEN excluded.is_estimated < open_events.is_estimated
+                    THEN excluded.is_estimated ELSE open_events.is_estimated END;
             """;
         command.Parameters.Add("$itemId", SqliteType.Integer);
         command.Parameters.Add("$openedUtc", SqliteType.Text);
         command.Parameters.Add("$sourceLinkPath", SqliteType.Text);
+        command.Parameters.Add("$isEstimated", SqliteType.Integer);
+        command.Parameters.Add("$collectionSource", SqliteType.Text);
         command.Prepare();
         return command;
     }
@@ -1568,6 +1690,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.Parameters["$itemId"].Value = itemId;
         command.Parameters["$openedUtc"].Value = item.LinkWriteTime.UtcDateTime.ToString("O");
         command.Parameters["$sourceLinkPath"].Value = item.SourceLinkPath;
+        command.Parameters["$isEstimated"].Value = item.Confidence == RecordConfidence.Estimated ? 1 : 0;
+        command.Parameters["$collectionSource"].Value = item.Source.ToStorageValue();
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -1581,6 +1705,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.Parameters["$seenUtc"].Value = item.LinkWriteTime.UtcDateTime.ToString("O");
         command.Parameters["$linkWriteUtc"].Value = item.LinkWriteTime.UtcDateTime.ToString("O");
         command.Parameters["$exists"].Value = item.Exists ? 1 : 0;
+        command.Parameters["$collectionSource"].Value = item.Source.ToStorageValue();
+        command.Parameters["$confidence"].Value = item.Confidence.ToStorageValue();
     }
 
     private static async Task<bool> EnsureSearchIndexAsync(SqliteConnection connection,
