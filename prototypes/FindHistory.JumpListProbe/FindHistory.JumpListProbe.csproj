@@ -7,4 +7,7 @@
     <AssemblyName>FindHistory.JumpListProbe</AssemblyName>
     <RootNamespace>FindHistory.JumpListProbe</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\FindHistory.JumpList\FindHistory.JumpList.csproj" />
+  </ItemGroup>
 </Project>

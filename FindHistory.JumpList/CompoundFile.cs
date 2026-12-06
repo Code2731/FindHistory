@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace FindHistory.JumpListProbe;
+namespace FindHistory.JumpList;
 
 /// <summary>
 /// Minimal read-only reader for the OLE Compound File Binary (CFB) container.

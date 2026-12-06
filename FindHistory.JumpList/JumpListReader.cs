@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 
-namespace FindHistory.JumpListProbe;
+namespace FindHistory.JumpList;
 
 public enum JumpListSource
 {
@@ -57,6 +57,11 @@ public sealed record JumpListFileResult(
 {
     public int EntryCount => Entries.Count;
 
+    /// <summary>
+    /// Full path of the container file when it was read from disk. Null for in-memory fixtures.
+    /// </summary>
+    public string? FilePath { get; init; }
+
     public int? DestListEntryCount { get; init; }
     public int? LinkStreamCount { get; init; }
     public int? UnreferencedLinkStreams { get; init; }
@@ -86,11 +91,14 @@ public static class AutomaticJumpListReader
         string fileName = Path.GetFileName(path);
         try
         {
-            return Read(File.ReadAllBytes(path), fileName);
+            return Read(File.ReadAllBytes(path), fileName) with { FilePath = path };
         }
         catch (Exception ex)
         {
-            return new JumpListFileResult(fileName, JumpListSource.Automatic, [], [ex.Message]);
+            return new JumpListFileResult(fileName, JumpListSource.Automatic, [], [ex.Message])
+            {
+                FilePath = path
+            };
         }
     }
 
@@ -409,11 +417,14 @@ public static class CustomJumpListReader
         string fileName = Path.GetFileName(path);
         try
         {
-            return Read(File.ReadAllBytes(path), fileName);
+            return Read(File.ReadAllBytes(path), fileName) with { FilePath = path };
         }
         catch (Exception ex)
         {
-            return new JumpListFileResult(fileName, JumpListSource.Custom, [], [ex.Message]);
+            return new JumpListFileResult(fileName, JumpListSource.Custom, [], [ex.Message])
+            {
+                FilePath = path
+            };
         }
     }
 
@@ -613,13 +624,15 @@ public static class JumpListScanner
     public static JumpListScanResult Scan(
         string root,
         int limitPerDirectory = 20,
-        AppIdResolver? resolver = null)
+        AppIdResolver? resolver = null,
+        CancellationToken cancellationToken = default)
     {
         var targets = ResolveDirectories(root);
         var files = new List<JumpListFileResult>();
 
         foreach (var (directory, source) in targets)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string pattern = source == JumpListSource.Automatic
                 ? "*.automaticDestinations-ms"
                 : "*.customDestinations-ms";
@@ -637,6 +650,7 @@ public static class JumpListScanner
 
             foreach (string path in paths)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var file = source == JumpListSource.Automatic
                     ? AutomaticJumpListReader.Read(path)
                     : CustomJumpListReader.Read(path);

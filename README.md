@@ -29,6 +29,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 - 메인 화면에서 한국어/영어 UI를 선택하고 설정에 저장
 - 앱 시작 시 기존 Windows 최근 항목 가져오기
+- 시작 시와 수동 새로고침 때 Windows Jump List의 로컬 파일 대상도 추정 기록으로 수집
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
@@ -84,6 +85,8 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List), `recentdocs`(최근 문서 MRU)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 최근 문서 > Jump List).
 
 신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. 기존 DB는 처음 열 때 스키마 버전 3으로 자동 이관됩니다.
+
+Jump List는 앱 시작과 수동 새로고침 때 읽습니다. 로컬 파일의 절대 경로만 수집하며 URI, 알려진 폴더 기준 상대 경로, 셸 네임스페이스, 프로그램 실행 파일은 파일 기록에서 제외합니다. 같은 파일이 여러 Jump List에 있으면 가장 최근 시각 하나만 추정 이벤트로 저장하고, DestList 접근 횟수는 아직 합산하지 않습니다. 따라서 재스캔해도 같은 기록이 중복으로 늘지 않습니다.
 
 ### 파일 존재 상태
 
@@ -240,6 +243,7 @@ dotnet run --project benchmarks\FindHistory.Benchmarks -c Release -- --search-on
 - WPF / MVVM
 - SQLite / Microsoft.Data.Sqlite
 - SQLite FTS5 trigram 검색 및 인덱스 기반 와일드카드 최적화
+- `FindHistory.JumpList` 공유 라이브러리 — Jump List·LNK·CFB 파서를 앱과 프로토타입에서 함께 사용
 
 ---
 
@@ -257,6 +261,7 @@ Your history is not sent to an external server. It remains in the database file 
 
 - Switch the interface between Korean and English from the main window. The choice is saved locally.
 - Imports existing Windows Recent Items at startup
+- Collects local file targets from Windows Jump Lists as estimated records at startup and on manual refresh
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
 - Saves recording pause and excluded-folder settings across restarts
 - Tracks how often an item reappears and when it was last seen
@@ -313,6 +318,8 @@ For the most accurate date history, enable **background startup at Windows sign-
 Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), and `recentdocs` (the recent-documents MRU). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > recent documents > Jump List).
 
 Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Existing databases are migrated to schema version 3 automatically.
+
+Jump Lists are read at startup and on manual refresh. Only absolute local file paths are collected; URIs, known-folder-relative paths, shell namespaces, and application executables are excluded from file history. When the same file appears in several Jump Lists, only its newest timestamp is stored as one estimated event, and DestList access counts are not added yet. Rescanning therefore does not inflate the same record.
 
 ### Project groups
 

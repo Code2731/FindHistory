@@ -10,9 +10,9 @@
 
 #nullable enable
 
-namespace FindHistory.JumpListProbe;
+namespace FindHistory.JumpList;
 
-internal static class AppIdCatalog
+public static class AppIdCatalog
 {
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase)
     {

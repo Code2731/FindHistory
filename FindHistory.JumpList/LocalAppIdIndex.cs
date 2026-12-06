@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Win32;
 
-namespace FindHistory.JumpListProbe;
+namespace FindHistory.JumpList;
 
 /// <summary>
 /// Builds a local-only AppID lookup from installed Store packages, Start Menu

@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace FindHistory.JumpListProbe;
+namespace FindHistory.JumpList;
 
 public sealed record ShellItemInfo(
     int Index,

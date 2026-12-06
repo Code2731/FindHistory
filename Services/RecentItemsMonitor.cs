@@ -13,6 +13,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private readonly AppLogService? _log;
     private readonly string _recentFolder;
     private readonly AppSettingsService? _settings;
+    private readonly IHistorySourceCollector? _additionalSourceCollector;
     private readonly SemaphoreSlim _recordingGate = new(1, 1);
     private volatile RecordingConfiguration _configuration;
     private readonly SemaphoreSlim _scanGate = new(1, 1);
@@ -50,13 +51,16 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         ShortcutResolver resolver,
         string? recentFolder = null,
         AppLogService? log = null,
-        AppSettingsService? settings = null)
+        AppSettingsService? settings = null,
+        IHistorySourceCollector? additionalSourceCollector = null)
     {
         _database = database;
         _resolver = resolver;
         _log = log;
         _recentFolder = recentFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.Recent);
         _settings = settings;
+        _additionalSourceCollector = additionalSourceCollector ??
+                                     new JumpListSourceCollector(_recentFolder);
         _configuration = settings?.GetRecordingConfiguration() ?? new RecordingConfiguration(false, [], null);
     }
 
@@ -140,7 +144,15 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         var startedTimestamp = Stopwatch.GetTimestamp();
         try
         {
-            var items = await Task.Run(() => ResolveExistingItems(token), token);
+            var (items, shortcutCount, additionalCount) = await Task.Run(() =>
+            {
+                var recent = ResolveExistingItems(token);
+                var additional = CollectAdditionalItems(token);
+                var combined = new List<RecentItemCandidate>(recent.Count + additional.Count);
+                combined.AddRange(recent);
+                combined.AddRange(additional);
+                return (combined, recent.Count, additional.Count);
+            }, token);
             await _recordingGate.WaitAsync(token);
             try
             {
@@ -156,8 +168,10 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                 _lastScanItemCount = items.Count;
             }
             DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
-            _log?.Information($"Recent Items scan completed: {items.Count:N0} shortcuts in " +
-                              $"{Stopwatch.GetElapsedTime(startedTimestamp).TotalMilliseconds:N0} ms.");
+            _log?.Information(
+                $"Recent Items scan completed: {items.Count:N0} items " +
+                $"({shortcutCount:N0} shortcuts, {additionalCount:N0} additional sources) in " +
+                $"{Stopwatch.GetElapsedTime(startedTimestamp).TotalMilliseconds:N0} ms.");
             if (notifyChanges)
             {
                 HistoryChanged?.Invoke(this, EventArgs.Empty);
@@ -167,6 +181,29 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         finally
         {
             _scanGate.Release();
+        }
+    }
+
+    private IReadOnlyList<RecentItemCandidate> CollectAdditionalItems(CancellationToken cancellationToken)
+    {
+        if (_additionalSourceCollector is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            return _additionalSourceCollector.Collect(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            RecordError("Additional history source scan failed.", ex);
+            MonitorError?.Invoke(this, ex.Message);
+            return [];
         }
     }
 

@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace FindHistory.JumpListProbe;
+namespace FindHistory.JumpList;
 
 /// <summary>
 /// Jump List AppID derivation. The AppID is the CRC-64 (polynomial

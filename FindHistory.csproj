@@ -14,11 +14,15 @@
     <FileVersion>1.0.2.0</FileVersion>
     <InformationalVersion>1.0.2</InformationalVersion>
     <ApplicationIcon>Assets\findhistory.ico</ApplicationIcon>
-    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;publish\**;prototypes\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;publish\**;prototypes\**;FindHistory.JumpList\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="FindHistory.JumpList\FindHistory.JumpList.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,6 +33,7 @@
     <Compile Remove="tests\**\*.cs" />
     <Compile Remove="benchmarks\**\*.cs" />
     <Compile Remove="prototypes\**\*.cs" />
+    <Compile Remove="FindHistory.JumpList\**\*.cs" />
   </ItemGroup>
 
 </Project>

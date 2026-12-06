@@ -2,6 +2,7 @@ using FindHistory.Models;
 using FindHistory.Services;
 using FindHistory.Localization;
 using FindHistory.ViewModels;
+using FindHistory.JumpList;
 using System.Text.Json;
 
 var testRoot = Path.Combine(Path.GetTempPath(), $"FindHistory-Smoke-{Guid.NewGuid():N}");
@@ -954,6 +955,80 @@ try
             "감시기 종료 상태가 진단 정보에 반영되지 않았습니다.");
     }
 
+    var jumpTargetRoot = Path.Combine(testRoot, "jump-list-targets");
+    var jumpFileTarget = Path.Combine(jumpTargetRoot, "video.mp4");
+    var jumpEnvTarget = Path.GetFullPath(Environment.ExpandEnvironmentVariables(
+        Path.Combine("%TEMP%", "findhistory-env-source.txt")));
+    var newerJumpTime = new DateTimeOffset(2026, 9, 3, 10, 0, 0, TimeSpan.Zero);
+    var olderJumpTime = newerJumpTime.AddHours(-2);
+    var jumpScan = new JumpListScanResult(
+    [
+        new JumpListFileResult(
+            "fixture.automaticDestinations-ms",
+            JumpListSource.Automatic,
+            [
+                JumpEntry(jumpFileTarget, lastModified: olderJumpTime),
+                JumpEntry(jumpFileTarget, lastModified: newerJumpTime),
+                JumpEntry("https://example.com/not-a-file", targetSource: "idlist-uri",
+                    uri: "https://example.com/not-a-file"),
+                JumpEntry(Path.Combine("Documents", "relative.txt"), targetSource: "idlist-relative"),
+                JumpEntry("relative-only.txt"),
+                JumpEntry(Path.Combine(jumpTargetRoot, "setup.exe")),
+                JumpEntry(null, env: Path.Combine("%TEMP%", "findhistory-env-source.txt"),
+                    lastModified: newerJumpTime),
+                JumpEntry(Path.Combine(jumpTargetRoot, "old-only.txt"), lastModified: null, linkWrite: null)
+            ],
+            [])
+        {
+            FilePath = Path.Combine(testRoot, "JumpLists", "fixture.automaticDestinations-ms")
+        }
+    ]);
+    var jumpCollected = JumpListSourceCollector.CollectFrom(jumpScan, _ => null);
+    Assert(jumpCollected.Count == 2,
+        "Jump List 수집기가 URI·상대 경로·프로그램·시각 없는 항목을 걸러내지 못했습니다.");
+    var collectedJumpFile = jumpCollected.Single(item => item.TargetPath == jumpFileTarget);
+    Assert(collectedJumpFile.Source == CollectionSource.JumpList &&
+           collectedJumpFile.Confidence == RecordConfidence.Estimated &&
+           collectedJumpFile.LinkWriteTime == newerJumpTime &&
+           collectedJumpFile.Exists,
+        "Jump List 파일 항목의 수집원·신뢰도·최신 시각이 올바르지 않습니다.");
+    Assert(jumpCollected.Single(item => item.TargetPath == jumpEnvTarget).TargetPath == jumpEnvTarget,
+        "Jump List 환경 변수 대상 경로를 절대 경로로 확장하지 못했습니다.");
+    Assert(jumpCollected.All(item => !item.TargetPath.Contains("example.com", StringComparison.OrdinalIgnoreCase) &&
+                                     !item.TargetPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)),
+        "Jump List URI 또는 프로그램 대상이 파일 기록으로 포함되었습니다.");
+    Assert(JumpListSourceCollector.CollectFrom(jumpScan, _ => false).All(item => !item.Exists),
+        "Jump List 수집기가 확인된 누락 상태를 무시했습니다.");
+
+    var jumpCollectorDatabasePath = Path.Combine(testRoot, "jump-collector", "findhistory.db");
+    await using (var jumpCollectorDatabase = new RecentDatabase(jumpCollectorDatabasePath))
+    {
+        await jumpCollectorDatabase.InitializeAsync();
+        var fakeJumpCandidate = new RecentItemCandidate(
+            Path.Combine(jumpTargetRoot, "from-fake.mp4"),
+            "from-fake.mp4",
+            "MP4",
+            "파일",
+            Path.Combine(testRoot, "JumpLists", "fake.automaticDestinations-ms"),
+            newerJumpTime,
+            true,
+            CollectionSource.JumpList,
+            RecordConfidence.Estimated);
+        await using (var jumpMonitor = new RecentItemsMonitor(
+                         jumpCollectorDatabase,
+                         new ShortcutResolver(),
+                         Path.Combine(testRoot, "empty-recent"),
+                         additionalSourceCollector: new FixedHistorySourceCollector([fakeJumpCandidate])))
+        {
+            await jumpMonitor.StartAsync();
+        }
+
+        var storedJumpItem = (await jumpCollectorDatabase.SearchAsync("from-fake", null)).Single();
+        Assert(storedJumpItem.Source == CollectionSource.JumpList &&
+               storedJumpItem.Confidence == RecordConfidence.Estimated,
+            "감시기가 추가 수집원의 Jump List 항목을 저장하지 못했습니다.");
+    }
+
     var privacyRecent = Path.Combine(testRoot, "privacy-recent");
     Directory.CreateDirectory(privacyRecent);
     var privateFolder = Path.Combine(testRoot, "private");
@@ -1640,5 +1715,48 @@ static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan timeout)
         {
             throw new TimeoutException("실시간 최근 항목 감시 결과를 제한 시간 안에 확인하지 못했습니다.");
         }
+    }
+}
+
+static JumpListEntry JumpEntry(
+    string? target,
+    string targetSource = "linkinfo",
+    string? uri = null,
+    string? env = null,
+    DateTimeOffset? lastModified = null,
+    DateTimeOffset? linkWrite = null,
+    string? idListKind = null) =>
+    new(
+        JumpListSource.Automatic,
+        "fixture.automaticDestinations-ms",
+        0,
+        1,
+        null,
+        null,
+        null,
+        lastModified,
+        null,
+        null,
+        target,
+        null,
+        null,
+        null,
+        null,
+        env,
+        null,
+        linkWrite,
+        targetSource,
+        uri,
+        null,
+        idListKind,
+        null,
+        null);
+
+sealed class FixedHistorySourceCollector(IReadOnlyList<RecentItemCandidate> items) : IHistorySourceCollector
+{
+    public IReadOnlyList<RecentItemCandidate> Collect(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return items;
     }
 }
