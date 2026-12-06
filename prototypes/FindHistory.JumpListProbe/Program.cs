@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
@@ -24,6 +25,7 @@ public static class Program
         bool showPaths = false;
         bool selfTest = false;
         bool localApps = false;
+        bool benchmark = false;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -54,6 +56,9 @@ public static class Program
                 case "--local-apps":
                     localApps = true;
                     break;
+                case "--benchmark":
+                    benchmark = true;
+                    break;
                 case "--help":
                 case "-h":
                     PrintUsage();
@@ -66,6 +71,11 @@ public static class Program
         if (selfTest)
         {
             return SelfTest.Run();
+        }
+
+        if (benchmark)
+        {
+            return RunBenchmark(root);
         }
 
         JumpListScanResult result;
@@ -281,6 +291,41 @@ public static class Program
         return 2;
     }
 
+    private static int RunBenchmark(string root)
+    {
+        try
+        {
+            var resolver = new AppIdResolver(null);
+            var warmup = JumpListScanner.Scan(root, 0, resolver);
+            var timings = new List<double>();
+            JumpListScanResult result = warmup;
+            for (var index = 0; index < 5; index++)
+            {
+                var stopwatch = Stopwatch.StartNew();
+                result = JumpListScanner.Scan(root, 0, resolver);
+                stopwatch.Stop();
+                timings.Add(stopwatch.Elapsed.TotalMilliseconds);
+            }
+
+            timings.Sort();
+            var median = timings[timings.Count / 2];
+            var mean = timings.Average();
+            Console.WriteLine("FindHistory Jump List parse benchmark (read-only, in-process)");
+            Console.WriteLine(
+                $"Files: {result.Files.Count}  Entries: {result.EntryCount}  Errors: {result.ErrorCount}");
+            Console.WriteLine(
+                $"Scans: {timings.Count} + 1 warmup  " +
+                $"min={timings[0]:F1} ms  median={median:F1} ms  " +
+                $"mean={mean:F1} ms  max={timings[^1]:F1} ms");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Benchmark failed: {ex.Message}");
+            return 2;
+        }
+    }
+
     private static void PrintUsage()
     {
         Console.WriteLine(
@@ -298,6 +343,7 @@ public static class Program
               --show-paths    Reveal paths, URIs, and hostnames. Redacted by default.
               --local-apps    Also resolve AppIDs from installed packages, Start Menu
                               shortcuts, and Explorer usage. Stays on this machine.
+              --benchmark     Parse all files five times in-process and print timings.
               --self-test     Run synthetic fixture tests and exit.
               --help          Show this help.
             """);

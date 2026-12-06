@@ -198,7 +198,7 @@ DB 저장·검색·마이그레이션·DB 이동/전환·설정 유지·실시�
 dotnet run --project tests\FindHistory.SmokeTests -c Release
 ```
 
-Jump List 읽기 전용 프로토타입은 합성 데이터 자체 테스트와 마스킹된 로컬 점검을 제공합니다. 기본 실행은 `%APPDATA%\Microsoft\Windows\Recent`를 읽고 경로·URI·호스트 이름을 가립니다. LNK의 LinkInfo와 셸 항목 IDList를 모두 읽으며, URI 대상은 파일 경로와 분리해 표시합니다. 파일 이름의 AppID는 내장 공개 카탈로그(788건)로 앱 이름을 해석하고, `--local-apps`를 주면 설치된 Appx 패키지·시작 메뉴·App Paths·Explorer 사용 기록을 이 컴퓨터에서만 인덱싱해 식별 범위를 넓힙니다. 앱 이름과 AppID만 표시하며 전체 실행 경로는 기본적으로 노출하지 않습니다.
+Jump List 읽기 전용 프로토타입은 합성 데이터 자체 테스트와 마스킹된 로컬 점검을 제공합니다. 기본 실행은 `%APPDATA%\Microsoft\Windows\Recent`를 읽고 경로·URI·호스트 이름을 가립니다. LNK의 LinkInfo와 셸 항목 IDList를 모두 읽으며, URI 대상은 파일 경로와 분리해 표시합니다. 파일 이름의 AppID는 내장 공개 카탈로그(788건)로 앱 이름을 해석하고, `--local-apps`를 주면 설치된 Appx 패키지·시작 메뉴·App Paths·Explorer 사용 기록을 이 컴퓨터에서만 인덱싱해 식별 범위를 넓힙니다. 앱 이름과 AppID만 표시하며 전체 실행 경로는 기본적으로 노출하지 않습니다. `--benchmark`는 경로를 출력하지 않고 전체 파일을 프로세스 안에서 다섯 번 파싱해 최소·중앙값·평균·최대 시간을 보여 줍니다.
 
 ```powershell
 dotnet run --project prototypes\FindHistory.JumpListProbe -c Release -- --self-test
