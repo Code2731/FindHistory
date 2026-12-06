@@ -1029,6 +1029,34 @@ try
             "감시기가 추가 수집원의 Jump List 항목을 저장하지 못했습니다.");
     }
 
+    var liveJumpRecent = Path.Combine(testRoot, "live-jump-recent");
+    var liveJumpAutomatic = Path.Combine(liveJumpRecent, "AutomaticDestinations");
+    Directory.CreateDirectory(liveJumpAutomatic);
+    await using (var liveJumpDatabase = new RecentDatabase(
+                     Path.Combine(testRoot, "live-jump-collector", "findhistory.db")))
+    {
+        await liveJumpDatabase.InitializeAsync();
+        var countingCollector = new CountingHistorySourceCollector();
+        await using (var liveJumpMonitor = new RecentItemsMonitor(
+                         liveJumpDatabase,
+                         new ShortcutResolver(),
+                         liveJumpRecent,
+                         additionalSourceCollector: countingCollector))
+        {
+            await liveJumpMonitor.StartAsync();
+            var initialCollectCount = countingCollector.Count;
+            Assert(initialCollectCount >= 1,
+                "Jump List 감시 테스트의 초기 스캔이 추가 수집원을 호출하지 않았습니다.");
+            await File.WriteAllBytesAsync(
+                Path.Combine(liveJumpAutomatic, "fixture.automaticDestinations-ms"), [0]);
+            await WaitUntilAsync(
+                () => Task.FromResult(countingCollector.Count > initialCollectCount),
+                TimeSpan.FromSeconds(5));
+            Assert(countingCollector.Count > initialCollectCount,
+                "Jump List 디렉터리 변경이 추가 전체 스캔을 트리거하지 않았습니다.");
+        }
+    }
+
     var privacyRecent = Path.Combine(testRoot, "privacy-recent");
     Directory.CreateDirectory(privacyRecent);
     var privateFolder = Path.Combine(testRoot, "private");
@@ -1758,5 +1786,19 @@ sealed class FixedHistorySourceCollector(IReadOnlyList<RecentItemCandidate> item
     {
         cancellationToken.ThrowIfCancellationRequested();
         return items;
+    }
+}
+
+sealed class CountingHistorySourceCollector : IHistorySourceCollector
+{
+    private int _count;
+
+    public int Count => Volatile.Read(ref _count);
+
+    public IReadOnlyList<RecentItemCandidate> Collect(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Interlocked.Increment(ref _count);
+        return [];
     }
 }

@@ -22,6 +22,9 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<long, Task> _inFlightTasks = new();
     private readonly object _watcherLock = new();
+    private readonly object _jumpListWatcherLock = new();
+    private readonly List<FileSystemWatcher> _jumpListWatchers = [];
+    private CancellationTokenSource? _jumpListScanDebounce;
     private readonly object _stopLock = new();
     private readonly object _diagnosticsLock = new();
     private FileSystemWatcher? _watcher;
@@ -75,6 +78,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
             _lifetimeCancellation.Token.ThrowIfCancellationRequested();
             _configuration = _settings?.GetRecordingConfiguration() ?? _configuration;
             foreach (var pending in _pendingCaptures.Values) CancelSilently(pending);
+            if (IsRecordingPaused) CancelJumpListScanDebounce();
             lock (_watcherLock)
             {
                 if (_watcher is not null)
@@ -82,6 +86,16 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                     var enabled = !IsRecordingPaused && Volatile.Read(ref _stopping) == 0;
                     _watcher.EnableRaisingEvents = enabled;
                     Volatile.Write(ref _watcherActive, enabled ? 1 : 0);
+                }
+            }
+            lock (_jumpListWatcherLock)
+            {
+                var enabled = !IsRecordingPaused &&
+                              Volatile.Read(ref _stopping) == 0 &&
+                              _jumpListWatchers.Count > 0;
+                foreach (var watcher in _jumpListWatchers)
+                {
+                    watcher.EnableRaisingEvents = enabled;
                 }
             }
         }
@@ -242,7 +256,153 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
             Volatile.Write(ref _watcherActive, enabled ? 1 : 0);
             previous?.Dispose();
         }
+        StartJumpListWatchers();
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void StartJumpListWatchers()
+    {
+        DisposeJumpListWatchers();
+        if (Volatile.Read(ref _stopping) != 0)
+        {
+            return;
+        }
+
+        var created = new List<FileSystemWatcher>();
+        TryCreateJumpListWatcher(
+            Path.Combine(_recentFolder, "AutomaticDestinations"),
+            "*.automaticDestinations-ms",
+            created);
+        TryCreateJumpListWatcher(
+            Path.Combine(_recentFolder, "CustomDestinations"),
+            "*.customDestinations-ms",
+            created);
+        if (created.Count == 0)
+        {
+            return;
+        }
+
+        lock (_jumpListWatcherLock)
+        {
+            if (Volatile.Read(ref _stopping) != 0)
+            {
+                foreach (var watcher in created)
+                {
+                    watcher.Dispose();
+                }
+                return;
+            }
+
+            _jumpListWatchers.AddRange(created);
+            var enabled = !IsRecordingPaused;
+            foreach (var watcher in created)
+            {
+                watcher.EnableRaisingEvents = enabled;
+            }
+        }
+    }
+
+    private void TryCreateJumpListWatcher(
+        string directory,
+        string filter,
+        List<FileSystemWatcher> created)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return;
+        }
+
+        try
+        {
+            var watcher = new FileSystemWatcher(directory)
+            {
+                Filter = filter,
+                InternalBufferSize = WatcherBufferSize,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite |
+                               NotifyFilters.CreationTime | NotifyFilters.Size,
+                IncludeSubdirectories = false
+            };
+            watcher.Created += OnJumpListChanged;
+            watcher.Changed += OnJumpListChanged;
+            watcher.Renamed += OnJumpListChanged;
+            watcher.Error += OnWatcherError;
+            created.Add(watcher);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            RecordError("Jump List watcher could not be created.", ex);
+        }
+    }
+
+    private void OnJumpListChanged(object sender, FileSystemEventArgs e)
+    {
+        if (Volatile.Read(ref _stopping) != 0 || IsRecordingPaused)
+        {
+            return;
+        }
+
+        ScheduleJumpListScan();
+    }
+
+    private void ScheduleJumpListScan()
+    {
+        if (Volatile.Read(ref _stopping) != 0)
+        {
+            return;
+        }
+
+        CancellationTokenSource cancellation;
+        lock (_jumpListWatcherLock)
+        {
+            _jumpListScanDebounce?.Cancel();
+            cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCancellation.Token);
+            _jumpListScanDebounce = cancellation;
+        }
+        Track(ScanJumpListAfterDelayAsync(cancellation));
+    }
+
+    private async Task ScanJumpListAfterDelayAsync(CancellationTokenSource cancellation)
+    {
+        try
+        {
+            // Jump List files are written in bursts while an application closes.
+            await Task.Delay(1500, cancellation.Token);
+            await ScanAsync(cancellation.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // A newer Jump List change superseded this scan or the app is stopping.
+        }
+        catch (Exception ex)
+        {
+            RecordError("Jump List change scan failed.", ex);
+            MonitorError?.Invoke(this, ex.Message);
+        }
+        finally
+        {
+            lock (_jumpListWatcherLock)
+            {
+                if (ReferenceEquals(_jumpListScanDebounce, cancellation))
+                {
+                    _jumpListScanDebounce = null;
+                }
+            }
+            cancellation.Dispose();
+        }
+    }
+
+    private void CancelJumpListScanDebounce()
+    {
+        CancellationTokenSource? cancellation;
+        lock (_jumpListWatcherLock)
+        {
+            cancellation = _jumpListScanDebounce;
+            _jumpListScanDebounce = null;
+        }
+        if (cancellation is not null)
+        {
+            CancelSilently(cancellation);
+        }
     }
 
     private List<RecentItemCandidate> ResolveExistingItems(CancellationToken cancellationToken)
@@ -445,10 +605,12 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
 
     private void DisposeWatcher()
     {
+        CancelJumpListScanDebounce();
         lock (_watcherLock)
         {
             if (_watcher is null)
             {
+                DisposeJumpListWatchers();
                 return;
             }
 
@@ -456,6 +618,30 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
             _watcher.Dispose();
             _watcher = null;
             Volatile.Write(ref _watcherActive, 0);
+        }
+        DisposeJumpListWatchers();
+    }
+
+    private void DisposeJumpListWatchers()
+    {
+        FileSystemWatcher[] watchers;
+        lock (_jumpListWatcherLock)
+        {
+            watchers = _jumpListWatchers.ToArray();
+            _jumpListWatchers.Clear();
+        }
+
+        foreach (var watcher in watchers)
+        {
+            try
+            {
+                watcher.EnableRaisingEvents = false;
+                watcher.Dispose();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Another teardown already disposed this watcher.
+            }
         }
     }
 
