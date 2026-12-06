@@ -14,7 +14,7 @@
     <FileVersion>1.0.2.0</FileVersion>
     <InformationalVersion>1.0.2</InformationalVersion>
     <ApplicationIcon>Assets\findhistory.ico</ApplicationIcon>
-    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;publish\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts\**;publish\**;prototypes\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,6 +28,7 @@
   <ItemGroup>
     <Compile Remove="tests\**\*.cs" />
     <Compile Remove="benchmarks\**\*.cs" />
+    <Compile Remove="prototypes\**\*.cs" />
   </ItemGroup>
 
 </Project>

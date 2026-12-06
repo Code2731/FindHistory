@@ -133,6 +133,10 @@ pwsh -File scripts/Publish-Release.ps1
 
 스크립트는 Release 빌드와 전체 회귀 테스트를 실행합니다. 런타임 포함 Windows x64 ZIP과 SHA-256을 `artifacts`의 고유한 배포 폴더에 생성합니다. `publish`도 같은 배포본으로 갱신합니다. 기존 `publish`는 `artifacts/publish-before-update-*`에 보관합니다. 교체 전 전체 파일 해시를 확인합니다. DB나 `settings.json`이 배포 폴더에 있으면 중단합니다. GitHub 릴리즈는 자동 게시하지 않습니다.
 
+ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생성 후 엔트리 수와 이름을 페이로드와 대조합니다.
+
+배포가 끝나면 오래된 아티팩트를 정리합니다. 중단된 실행의 `publish-stage-*`는 모두 제거하고, `release-v*`와 `publish-before-update-*`는 최근 5개만 남깁니다. 보관 개수는 `-KeepReleases`, `-KeepBackups`로 조정합니다(예: `pwsh -File scripts/Publish-Release.ps1 -KeepReleases 10`). 배포 스크립트를 동시에 두 번 실행하면 `artifacts/publish.lock` 잠금으로 두 번째 실행이 중단됩니다.
+
 ### 데이터 저장소와 개인정보
 
 기본 DB 위치:
@@ -185,6 +189,14 @@ DB 저장·검색·마이그레이션·DB 이동/전환·설정 유지·실시�
 
 ```powershell
 dotnet run --project tests\FindHistory.SmokeTests -c Release
+```
+
+Jump List 읽기 전용 프로토타입은 합성 데이터 자체 테스트와 마스킹된 로컬 점검을 제공합니다. 기본 실행은 `%APPDATA%\Microsoft\Windows\Recent`를 읽고 경로·URI·호스트 이름을 가립니다. LNK의 LinkInfo와 셸 항목 IDList를 모두 읽으며, URI 대상은 파일 경로와 분리해 표시합니다. 파일 이름의 AppID는 내장 공개 카탈로그(788건)로 앱 이름을 해석하고, `--local-apps`를 주면 설치된 Appx 패키지·시작 메뉴·App Paths·Explorer 사용 기록을 이 컴퓨터에서만 인덱싱해 식별 범위를 넓힙니다. 앱 이름과 AppID만 표시하며 전체 실행 경로는 기본적으로 노출하지 않습니다.
+
+```powershell
+dotnet run --project prototypes\FindHistory.JumpListProbe -c Release -- --self-test
+dotnet run --project prototypes\FindHistory.JumpListProbe -c Release -- --limit 5 --json
+dotnet run --project prototypes\FindHistory.JumpListProbe -c Release -- --local-apps --limit 5
 ```
 
 벤치마크를 실행하려면:
@@ -330,6 +342,10 @@ pwsh -File scripts/Publish-Release.ps1
 Run `publish/FindHistory.exe`. Closing the main window sends the app to the system tray. To quit completely, right-click the FindHistory tray icon and choose **Exit**.
 
 The script runs the Release build and full regression suite. It creates a self-contained Windows x64 ZIP and SHA-256 file in a unique release directory under `artifacts`. It also updates `publish` with the same payload. The previous directory is kept under `artifacts/publish-before-update-*`. All staged file hashes are verified before replacement. Database files or `settings.json` in the payload or existing publish directory stop the update. The script does not publish a GitHub release.
+
+The ZIP includes every payload file, including hidden files, and its entry count and names are compared with the payload after creation.
+
+After a successful publish, old artifacts are cleaned up. Stale `publish-stage-*` directories from interrupted runs are removed, and only the five most recent `release-v*` and `publish-before-update-*` directories are kept. Adjust the retention with `-KeepReleases` and `-KeepBackups` (for example, `pwsh -File scripts/Publish-Release.ps1 -KeepReleases 10`). Running the script twice at the same time is rejected by the `artifacts/publish.lock` lock.
 
 ### Database and privacy
 

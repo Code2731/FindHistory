@@ -1,3 +1,23 @@
+function Assert-PublishDirectoryNotInUse {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$PublishDirectory,
+        [object[]]$Processes = @(Get-Process FindHistory -ErrorAction SilentlyContinue),
+        [string]$Message = 'Exit FindHistory from the tray menu before updating publish.'
+    )
+    $prefix = $PublishDirectory.TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $running = @($Processes | Where-Object {
+        $processPath = $null
+        try { $processPath = $_.Path } catch { $processPath = $null }
+        !$processPath -or $processPath.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+    })
+    if ($running.Count -gt 0) {
+        $ids = @($running | ForEach-Object { $_.Id } | Where-Object { $null -ne $_ })
+        $detail = if ($ids.Count -gt 0) { " Process ID(s): $($ids -join ', ')." } else { '' }
+        throw "$Message$detail"
+    }
+}
+
 function Update-PublishDirectory {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$WorkspaceRoot,
@@ -23,12 +43,7 @@ function Update-PublishDirectory {
         }
         $ancestor = Split-Path -Parent $ancestor
     }
-    $targetPrefix = $target + [IO.Path]::DirectorySeparatorChar
-    if (Get-Process FindHistory -ErrorAction SilentlyContinue | Where-Object {
-        !$_.Path -or $_.Path.StartsWith($targetPrefix, [StringComparison]::OrdinalIgnoreCase)
-    }) {
-        throw 'Exit FindHistory from the tray menu before updating publish.'
-    }
+    Assert-PublishDirectoryNotInUse -PublishDirectory $target
     foreach ($name in @('FindHistory.exe', 'FindHistory.dll')) {
         if (!(Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) {
             throw "Missing release file: $name"
@@ -61,19 +76,24 @@ function Update-PublishDirectory {
         throw 'Staged file count mismatch.'
     }
     # Exact targets are resolved above. No recursive deletion; retain the old directory.
-    if (Get-Process FindHistory -ErrorAction SilentlyContinue | Where-Object {
-        !$_.Path -or $_.Path.StartsWith($targetPrefix, [StringComparison]::OrdinalIgnoreCase)
-    }) {
-        throw 'FindHistory started during staging. Publish was not replaced.'
-    }
+    Assert-PublishDirectoryNotInUse -PublishDirectory $target `
+        -Message 'FindHistory started during staging. Publish was not replaced.'
     $hadTarget = Test-Path -LiteralPath $target
     if ($hadTarget) { Move-Item -LiteralPath $target -Destination $backup }
     try { Move-Item -LiteralPath $stage -Destination $target }
     catch {
+        $originalError = $_
+        $restoreError = $null
         if ($hadTarget -and !(Test-Path -LiteralPath $target)) {
-            Move-Item -LiteralPath $backup -Destination $target
+            try { Move-Item -LiteralPath $backup -Destination $target }
+            catch { $restoreError = $_ }
         }
-        throw
+        if ($null -ne $restoreError) {
+            throw ("Publish replacement failed and the previous publish directory could not be restored. " +
+                   "Backup: $backup. Original error: $($originalError.Exception.Message). " +
+                   "Restore error: $($restoreError.Exception.Message)")
+        }
+        throw $originalError
     }
     [PSCustomObject]@{
         PublishDirectory = $target
