@@ -174,17 +174,51 @@ try
            authoritativeSourceItem.Confidence == RecordConfidence.Exact,
         "실시간 최근 항목 수집원이 최우선으로 적용되지 않았습니다.");
 
+    var appTaggedTarget = Path.Combine(testRoot, "sources", "app-tagged.txt");
+    await database.UpsertAsync(new RecentItemCandidate(
+        appTaggedTarget, "app-tagged.txt", "TXT", "파일", "app-tagged.lnk", sourceTime.AddMinutes(4), true,
+        CollectionSource.JumpList, RecordConfidence.Estimated,
+        "0123456789abcdef", "Sample App", "catalog"));
+    var appTaggedItem = (await database.SearchAsync("app-tagged", null)).Single();
+    Assert(appTaggedItem.AppId == "0123456789abcdef" &&
+           appTaggedItem.ApplicationName == "Sample App" &&
+           appTaggedItem.ApplicationSource == "catalog" &&
+           appTaggedItem.ApplicationText == "Sample App" &&
+           appTaggedItem.ApplicationToolTip.Contains("내장 카탈로그", StringComparison.Ordinal),
+        "애플리케이션 식별 정보가 항목에 저장되지 않았습니다.");
+
+    await database.UpsertAsync(new RecentItemCandidate(
+        appTaggedTarget, "app-tagged.txt", "TXT", "파일", "app-tagged.lnk", sourceTime.AddMinutes(5), true,
+        CollectionSource.Recent, RecordConfidence.Exact));
+    var preservedAppItem = (await database.SearchAsync("app-tagged", null)).Single();
+    Assert(preservedAppItem.ApplicationName == "Sample App" &&
+           preservedAppItem.AppId == "0123456789abcdef" &&
+           preservedAppItem.Confidence == RecordConfidence.Exact,
+        "애플리케이션 정보가 없는 정확한 관측이 기존 앱 식별 정보를 지웠습니다.");
+
+    await database.UpsertAsync(new RecentItemCandidate(
+        appTaggedTarget, "app-tagged.txt", "TXT", "파일", "app-tagged.lnk", sourceTime.AddMinutes(6), true,
+        CollectionSource.JumpList, RecordConfidence.Estimated,
+        "fedcba9876543210", "Other App", "catalog"));
+    var updatedAppItem = (await database.SearchAsync("app-tagged", null)).Single();
+    Assert(updatedAppItem.AppId == "fedcba9876543210" &&
+           updatedAppItem.ApplicationName == "Other App" &&
+           updatedAppItem.Source == CollectionSource.Recent &&
+           updatedAppItem.Confidence == RecordConfidence.Exact,
+        "더 최신 Jump List 관측의 애플리케이션 정보가 반영되지 않았습니다.");
+
     var estimatedExportTarget = Path.Combine(testRoot, "sources", "estimated-jump.txt");
     await database.UpsertAsync(new RecentItemCandidate(
         estimatedExportTarget, "estimated-jump.txt", "TXT", "파일", "estimated-jump.lnk",
         new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero), true,
-        CollectionSource.JumpList, RecordConfidence.Estimated));
+        CollectionSource.JumpList, RecordConfidence.Estimated,
+        "abcdef0123456789", "Estimated App", "catalog"));
 
     Assert((await database.SearchAsync(string.Empty, DateTimeOffset.UtcNow.AddDays(1))).Count == 0,
         "미래 기간 필터가 결과를 반환했습니다.");
 
     var snapshot = await database.SearchWithStatsAsync("sample", null);
-    Assert(snapshot.Items.Count == 1 && snapshot.Stats.UniqueItems == 5,
+    Assert(snapshot.Items.Count == 1 && snapshot.Stats.UniqueItems == 6,
         "검색 결과와 통계를 한 번에 읽지 못했습니다.");
 
     var batch = Enumerable.Range(0, 25)
@@ -209,7 +243,7 @@ try
     Assert((await database.SearchAsync("updated_label", null)).Count == 1,
         "수정된 항목이 FTS 인덱스에 반영되지 않았습니다.");
     var updatedStats = await database.GetStatsAsync();
-    Assert(updatedStats.UniqueItems == 31 && updatedStats.TotalOpenCount == 35,
+    Assert(updatedStats.UniqueItems == 32 && updatedStats.TotalOpenCount == 38,
         "누적 통계 트리거가 추가/갱신 횟수를 정확히 반영하지 못했습니다.");
 
     var eventTarget = Path.Combine(testRoot, "timeline", "daily-notes.md");
@@ -427,7 +461,7 @@ try
         "366일을 넘는 활동 범위의 대체 집계가 전체 이벤트를 보존하지 못했습니다.");
     Assert(databaseDiagnostics.UniqueItems > 0 && databaseDiagnostics.StoredEvents > 0,
         "데이터베이스 진단 통계를 읽지 못했습니다.");
-    Assert(databaseDiagnostics.EstimatedEvents == 3,
+    Assert(databaseDiagnostics.EstimatedEvents == 5,
         "추정 수집원 이벤트가 진단 통계에 정확히 집계되지 않았습니다.");
 
     var formulaLikeName = "=HYPERLINK(\"https://example.invalid\")";
@@ -445,8 +479,12 @@ try
     Assert(csvText.Contains("ItemCollectionSource,ItemConfidence,EventOpenedUtc,EventSourceLinkPath," +
                             "EventIsEstimated,EventCollectionSource,EventConfidence", StringComparison.Ordinal),
         "CSV 내보내기에 수집원·신뢰도 열이 없습니다.");
-    Assert(csvText.Contains("\"jumplist\",\"estimated\"", StringComparison.Ordinal),
-        "CSV 내보내기에 추정 Jump List 수집원·신뢰도가 기록되지 않았습니다.");
+    Assert(csvText.Contains("ItemAppId,ItemApplicationName,ItemApplicationSource," +
+                            "EventAppId,EventApplicationName,EventApplicationSource", StringComparison.Ordinal),
+        "CSV 내보내기에 애플리케이션 식별 열이 없습니다.");
+    Assert(csvText.Contains("\"jumplist\",\"estimated\"", StringComparison.Ordinal) &&
+           csvText.Contains("\"Estimated App\"", StringComparison.Ordinal),
+        "CSV 내보내기에 추정 Jump List 수집원·신뢰도·앱 정보가 기록되지 않았습니다.");
     Assert(csvText.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length ==
            exportDiagnostics.StoredEvents + 1,
         "CSV 내보내기에 개별 열기 이벤트 전체가 들어가지 않았습니다.");
@@ -464,11 +502,17 @@ try
         Assert(estimatedItem.GetProperty("collectionSource").GetString() == "jumplist" &&
                estimatedItem.GetProperty("confidence").GetString() == "estimated",
             "JSON 내보내기의 항목 수집원·신뢰도가 저장 값과 다릅니다.");
+        Assert(estimatedItem.GetProperty("appId").GetString() == "abcdef0123456789" &&
+               estimatedItem.GetProperty("applicationName").GetString() == "Estimated App" &&
+               estimatedItem.GetProperty("applicationSource").GetString() == "catalog",
+            "JSON 내보내기의 애플리케이션 식별 정보가 저장 값과 다릅니다.");
         var estimatedEvent = estimatedItem.GetProperty("events")[0];
         Assert(estimatedEvent.GetProperty("collectionSource").GetString() == "jumplist" &&
                estimatedEvent.GetProperty("confidence").GetString() == "estimated" &&
                estimatedEvent.GetProperty("isEstimated").GetBoolean(),
             "JSON 내보내기의 이벤트 수집원·신뢰도가 저장 값과 다릅니다.");
+        Assert(estimatedEvent.GetProperty("applicationName").GetString() == "Estimated App",
+            "JSON 내보내기의 이벤트 애플리케이션 정보가 저장 값과 다릅니다.");
         Assert(items.Sum(item => item.GetProperty("events").GetArrayLength()) ==
                exportDiagnostics.StoredEvents,
             "JSON 내보내기에 전체 열기 이벤트가 들어가지 않았습니다.");
@@ -826,8 +870,96 @@ try
         await versionTwoSchemaConnection.OpenAsync();
         await using var versionTwoSchemaCommand = versionTwoSchemaConnection.CreateCommand();
         versionTwoSchemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await versionTwoSchemaCommand.ExecuteScalarAsync()) == 3,
+        Assert(Convert.ToInt32(await versionTwoSchemaCommand.ExecuteScalarAsync()) == 4,
             "버전 2 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
+    }
+
+    var versionThreePath = Path.Combine(testRoot, "version-three", "findhistory.db");
+    Directory.CreateDirectory(Path.GetDirectoryName(versionThreePath)!);
+    await using (var versionThreeConnection = new Microsoft.Data.Sqlite.SqliteConnection(
+                     $"Data Source={versionThreePath};Pooling=False"))
+    {
+        await versionThreeConnection.OpenAsync();
+        await using var versionThreeCommand = versionThreeConnection.CreateCommand();
+        versionThreeCommand.CommandText = """
+            CREATE TABLE recent_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                target_path TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                display_name TEXT NOT NULL,
+                extension TEXT NOT NULL,
+                item_kind TEXT NOT NULL,
+                source_link_path TEXT NOT NULL,
+                first_seen_utc TEXT NOT NULL,
+                last_seen_utc TEXT NOT NULL,
+                last_link_write_utc TEXT NOT NULL,
+                open_count INTEGER NOT NULL DEFAULT 1,
+                exists_flag INTEGER NOT NULL DEFAULT 1,
+                collection_source TEXT NOT NULL DEFAULT 'recent',
+                confidence TEXT NOT NULL DEFAULT 'exact'
+            );
+            CREATE TABLE open_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                recent_item_id INTEGER NOT NULL,
+                opened_utc TEXT NOT NULL,
+                source_link_path TEXT NOT NULL,
+                collection_source TEXT NOT NULL DEFAULT 'recent',
+                is_estimated INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(recent_item_id, opened_utc),
+                FOREIGN KEY(recent_item_id) REFERENCES recent_items(id) ON DELETE CASCADE
+            );
+            CREATE TABLE history_stats (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                unique_items INTEGER NOT NULL,
+                total_open_count INTEGER NOT NULL,
+                stored_events INTEGER NOT NULL DEFAULT 0,
+                estimated_events INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO recent_items (
+                id, target_path, display_name, extension, item_kind, source_link_path,
+                first_seen_utc, last_seen_utc, last_link_write_utc, open_count, exists_flag,
+                collection_source, confidence)
+            VALUES (1, 'v3-item.txt', 'v3-item.txt', 'TXT', '파일', 'v3-item.lnk',
+                    '2026-07-03T12:00:00.0000000+00:00',
+                    '2026-07-03T12:00:00.0000000+00:00',
+                    '2026-07-03T12:00:00.0000000+00:00', 1, 1, 'jumplist', 'estimated');
+            INSERT INTO open_events (
+                recent_item_id, opened_utc, source_link_path, collection_source, is_estimated)
+            VALUES (1, '2026-07-03T12:00:00.0000000+00:00', 'v3-item.lnk', 'jumplist', 1);
+            INSERT INTO history_stats (id, unique_items, total_open_count, stored_events, estimated_events)
+            VALUES (1, 1, 1, 1, 1);
+            PRAGMA user_version = 3;
+            """;
+        await versionThreeCommand.ExecuteNonQueryAsync();
+    }
+    using (var versionThreeDatabase = new RecentDatabase(versionThreePath))
+    {
+        await versionThreeDatabase.InitializeAsync();
+        var versionThreeItem = (await versionThreeDatabase.SearchAsync("v3-item", null)).Single();
+        Assert(versionThreeItem.Source == CollectionSource.JumpList &&
+               versionThreeItem.Confidence == RecordConfidence.Estimated &&
+               versionThreeItem.AppId is null &&
+               versionThreeItem.ApplicationName is null,
+            "버전 3 DB의 수집원·신뢰도가 보존되지 않았거나 앱 필드 기본값이 잘못되었습니다.");
+        await using var versionThreeSchemaConnection = new Microsoft.Data.Sqlite.SqliteConnection(
+            $"Data Source={versionThreePath};Pooling=False");
+        await versionThreeSchemaConnection.OpenAsync();
+        await using var versionThreeSchemaCommand = versionThreeSchemaConnection.CreateCommand();
+        versionThreeSchemaCommand.CommandText = "PRAGMA user_version;";
+        Assert(Convert.ToInt32(await versionThreeSchemaCommand.ExecuteScalarAsync()) == 4,
+            "버전 3 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
+        versionThreeSchemaCommand.CommandText = "PRAGMA table_info(recent_items);";
+        var versionThreeColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var columnReader = await versionThreeSchemaCommand.ExecuteReaderAsync())
+        {
+            while (await columnReader.ReadAsync())
+            {
+                versionThreeColumns.Add(columnReader.GetString(1));
+            }
+        }
+        Assert(versionThreeColumns.Contains("app_id") &&
+               versionThreeColumns.Contains("application_name") &&
+               versionThreeColumns.Contains("application_source"),
+            "애플리케이션 식별 열이 기존 DB에 추가되지 않았습니다.");
     }
 
     var legacyPath = Path.Combine(testRoot, "legacy", "findhistory.db");
@@ -905,7 +1037,7 @@ try
         await schemaConnection.OpenAsync();
         await using var schemaCommand = schemaConnection.CreateCommand();
         schemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await schemaCommand.ExecuteScalarAsync()) == 3,
+        Assert(Convert.ToInt32(await schemaCommand.ExecuteScalarAsync()) == 4,
             "완료된 스키마 이관 버전이 기록되지 않았습니다.");
         schemaCommand.CommandText =
             "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='recent_items_fts_au';";
@@ -964,7 +1096,7 @@ try
     var jumpScan = new JumpListScanResult(
     [
         new JumpListFileResult(
-            "fixture.automaticDestinations-ms",
+            "0123456789abcdef.automaticDestinations-ms",
             JumpListSource.Automatic,
             [
                 JumpEntry(jumpFileTarget, lastModified: olderJumpTime),
@@ -980,7 +1112,9 @@ try
             ],
             [])
         {
-            FilePath = Path.Combine(testRoot, "JumpLists", "fixture.automaticDestinations-ms")
+            FilePath = Path.Combine(testRoot, "JumpLists", "0123456789abcdef.automaticDestinations-ms"),
+            ApplicationName = "Fixture App",
+            ApplicationSource = "catalog"
         }
     ]);
     var jumpCollected = JumpListSourceCollector.CollectFrom(jumpScan, _ => null);
@@ -990,8 +1124,11 @@ try
     Assert(collectedJumpFile.Source == CollectionSource.JumpList &&
            collectedJumpFile.Confidence == RecordConfidence.Estimated &&
            collectedJumpFile.LinkWriteTime == newerJumpTime &&
+           collectedJumpFile.AppId == "0123456789abcdef" &&
+           collectedJumpFile.ApplicationName == "Fixture App" &&
+           collectedJumpFile.ApplicationSource == "catalog" &&
            collectedJumpFile.Exists,
-        "Jump List 파일 항목의 수집원·신뢰도·최신 시각이 올바르지 않습니다.");
+        "Jump List 파일 항목의 수집원·신뢰도·최신 시각·앱 정보가 올바르지 않습니다.");
     Assert(jumpCollected.Single(item => item.TargetPath == jumpEnvTarget).TargetPath == jumpEnvTarget,
         "Jump List 환경 변수 대상 경로를 절대 경로로 확장하지 못했습니다.");
     Assert(jumpCollected.All(item => !item.TargetPath.Contains("example.com", StringComparison.OrdinalIgnoreCase) &&

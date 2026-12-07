@@ -17,24 +17,36 @@ public sealed class JumpListSourceCollector : IHistorySourceCollector
 
     private readonly string _root;
     private readonly Func<string, bool?> _existenceProbe;
+    private readonly Lazy<AppIdResolver> _resolver;
 
     public JumpListSourceCollector(string recentFolder)
         : this(recentFolder, FileExistenceProbe.Check)
     {
     }
 
-    internal JumpListSourceCollector(string recentFolder, Func<string, bool?> existenceProbe)
+    internal JumpListSourceCollector(
+        string recentFolder,
+        Func<string, bool?> existenceProbe,
+        bool useLocalIndex = true)
     {
         _root = recentFolder;
         _existenceProbe = existenceProbe;
+        _resolver = new Lazy<AppIdResolver>(
+            () => new AppIdResolver(useLocalIndex ? BuildLocalIndex() : null),
+            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public IReadOnlyList<RecentItemCandidate> Collect(CancellationToken cancellationToken = default)
     {
+        if (!HasJumpListFiles())
+        {
+            return [];
+        }
+
         JumpListScanResult scan;
         try
         {
-            scan = JumpListScanner.Scan(_root, 0, null, cancellationToken);
+            scan = JumpListScanner.Scan(_root, 0, _resolver.Value, cancellationToken);
         }
         catch (DirectoryNotFoundException)
         {
@@ -91,7 +103,10 @@ public sealed class JumpListSourceCollector : IHistorySourceCollector
                     timestamp.Value,
                     probe(targetPath) != false,
                     CollectionSource.JumpList,
-                    RecordConfidence.Estimated);
+                    RecordConfidence.Estimated,
+                    file.AppId,
+                    file.ApplicationName,
+                    file.ApplicationSource);
 
                 if (!candidates.TryGetValue(targetPath, out var current) ||
                     candidate.LinkWriteTime > current.LinkWriteTime)
@@ -152,6 +167,61 @@ public sealed class JumpListSourceCollector : IHistorySourceCollector
     {
         var extension = Path.GetExtension(targetPath);
         return extension.Length > 0 && ProgramExtensions.Contains(extension);
+    }
+
+    private bool HasJumpListFiles()
+    {
+        try
+        {
+            if (HasFiles(Path.Combine(_root, "AutomaticDestinations"), "*.automaticDestinations-ms") ||
+                HasFiles(Path.Combine(_root, "CustomDestinations"), "*.customDestinations-ms"))
+            {
+                return true;
+            }
+
+            var trimmed = _root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var name = Path.GetFileName(trimmed);
+            if (name.Equals("AutomaticDestinations", StringComparison.OrdinalIgnoreCase))
+            {
+                return HasFiles(_root, "*.automaticDestinations-ms");
+            }
+            if (name.Equals("CustomDestinations", StringComparison.OrdinalIgnoreCase))
+            {
+                return HasFiles(_root, "*.customDestinations-ms");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // An unreadable source is treated as empty; the scan path records the error.
+        }
+
+        return false;
+    }
+
+    private static bool HasFiles(string directory, string pattern)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return false;
+        }
+
+        using var enumerator = Directory.EnumerateFiles(directory, pattern, SearchOption.TopDirectoryOnly)
+            .GetEnumerator();
+        return enumerator.MoveNext();
+    }
+
+    private static LocalAppIdIndex? BuildLocalIndex()
+    {
+        try
+        {
+            // Names and executable filenames stay in memory. The index is built once per process.
+            return LocalAppIdIndex.Build();
+        }
+        catch (Exception)
+        {
+            // App identification is optional; collection continues with the bundled catalog.
+            return null;
+        }
     }
 
     private static string GetDisplayName(string targetPath, bool isDirectory)

@@ -437,7 +437,31 @@
                         <DataGridTextColumn Header="{loc:Translate '확장자'}" Binding="{Binding Extension}" Width="84" />
                         <DataGridTextColumn Header="{loc:Translate '마지막 기록'}" Binding="{Binding LastSeenText}" Width="150" />
                         <DataGridTextColumn Header="{loc:Translate '횟수'}" Binding="{Binding CountText}" Width="76" />
-                        <DataGridTextColumn Header="{loc:Translate '출처'}" Binding="{Binding SourceSummaryText}" Width="132" />
+                        <DataGridTemplateColumn Header="{loc:Translate '출처'}" Width="150">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SourceSummaryText}" FontSize="12"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ApplicationText}" Margin="0,3,0,0"
+                                                   FontSize="11"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding ApplicationToolTip}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock"
+                                                       BasedOn="{StaticResource TertiaryText}">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="Text" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTextColumn Header="{loc:Translate '상태'}" Binding="{Binding ExistsText}" Width="104" />
                     </DataGrid.Columns>
                 </DataGrid>

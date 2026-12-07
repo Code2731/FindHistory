@@ -19,11 +19,17 @@ public sealed record HistoryExportItem(
     bool Exists,
     IReadOnlyList<HistoryExportEvent> Events,
     string CollectionSource = "recent",
-    string Confidence = "exact");
+    string Confidence = "exact",
+    string AppId = "",
+    string ApplicationName = "",
+    string ApplicationSource = "");
 
 public sealed record HistoryExportEvent(
     DateTimeOffset OpenedUtc,
     string SourceLinkPath,
     bool IsEstimated,
     string CollectionSource = "recent",
-    string Confidence = "exact");
+    string Confidence = "exact",
+    string AppId = "",
+    string ApplicationName = "",
+    string ApplicationSource = "");

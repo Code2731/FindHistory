@@ -119,6 +119,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["횟수"] = "Opens", ["상태"] = "Status",
             ["출처"] = "Source", ["최근 항목"] = "Recent items",
             ["최근 문서"] = "Recent documents", ["정확"] = "Exact", ["추정"] = "Estimated",
+            ["내장 카탈로그"] = "Built-in catalog", ["레지스트리"] = "Registry",
+            ["Appx 패키지"] = "Appx package", ["실행 파일"] = "Executable",
             ["검색 결과가 없습니다"] = "No results found",
             ["다른 파일명이나 경로로 검색해 보세요"] = "Try another file name or path",
             ["위치 열기"] = "Open location", ["파일 열기"] = "Open file",

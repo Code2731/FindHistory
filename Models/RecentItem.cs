@@ -12,7 +12,10 @@ public sealed record RecentItemCandidate(
     DateTimeOffset LinkWriteTime,
     bool Exists,
     CollectionSource Source = CollectionSource.Recent,
-    RecordConfidence Confidence = RecordConfidence.Exact);
+    RecordConfidence Confidence = RecordConfidence.Exact,
+    string? AppId = null,
+    string? ApplicationName = null,
+    string? ApplicationSource = null);
 
 public sealed record RecentItem(
     long Id,
@@ -27,7 +30,10 @@ public sealed record RecentItem(
     bool Exists,
     bool IsEstimatedHistory = false,
     CollectionSource Source = CollectionSource.Recent,
-    RecordConfidence Confidence = RecordConfidence.Exact)
+    RecordConfidence Confidence = RecordConfidence.Exact,
+    string? AppId = null,
+    string? ApplicationName = null,
+    string? ApplicationSource = null)
 {
     public string LastSeenText => LastSeen.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
     public string FolderGroupName => FolderGrouping.GetFolderName(TargetPath);
@@ -39,6 +45,21 @@ public sealed record RecentItem(
     public string SourceSummaryText => Confidence == RecordConfidence.Estimated
         ? $"{SourceText} · {ConfidenceText}"
         : SourceText;
+    public string ApplicationText => ApplicationName ?? string.Empty;
+    public string ApplicationToolTip => string.IsNullOrWhiteSpace(ApplicationName)
+        ? string.Empty
+        : string.IsNullOrWhiteSpace(ApplicationSource)
+            ? ApplicationName
+            : $"{ApplicationName} · {TranslateApplicationSource(ApplicationSource)}";
+
+    private static string TranslateApplicationSource(string source) => source switch
+    {
+        "catalog" => LocalizationManager.Instance.Translate("내장 카탈로그"),
+        "registry" => LocalizationManager.Instance.Translate("레지스트리"),
+        "aumid" => LocalizationManager.Instance.Translate("Appx 패키지"),
+        "executable" => LocalizationManager.Instance.Translate("실행 파일"),
+        _ => source
+    };
 }
 
 public sealed record HistoryStats(long UniqueItems, long TotalOpenCount);

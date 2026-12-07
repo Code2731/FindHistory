@@ -192,6 +192,20 @@
 - [x] RecentDocs MRU 조사 — 값은 최근 항목 폴더 기준 바로가기 이름과 UTF-16 표시 이름만 포함하며, 로컬 39개 표본 모두 이미 존재하는 Recent 바로가기와 일치
 - [x] RecentDocs 정책: 절대 경로 수집원으로 사용하지 않고, 향후 다중 수집원 관측 표시가 필요할 때 보조 신호로만 사용
 
+### 애플리케이션 이름 표시 — 2026-12-07
+
+Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 저장합니다. 앱 이름은 출처 열 아래에 표시하고, 전체 이름과 식별 방법은 툴팁에서 확인합니다.
+
+- [x] DB 스키마 버전 4 — `recent_items`와 `open_events`에 `app_id`, `application_name`, `application_source` 추가
+- [x] 항목은 더 새로운 관측의 앱 정보를 사용하되, 앱 정보가 없는 정확한 최근 항목 관측이 기존 이름을 지우지 않음
+- [x] 이벤트별 앱 정보 저장 — 같은 파일을 여러 앱에서 열어도 내보내기에서 구분 가능
+- [x] 내장 AppID 카탈로그 + 로컬 전용 인덱스(Appx AUMID, 시작 메뉴, App Paths, Explorer 사용 기록)를 프로세스당 한 번 구성
+- [x] 출처 열 2행 표시: 수집원·신뢰도 아래에 앱 이름, 툴팁에 식별 방법 표시
+- [x] CSV·JSON에 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`, `EventAppId`, `EventApplicationName`, `EventApplicationSource` 추가
+- [x] 로컬 실측: 2,142개 대상 중 2,138개(99.8%) 앱 식별 — 카탈로그 687, 실행 파일 1,405, 레지스트리 24, AUMID 22, 미식별 4
+- [x] 버전 3 DB 이관, 앱 정보 보존·갱신, 내보내기 회귀 테스트
+- [ ] 카탈로그 보강 — 남은 4개 로컬 표본은 `ffffffffffffffff`처럼 실행 파일로 유도할 수 없는 값
+
 ### AppID 식별 결과 — 2026-12-06
 
 Jump List 파일 이름의 16자리 AppID를 로컬에서 애플리케이션 이름으로 해석합니다. 사용자 데이터는 외부로 전송하지 않으며, 내장 카탈로그 조회 후 선택적으로 로컬 인덱스를 사용합니다.
@@ -203,7 +217,9 @@ Jump List 파일 이름의 16자리 AppID를 로컬에서 애플리케이션 이
 - [x] `--local-apps` 옵션과 텍스트/JSON 애플리케이션 필드 추가
 - [x] 자체 테스트 94개 통과(CRC 벡터, 경로 정규화, 카탈로그, 로컬 AUMID, 스캔 연결, 미식별 AppID)
 - [x] 로컬 237개 파일 중 148개(62.4%) 식별 — 카탈로그 72, 레지스트리 30, AUMID 24, 실행 파일 22
-- [ ] 남은 89개는 UWP/명시적 AUMID와 `ffffffffffffffff`처럼 실행 파일 경로로 유도할 수 없는 값 — 카탈로그 보강과 낮은 신뢰도 표시 정책 필요
+- [x] 낮은 신뢰도 표시 정책 — 앱 식별 방법(`catalog`, `registry`, `aumid`, `executable`)을 저장하고 출처 툴팁에 표시
+- [x] 앱 기록에 적용 — 로컬 2,142개 Jump List 대상 중 2,138개(99.8%) 애플리케이션 식별
+- [ ] 파일 수준 AppID 카탈로그 보강 — 남은 89개 파일은 UWP/명시적 AUMID와 `ffffffffffffffff`처럼 실행 파일 경로로 유도할 수 없는 값
 
 ## 기술 원칙
 
