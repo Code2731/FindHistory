@@ -216,9 +216,18 @@ try
 
     var jumpListFiltered = await database.SearchWithStatsAsync("", null,
         filters: new HistoryFilters(CollectionSource: CollectionSource.JumpList));
-    Assert(jumpListFiltered.Items.Count == 1 &&
-           jumpListFiltered.Items[0].DisplayName == "estimated-jump.txt",
-        "수집원 필터가 Jump List 항목만 반환하지 않았습니다.");
+    Assert(jumpListFiltered.Items.Count == 3 &&
+           jumpListFiltered.Items.Any(item => item.DisplayName == "estimated-jump.txt"),
+        "수집원 필터가 Jump List 이벤트가 있는 항목을 모두 반환하지 않았습니다.");
+    var combinedSourceItem = jumpListFiltered.Items.Single(item => item.DisplayName == "jumplist-only.txt");
+    Assert(combinedSourceItem.Sources is { Count: 3 } &&
+           combinedSourceItem.Sources.Contains(CollectionSource.Recent) &&
+           combinedSourceItem.Sources.Contains(CollectionSource.RecentDocs) &&
+           combinedSourceItem.Sources.Contains(CollectionSource.JumpList) &&
+           combinedSourceItem.SourceSummaryText.Contains("+2", StringComparison.Ordinal) &&
+           combinedSourceItem.SourceToolTipText.Contains("Jump List", StringComparison.Ordinal) &&
+           combinedSourceItem.SourceToolTipText.Contains("최근 문서", StringComparison.Ordinal),
+        "다중 수집원 항목의 대표 출처·전체 출처·툴팁이 올바르지 않습니다.");
     var recentFiltered = await database.SearchWithStatsAsync("", null,
         filters: new HistoryFilters(CollectionSource: CollectionSource.Recent));
     Assert(recentFiltered.Items.Count == 5 &&
@@ -601,10 +610,15 @@ try
     await database.ExportSearchToAsync(filteredJsonExport, "json", "", null,
         new HistoryFilters(CollectionSource: CollectionSource.JumpList));
     var sourceFilteredExport = await ReadExportItemsAsync(filteredJsonExport);
-    Assert(sourceFilteredExport.Length == 1 &&
-           sourceFilteredExport[0].GetProperty("displayName").GetString() == "estimated-jump.txt" &&
-           sourceFilteredExport[0].GetProperty("collectionSource").GetString() == "jumplist",
-        "수집원 필터 내보내기가 Jump List 항목만 포함하지 않았습니다.");
+    Assert(sourceFilteredExport.Length == 3 &&
+           sourceFilteredExport.Any(item =>
+               item.GetProperty("displayName").GetString() == "estimated-jump.txt" &&
+               item.GetProperty("collectionSource").GetString() == "jumplist") &&
+           sourceFilteredExport.Any(item =>
+               item.GetProperty("displayName").GetString() == "jumplist-only.txt") &&
+           sourceFilteredExport.Any(item =>
+               item.GetProperty("displayName").GetString() == "app-tagged.txt"),
+        "수집원 필터 내보내기가 Jump List 이벤트가 있는 항목을 모두 포함하지 않았습니다.");
     await database.ExportSearchToAsync(filteredCsvExport, "csv", "missing-name", null);
     Assert((await File.ReadAllLinesAsync(filteredCsvExport)).Length == 1,
         "빈 검색 결과 CSV가 헤더만 저장하지 않았습니다.");

@@ -33,18 +33,44 @@ public sealed record RecentItem(
     RecordConfidence Confidence = RecordConfidence.Exact,
     string? AppId = null,
     string? ApplicationName = null,
-    string? ApplicationSource = null)
+    string? ApplicationSource = null,
+    IReadOnlyList<CollectionSource>? Sources = null)
 {
     public string LastSeenText => LastSeen.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.CurrentCulture);
     public string FolderGroupName => FolderGrouping.GetFolderName(TargetPath);
     public string ItemKindText => LocalizationManager.Instance.Translate(ItemKind);
     public string CountText => LocalizationManager.Instance.Format("{0:N0}회", "{0:N0} opens", OpenCount);
     public string ExistsText => Exists ? string.Empty : LocalizationManager.Instance.Translate("찾을 수 없음");
-    public string SourceText => Source.DisplayName();
+    private IReadOnlyList<CollectionSource> SourceList =>
+        Sources is { Count: > 0 } ? Sources : [Source];
+    public string SourceText => SourceList[0].DisplayName();
     public string ConfidenceText => Confidence.DisplayName();
-    public string SourceSummaryText => Confidence == RecordConfidence.Estimated
-        ? $"{SourceText} · {ConfidenceText}"
-        : SourceText;
+    public string SourceSummaryText
+    {
+        get
+        {
+            var sources = SourceList;
+            var text = sources[0].DisplayName();
+            if (sources.Count > 1)
+            {
+                text += $" +{sources.Count - 1}";
+            }
+            return Confidence == RecordConfidence.Estimated
+                ? $"{text} · {ConfidenceText}"
+                : text;
+        }
+    }
+
+    public string SourceToolTipText
+    {
+        get
+        {
+            var text = string.Join(" + ", SourceList.Select(source => source.DisplayName()));
+            return Confidence == RecordConfidence.Estimated
+                ? $"{text} · {ConfidenceText}"
+                : text;
+        }
+    }
     public string ApplicationText => ApplicationName ?? string.Empty;
     public string ApplicationToolTip => string.IsNullOrWhiteSpace(ApplicationName)
         ? string.Empty

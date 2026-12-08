@@ -1115,7 +1115,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         try
         {
             await using var connection = await OpenAsync(cancellationToken);
-            var items = await SearchCoreAsync(connection, searchText, null, dateRange, limit, cancellationToken, filters);
+            var items = await SearchCoreAsync(connection, searchText, null, dateRange, limit, cancellationToken,
+                filters, includeSources: true);
             var stats = await GetStatsCoreAsync(connection, cancellationToken);
             return new SearchSnapshot(items, stats);
         }
@@ -1632,7 +1633,11 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
         if (filters?.CollectionSource is { } collectionSource)
         {
-            conditions.Add("r.collection_source = $collectionSource");
+            conditions.Add(
+                "(r.collection_source = $collectionSource OR EXISTS (" +
+                "SELECT 1 FROM open_events AS source_event " +
+                "WHERE source_event.recent_item_id = r.id " +
+                "AND source_event.collection_source = $collectionSource))");
             command.Parameters.AddWithValue("$collectionSource", collectionSource.ToStorageValue());
         }
         if (!string.IsNullOrWhiteSpace(filters?.Folder))
@@ -1670,7 +1675,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         HistoryDateRange? eventRange,
         int limit,
         CancellationToken cancellationToken,
-        HistoryFilters? filters = null)
+        HistoryFilters? filters = null,
+        bool includeSources = false)
     {
         await using var command = connection.CreateCommand();
 
@@ -1756,6 +1762,62 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 reader.IsDBNull(13) ? null : reader.GetString(13),
                 reader.IsDBNull(14) ? null : reader.GetString(14),
                 reader.IsDBNull(15) ? null : reader.GetString(15)));
+        }
+
+        if (includeSources && results.Count > 0)
+        {
+            await using var sourceCommand = connection.CreateCommand();
+            var parameterNames = new string[results.Count];
+            for (var index = 0; index < results.Count; index++)
+            {
+                parameterNames[index] = $"$sourceId{index}";
+                sourceCommand.Parameters.AddWithValue(parameterNames[index], results[index].Id);
+            }
+            sourceCommand.CommandText = $"""
+                SELECT e.recent_item_id, e.collection_source
+                FROM open_events AS e
+                JOIN recent_items AS r ON r.id = e.recent_item_id
+                WHERE e.recent_item_id IN ({string.Join(", ", parameterNames)})
+                  AND e.collection_source <> r.collection_source
+                GROUP BY e.recent_item_id, e.collection_source;
+                """;
+            Dictionary<long, List<CollectionSource>>? additionalSources = null;
+            await using var sourceReader = await sourceCommand.ExecuteReaderAsync(cancellationToken);
+            while (await sourceReader.ReadAsync(cancellationToken))
+            {
+                var itemId = sourceReader.GetInt64(0);
+                var source = HistorySource.ParseCollectionSource(
+                    sourceReader.IsDBNull(1) ? null : sourceReader.GetString(1));
+                additionalSources ??= [];
+                if (!additionalSources.TryGetValue(itemId, out var sources))
+                {
+                    sources = [];
+                    additionalSources[itemId] = sources;
+                }
+                sources.Add(source);
+            }
+
+            if (additionalSources is not null)
+            {
+                for (var index = 0; index < results.Count; index++)
+                {
+                    var item = results[index];
+                    if (!additionalSources.TryGetValue(item.Id, out var extraSources))
+                    {
+                        continue;
+                    }
+
+                    var combined = new List<CollectionSource>(extraSources.Count + 1) { item.Source };
+                    combined.AddRange(extraSources);
+                    results[index] = item with
+                    {
+                        Sources = combined
+                            .OrderByDescending(source => source.AuthorityRank())
+                            .ThenBy(source => source)
+                            .ToArray()
+                    };
+                }
+            }
         }
 
         return results;

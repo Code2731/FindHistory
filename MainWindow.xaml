@@ -446,7 +446,8 @@
                                 <DataTemplate>
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding SourceSummaryText}" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" />
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding SourceToolTipText}" />
                                         <TextBlock Text="{Binding ApplicationText}" Margin="0,3,0,0"
                                                    FontSize="11"
                                                    TextTrimming="CharacterEllipsis"

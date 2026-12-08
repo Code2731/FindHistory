@@ -299,6 +299,7 @@ static async Task RunSearchScaleAsync(string root, int count)
 
     Console.WriteLine($"DATASET {count:N0} | seed {seedTime.TotalSeconds:N2} s | DB {FormatBytes(sizeBytes)}");
     await PrintMeasurementAsync("latest 1000", () => database.SearchAsync(string.Empty, null));
+    await PrintSnapshotMeasurementAsync("UI latest 1000", () => database.SearchWithStatsAsync(string.Empty, null));
     await PrintMeasurementAsync("unique filename", () => database.SearchAsync(targetToken, null));
     await PrintMeasurementAsync("path + extension", () => database.SearchAsync("Project041 PDF", null));
     await PrintMeasurementAsync("extension glob", () => database.SearchAsync("*.pdf", null));

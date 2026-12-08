@@ -93,7 +93,7 @@ Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경
 
 Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인덱스(Appx AUMID, 시작 메뉴 바로가기, App Paths, Explorer 사용 기록)로 해석해 애플리케이션 이름을 함께 저장합니다. 앱 이름은 **출처** 열의 둘째 줄에 표시되고, 툴팁에는 식별 방법(내장 카탈로그·레지스트리·Appx 패키지·실행 파일)이 나옵니다. 앱 정보는 CSV·JSON의 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`와 이벤트별 `EventAppId`, `EventApplicationName`, `EventApplicationSource`로도 내보냅니다. 로컬 인덱스는 메모리에서만 사용하며 경로를 외부로 보내지 않습니다.
 
-검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 화면에 표시되는 항목의 대표 수집원을 기준으로 하며, 같은 파일이 여러 수집원에 나타나면 더 직접적인 관측(최근 항목 > 최근 문서 > Jump List)이 대표 수집원이 됩니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
+검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 **개별 열기 이벤트의 수집원**도 함께 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
 
 ### 파일 존재 상태
 
@@ -236,6 +236,8 @@ dotnet run --project benchmarks\FindHistory.Benchmarks -c Release -- --export-co
 
 2026-10-09 .NET 10 측정에서 합성 10만 건 DB의 최신 1,000건 조회 중앙값은 **6.89 ms**, `*.pdf` 조회는 **9.43 ms**, 최근 7일 이벤트 기준 검색은 **15.90 ms**였습니다. 히트맵 112일 집계는 **59.55 ms**, 진단 조회는 **2.05 ms**였습니다. 실행 간 편차가 있으며 UI 렌더링 시간은 포함하지 않습니다. 현재 측정 방법과 이전 100만 건 결과는 [성능 보고서](docs/PERFORMANCE_2026-09-24.md)에 구분해서 기록했습니다.
 
+2026-12-08 재측정에서는 수집원·앱 정보를 포함한 상태에서 최신 1,000건 일반 검색이 **5.07 ms**, 수집원 목록까지 읽는 UI 스냅샷이 **9.76 ms**, 최근 7일 이벤트 검색이 **20.50 ms**였습니다. 히트맵 112일 집계는 **60.43 ms**, 진단 조회는 **1.85 ms**였습니다.
+
 사용자 기록을 읽지 않고 검색·집계·진단만 측정하려면:
 
 ```powershell
@@ -333,7 +335,7 @@ The RecentDocs registry values contain only shortcut names and display names und
 
 Jump List items also store an application name resolved from the file's AppID using the bundled catalog and a local index (Appx AUMIDs, Start Menu shortcuts, App Paths, and Explorer usage). The name appears on the second line of the **Source** column, and its tooltip shows the identification method (built-in catalog, registry, Appx package, or executable). Application data is exported as `ItemAppId`, `ItemApplicationName`, and `ItemApplicationSource`, with matching `Event*` fields per event. The local index stays in memory and never sends paths off the machine.
 
-The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It uses the representative source shown for each item, with the same precedence as storage (live Recent Items > recent documents > Jump List). The filter can be removed from its chip, and saved searches and exports keep the same condition.
+The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It checks each item's representative source and also the sources of its individual open events, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
 
 ### Project groups
 
@@ -461,6 +463,8 @@ dotnet run --project benchmarks\FindHistory.Benchmarks -c Release -- --export-co
 ```
 
 The October 9, 2026 .NET 10 run used 100,000 synthetic items. Median times were **6.89 ms** for the newest 1,000 rows, **9.43 ms** for `*.pdf`, and **15.90 ms** for an event-based search over the last seven days. The 112-day heatmap aggregate took **59.55 ms**. Diagnostics took **2.05 ms**. Results vary between runs and exclude UI rendering. The [performance report](docs/PERFORMANCE_2026-09-24.md) separates current measurements from older 1-million-row results.
+
+A December 8, 2026 rerun with collection-source and application data measured **5.07 ms** for the newest 1,000 rows through the plain search path, **9.76 ms** for the UI snapshot that also loads item source lists, and **20.50 ms** for an event-based search over the last seven days. The 112-day heatmap aggregate took **60.43 ms**, and diagnostics took **1.85 ms**.
 
 To measure search, aggregation, and diagnostics without reading user history:
 
