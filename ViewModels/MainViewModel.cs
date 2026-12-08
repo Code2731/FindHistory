@@ -1145,6 +1145,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         var monitor = _monitor.GetDiagnosticsSnapshot();
         var database = await _database.GetDiagnosticsAsync(cancellationToken);
+        var sources = await _database.GetSourceDiagnosticsAsync(cancellationToken);
         var databaseBytes = TryGetFileSize(DatabasePath);
         var isEnglish = LocalizationManager.Instance.Language == "en";
         string Label(string korean) => LocalizationManager.Instance.Translate(korean);
@@ -1176,6 +1177,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             .AppendLine($"{Label("저장된 날짜 이벤트")}: {database.StoredEvents:N0} {(isEnglish ? "events" : "개")}")
             .AppendLine($"{Label("추정 날짜 이벤트")}: {database.EstimatedEvents:N0} {(isEnglish ? "events" : "개")}")
             .AppendLine()
+            .AppendLine(isEnglish ? "[Collection sources]" : "[수집원]");
+        if (sources.Count == 0)
+        {
+            builder.AppendLine(Label("기록 없음"));
+        }
+        else
+        {
+            foreach (var source in sources)
+            {
+                builder.AppendLine(isEnglish
+                    ? $"{source.Source.DisplayName()}: {source.ItemCount:N0} items " +
+                      $"({source.ExactItems:N0} exact, {source.EstimatedItems:N0} estimated) · " +
+                      $"{source.OpenCount:N0} opens · {source.EventCount:N0} events " +
+                      $"({source.EstimatedEvents:N0} estimated)"
+                    : $"{source.Source.DisplayName()}: {source.ItemCount:N0}개 항목 " +
+                      $"(정확 {source.ExactItems:N0}, 추정 {source.EstimatedItems:N0}) · " +
+                      $"{source.OpenCount:N0}회 열기 · {source.EventCount:N0}개 이벤트 " +
+                      $"(추정 {source.EstimatedEvents:N0})");
+            }
+        }
+        builder.AppendLine()
             .AppendLine(isEnglish ? "[Settings]" : "[설정]")
             .AppendLine($"{Label("로그인 시 자동 실행")}: {Label(AutoStartEnabled ? "사용" : "사용 안 함")}")
             .AppendLine($"{Label("로그 폴더")}: {_log.LogDirectory}");

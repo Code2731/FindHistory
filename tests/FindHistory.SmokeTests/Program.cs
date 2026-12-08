@@ -474,6 +474,20 @@ try
         "데이터베이스 진단 통계를 읽지 못했습니다.");
     Assert(databaseDiagnostics.EstimatedEvents == 5,
         "추정 수집원 이벤트가 진단 통계에 정확히 집계되지 않았습니다.");
+    var sourceDiagnostics = await database.GetSourceDiagnosticsAsync();
+    Assert(sourceDiagnostics.Sum(item => item.ItemCount) == databaseDiagnostics.UniqueItems &&
+           sourceDiagnostics.Sum(item => item.OpenCount) == databaseDiagnostics.TotalOpenCount &&
+           sourceDiagnostics.Sum(item => item.EventCount) == databaseDiagnostics.StoredEvents &&
+           sourceDiagnostics.Sum(item => item.EstimatedEvents) == databaseDiagnostics.EstimatedEvents,
+        "수집원별 진단 통계가 전체 DB 통계와 일치하지 않습니다.");
+    var jumpSourceDiagnostics = sourceDiagnostics.Single(item => item.Source == CollectionSource.JumpList);
+    Assert(jumpSourceDiagnostics.ItemCount > 0 && jumpSourceDiagnostics.EstimatedItems > 0 &&
+           jumpSourceDiagnostics.EventCount > 0 && jumpSourceDiagnostics.EstimatedEvents > 0,
+        "Jump List 수집원 진단 통계가 비어 있습니다.");
+    var recentSourceDiagnostics = sourceDiagnostics.Single(item => item.Source == CollectionSource.Recent);
+    Assert(recentSourceDiagnostics.ItemCount > jumpSourceDiagnostics.ItemCount &&
+           recentSourceDiagnostics.ExactItems > 0,
+        "최근 항목 수집원 진단 통계가 올바르지 않습니다.");
 
     var formulaLikeName = "=HYPERLINK(\"https://example.invalid\")";
     await database.UpsertAsync(new RecentItemCandidate(

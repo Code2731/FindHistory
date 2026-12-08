@@ -22,3 +22,12 @@ public sealed record DatabaseDiagnostics(
     long TotalOpenCount,
     long StoredEvents,
     long EstimatedEvents);
+
+public sealed record SourceDiagnostics(
+    CollectionSource Source,
+    long ItemCount,
+    long ExactItems,
+    long EstimatedItems,
+    long OpenCount,
+    long EventCount,
+    long EstimatedEvents);

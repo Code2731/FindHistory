@@ -38,8 +38,14 @@ internal static class SavedSearchViewModelTests
             .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().Single().InformationalVersion;
         Check(vm.AppBuildVersion == expectedVersion && vm.AppVersionText == "v" + expectedVersion.Split('+', 2)[0],
             "메인 화면 버전 표시가 앱 빌드 정보와 일치하지 않습니다.");
-        Check((await vm.BuildDiagnosticsReportAsync()).Contains(vm.AppBuildVersion, StringComparison.Ordinal),
+        var diagnosticsReport = await vm.BuildDiagnosticsReportAsync();
+        Check(diagnosticsReport.Contains(vm.AppBuildVersion, StringComparison.Ordinal),
             "진단 보고서가 메인 화면과 다른 앱 버전을 사용합니다.");
+        Check((diagnosticsReport.Contains("[수집원]", StringComparison.Ordinal) ||
+               diagnosticsReport.Contains("[Collection sources]", StringComparison.Ordinal)) &&
+              (diagnosticsReport.Contains("최근 항목", StringComparison.Ordinal) ||
+               diagnosticsReport.Contains("Recent items", StringComparison.Ordinal)),
+            "진단 보고서에 수집원별 통계가 없습니다.");
         var notifications = new List<string?>();
         Func<bool>? consistent = null;
         var intermediateState = false;

@@ -1028,6 +1028,81 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    public async Task<IReadOnlyList<SourceDiagnostics>> GetSourceDiagnosticsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            var itemStats = new Dictionary<CollectionSource, (long Items, long Exact, long Estimated, long Opens)>();
+            await using (var itemCommand = connection.CreateCommand())
+            {
+                itemCommand.CommandText = """
+                    SELECT collection_source,
+                           COUNT(*),
+                           COALESCE(SUM(CASE WHEN confidence = 'exact' THEN 1 ELSE 0 END), 0),
+                           COALESCE(SUM(CASE WHEN confidence = 'estimated' THEN 1 ELSE 0 END), 0),
+                           COALESCE(SUM(open_count), 0)
+                    FROM recent_items
+                    GROUP BY collection_source;
+                    """;
+                await using var reader = await itemCommand.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    var source = HistorySource.ParseCollectionSource(
+                        reader.IsDBNull(0) ? null : reader.GetString(0));
+                    itemStats[source] = (
+                        reader.GetInt64(1),
+                        reader.GetInt64(2),
+                        reader.GetInt64(3),
+                        reader.GetInt64(4));
+                }
+            }
+
+            var eventStats = new Dictionary<CollectionSource, (long Events, long Estimated)>();
+            await using (var eventCommand = connection.CreateCommand())
+            {
+                eventCommand.CommandText = """
+                    SELECT collection_source,
+                           COUNT(*),
+                           COALESCE(SUM(is_estimated), 0)
+                    FROM open_events
+                    GROUP BY collection_source;
+                    """;
+                await using var reader = await eventCommand.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    var source = HistorySource.ParseCollectionSource(
+                        reader.IsDBNull(0) ? null : reader.GetString(0));
+                    eventStats[source] = (reader.GetInt64(1), reader.GetInt64(2));
+                }
+            }
+
+            return Enum.GetValues<CollectionSource>()
+                .Select(source =>
+                {
+                    var items = itemStats.GetValueOrDefault(source);
+                    var events = eventStats.GetValueOrDefault(source);
+                    return new SourceDiagnostics(
+                        source,
+                        items.Items,
+                        items.Exact,
+                        items.Estimated,
+                        items.Opens,
+                        events.Events,
+                        events.Estimated);
+                })
+                .Where(diagnostic => diagnostic.ItemCount > 0 || diagnostic.EventCount > 0)
+                .ToArray();
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
     public async Task<SearchSnapshot> SearchWithStatsAsync(
         string searchText,
         HistoryDateRange? dateRange,

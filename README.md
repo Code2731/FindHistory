@@ -49,7 +49,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택
 - 창을 닫은 뒤에도 시스템 트레이에서 백그라운드 기록
 - 선택적인 Windows 로그인 시 자동 실행
-- 감시 상태·DB 통계·마지막 오류를 확인하는 진단 창
+- 감시 상태·DB 통계·수집원별 통계·마지막 오류를 확인하는 진단 창
 - 14일 보관 및 파일 크기 회전을 적용한 로컬 진단 로그
 - SQLite FTS5 및 검색 인덱스를 사용한 대량 기록 검색
 - 네트워크 계정이나 클라우드 연결 없이 로컬에서 동작
@@ -289,7 +289,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Exports the complete history and per-open events to CSV or JSON
 - Keeps recording in the system tray after the window is closed
 - Optional background startup at Windows sign-in
-- Diagnostics window for watcher health, database statistics, and the latest error
+- Diagnostics window for watcher health, database statistics, collection-source statistics, and the latest error
 - Local diagnostic logs with 14-day retention and size-based rotation
 - Uses SQLite FTS5 and dedicated indexes for large histories
 - Works locally without an account or cloud connection
