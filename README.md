@@ -40,7 +40,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 파일명과 전체 경로 검색, 여러 검색어 조합, `*`/`?` 와일드카드 지원
 - 전체 기간 / 오늘 / 최근 7일 / 최근 30일 / 최근 1년 / 날짜 지정 필터
 - 확장자 필터는 `mp4, mkv, avi`처럼 여러 확장자를 OR 조건으로 지정합니다. 쉼표, 세미콜론, 공백으로 구분합니다. `.pdf`와 `*.txt` 형식도 지원합니다. 대소문자를 구분하지 않습니다.
-- 확장자·저장된 존재 상태·폴더(하위 폴더 포함)를 날짜·검색어와 AND 조건으로 조합하고 필터 칩으로 개별 해제합니다. 확장자 칩을 해제하면 확장자 목록 전체를 해제합니다. 저장 검색과 내보내기에도 같은 조건을 적용합니다.
+- 확장자·저장된 존재 상태·폴더(하위 폴더 포함)·수집원을 날짜·검색어와 AND 조건으로 조합하고 필터 칩으로 개별 해제합니다. 확장자 칩을 해제하면 확장자 목록 전체를 해제합니다. 저장 검색과 내보내기에도 같은 조건을 적용합니다.
 - 로컬 파일·폴더의 존재 상태를 백그라운드에서 순차 갱신
 - 검색어와 필터 조합을 최대 30개까지 이름을 붙여 로컬에 저장하고 다시 불러오기
 - 파일 열기 및 파일 탐색기에서 위치 열기
@@ -92,6 +92,8 @@ Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경
 최근 문서(RecentDocs) 레지스트리 값은 최근 항목 폴더의 바로가기 이름과 표시 이름만 담고 절대 파일 경로는 담지 않습니다. 로컬 표본에서도 모든 값이 이미 존재하는 최근 항목 바로가기와 일치했습니다. 따라서 RecentDocs를 별도 경로 수집원으로 사용하지 않으며, 기존 최근 항목 스캔 결과와 중복됩니다.
 
 Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인덱스(Appx AUMID, 시작 메뉴 바로가기, App Paths, Explorer 사용 기록)로 해석해 애플리케이션 이름을 함께 저장합니다. 앱 이름은 **출처** 열의 둘째 줄에 표시되고, 툴팁에는 식별 방법(내장 카탈로그·레지스트리·Appx 패키지·실행 파일)이 나옵니다. 앱 정보는 CSV·JSON의 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`와 이벤트별 `EventAppId`, `EventApplicationName`, `EventApplicationSource`로도 내보냅니다. 로컬 인덱스는 메모리에서만 사용하며 경로를 외부로 보내지 않습니다.
+
+검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 화면에 표시되는 항목의 대표 수집원을 기준으로 하며, 같은 파일이 여러 수집원에 나타나면 더 직접적인 관측(최근 항목 > 최근 문서 > Jump List)이 대표 수집원이 됩니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
 
 ### 파일 존재 상태
 
@@ -277,7 +279,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Searches file names and full paths with multiple terms and `*`/`?` wildcards
 - All time / Today / Last 7 days / Last 30 days / Last year / Specific date filters
 - The extension filter accepts multiple extensions, such as `mp4, mkv, avi`, with OR matching. Separate extensions with commas, semicolons, or spaces. `.pdf` and `*.txt` forms are also supported. Matching is case-insensitive.
-- Combines extension, last recorded existence, and folder (including descendants) with date and search terms using AND matching. Removing the extension chip clears the entire extension list. Saved searches and exports use the same conditions.
+- Combines extension, last recorded existence, folder (including descendants), and collection source with date and search terms using AND matching. Removing the extension chip clears the entire extension list. Saved searches and exports use the same conditions.
 - Refreshes local file and folder existence in background batches
 - Groups displayed search results by parent folder with per-group item counts
 - Adds, edits, and deletes custom projects and groups displayed results by project
@@ -330,6 +332,8 @@ Jump Lists are read at startup, on manual refresh, and when a Jump List file cha
 The RecentDocs registry values contain only shortcut names and display names under the Recent Items folder, not absolute file paths. Every value in the local sample matched a Recent Items shortcut that already existed, so RecentDocs is not used as a separate path collector; it would duplicate the Recent Items scan.
 
 Jump List items also store an application name resolved from the file's AppID using the bundled catalog and a local index (Appx AUMIDs, Start Menu shortcuts, App Paths, and Explorer usage). The name appears on the second line of the **Source** column, and its tooltip shows the identification method (built-in catalog, registry, Appx package, or executable). Application data is exported as `ItemAppId`, `ItemApplicationName`, and `ItemApplicationSource`, with matching `Event*` fields per event. The local index stays in memory and never sends paths off the machine.
+
+The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It uses the representative source shown for each item, with the same precedence as storage (live Recent Items > recent documents > Jump List). The filter can be removed from its chip, and saved searches and exports keep the same condition.
 
 ### Project groups
 

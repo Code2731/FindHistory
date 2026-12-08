@@ -133,6 +133,34 @@ internal static class SavedSearchViewModelTests
         vm.RemoveFilterCommand.Execute(vm.FilterChips.Single(chip => chip.Key == "extension"));
         Check(vm.ExtensionFilter == string.Empty && vm.SelectedSavedSearch is null,
             "확장자 칩이 다중 확장자 목록 전체를 해제하지 않았습니다.");
+
+        var sourcePreset = preset with
+        {
+            Id = Guid.NewGuid(),
+            Name = "Source",
+            Extension = string.Empty,
+            Exists = null,
+            Folder = string.Empty,
+            CalendarDayCount = null,
+            SpecificDate = null,
+            IsSpecificDate = false,
+            CollectionSource = CollectionSource.Recent
+        };
+        settings.AddSavedSearch(sourcePreset);
+        var sourceRestored = new AppSettingsService(Path.Combine(root, "settings.json"));
+        vm.SelectedSavedSearch = sourceRestored.SavedSearches.Single(item => item.Id == sourcePreset.Id);
+        await WaitUntilAsync(() => vm.Items.Count == 4);
+        Check(vm.SelectedSource.Source == CollectionSource.Recent &&
+              vm.FilterChips.Count(chip => chip.Key == "source") == 1,
+            "저장 검색의 수집원 조건이 화면 모델에 적용되지 않았습니다.");
+        vm.SelectedSource = vm.SourceOptions.Single(option => option.Source == CollectionSource.JumpList);
+        await WaitUntilAsync(() => vm.Items.Count == 0);
+        Check(vm.SelectedSource.Source == CollectionSource.JumpList && vm.SelectedSavedSearch is null,
+            "수집원 변경이 저장 검색 선택을 해제하거나 결과를 갱신하지 못했습니다.");
+        vm.RemoveFilterCommand.Execute(vm.FilterChips.Single(chip => chip.Key == "source"));
+        await WaitUntilAsync(() => vm.Items.Count == 4);
+        Check(vm.SelectedSource.Source is null && vm.FilterChips.All(chip => chip.Key != "source"),
+            "수집원 필터 칩 해제가 전체 출처로 복구되지 않았습니다.");
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

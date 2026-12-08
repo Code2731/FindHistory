@@ -9,7 +9,8 @@ public sealed record SavedSearch(
     string Folder,
     int? CalendarDayCount,
     DateTime? SpecificDate,
-    bool IsSpecificDate)
+    bool IsSpecificDate,
+    CollectionSource? CollectionSource = null)
 {
     public override string ToString() => Name;
 }

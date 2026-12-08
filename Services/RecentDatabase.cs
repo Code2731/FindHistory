@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FindHistory.Models;
 using Microsoft.Data.Sqlite;
 
@@ -839,7 +840,11 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             // This encoder is for a standalone JSON data file. HTML embedding needs context-aware encoding.
             Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         });
-        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            Converters = { new JsonStringEnumConverter() }
+        };
         writer.WriteStartObject();
         writer.WriteNumber("schemaVersion", 1);
         writer.WriteString("exportedAtUtc", DateTimeOffset.UtcNow);
@@ -1549,6 +1554,11 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         {
             conditions.Add("r.exists_flag = $exists");
             command.Parameters.AddWithValue("$exists", exists ? 1 : 0);
+        }
+        if (filters?.CollectionSource is { } collectionSource)
+        {
+            conditions.Add("r.collection_source = $collectionSource");
+            command.Parameters.AddWithValue("$collectionSource", collectionSource.ToStorageValue());
         }
         if (!string.IsNullOrWhiteSpace(filters?.Folder))
         {

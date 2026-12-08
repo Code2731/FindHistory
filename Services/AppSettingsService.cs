@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FindHistory.Models;
 
 namespace FindHistory.Services;
@@ -7,6 +8,11 @@ public sealed class AppSettingsService
 {
     public const int MaxSavedSearches = 30;
     public const int MaxSavedSearchNameLength = 64;
+    private static readonly JsonSerializerOptions SettingsJsonOptions = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     private readonly string _settingsPath;
     private volatile AppSettings _settings;
@@ -208,7 +214,7 @@ public sealed class AppSettingsService
         try
         {
             using var stream = new FileStream(_settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var settings = JsonSerializer.Deserialize<AppSettings>(stream)
+            var settings = JsonSerializer.Deserialize<AppSettings>(stream, SettingsJsonOptions)
                            ?? throw new InvalidDataException("설정 파일이 비어 있거나 유효하지 않습니다.");
             return settings with
             {
@@ -232,7 +238,7 @@ public sealed class AppSettingsService
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
         var temporaryPath = _settingsPath + ".tmp";
-        var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+        var json = JsonSerializer.Serialize(settings, SettingsJsonOptions);
         File.WriteAllText(temporaryPath, json);
         File.Move(temporaryPath, _settingsPath, overwrite: true);
     }

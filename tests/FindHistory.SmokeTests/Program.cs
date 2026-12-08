@@ -214,6 +214,17 @@ try
         CollectionSource.JumpList, RecordConfidence.Estimated,
         "abcdef0123456789", "Estimated App", "catalog"));
 
+    var jumpListFiltered = await database.SearchWithStatsAsync("", null,
+        filters: new HistoryFilters(CollectionSource: CollectionSource.JumpList));
+    Assert(jumpListFiltered.Items.Count == 1 &&
+           jumpListFiltered.Items[0].DisplayName == "estimated-jump.txt",
+        "수집원 필터가 Jump List 항목만 반환하지 않았습니다.");
+    var recentFiltered = await database.SearchWithStatsAsync("", null,
+        filters: new HistoryFilters(CollectionSource: CollectionSource.Recent));
+    Assert(recentFiltered.Items.Count == 5 &&
+           recentFiltered.Items.All(item => item.Source == CollectionSource.Recent),
+        "수집원 필터가 최근 항목만 반환하지 않았습니다.");
+
     Assert((await database.SearchAsync(string.Empty, DateTimeOffset.UtcNow.AddDays(1))).Count == 0,
         "미래 기간 필터가 결과를 반환했습니다.");
 
@@ -573,6 +584,13 @@ try
     await database.ExportSearchToAsync(filteredJsonExport, "json", "missing-name", null);
     Assert((await ReadExportItemsAsync(filteredJsonExport)).Length == 0,
         "빈 검색 결과 JSON이 유효한 빈 목록이 아닙니다.");
+    await database.ExportSearchToAsync(filteredJsonExport, "json", "", null,
+        new HistoryFilters(CollectionSource: CollectionSource.JumpList));
+    var sourceFilteredExport = await ReadExportItemsAsync(filteredJsonExport);
+    Assert(sourceFilteredExport.Length == 1 &&
+           sourceFilteredExport[0].GetProperty("displayName").GetString() == "estimated-jump.txt" &&
+           sourceFilteredExport[0].GetProperty("collectionSource").GetString() == "jumplist",
+        "수집원 필터 내보내기가 Jump List 항목만 포함하지 않았습니다.");
     await database.ExportSearchToAsync(filteredCsvExport, "csv", "missing-name", null);
     Assert((await File.ReadAllLinesAsync(filteredCsvExport)).Length == 1,
         "빈 검색 결과 CSV가 헤더만 저장하지 않았습니다.");

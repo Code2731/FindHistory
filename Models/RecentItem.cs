@@ -64,8 +64,16 @@ public sealed record RecentItem(
 
 public sealed record HistoryStats(long UniqueItems, long TotalOpenCount);
 
-public sealed record HistoryFilters(string Extension = "", bool? Exists = null, string Folder = "");
+public sealed record HistoryFilters(
+    string Extension = "",
+    bool? Exists = null,
+    string Folder = "",
+    CollectionSource? CollectionSource = null);
 public sealed record ExistenceOption(string Label, bool? Exists)
+{
+    public override string ToString() => Label;
+}
+public sealed record CollectionSourceOption(string Label, CollectionSource? Source)
 {
     public override string ToString() => Label;
 }
