@@ -162,6 +162,10 @@
                               ItemsSource="{Binding SourceOptions}"
                               SelectedItem="{Binding SelectedSource}"
                               ToolTip="{loc:Translate '수집원으로 결과를 필터링합니다'}" />
+                    <ComboBox Width="170" Margin="10,0,0,0" MinHeight="36"
+                              ItemsSource="{Binding ApplicationOptions}"
+                              SelectedItem="{Binding SelectedApplication}"
+                              ToolTip="{loc:Translate '애플리케이션 이름으로 결과를 필터링합니다'}" />
                     <Button Content="{loc:Translate '폴더 선택'}" Margin="10,0,0,0" Command="{Binding ChooseFolderCommand}"
                             ToolTip="{loc:Translate '선택한 폴더와 하위 폴더의 기록을 검색합니다'}" />
                     <Button Content="{loc:Translate '필터 초기화'}" Margin="10,0,0,0" Style="{StaticResource QuietButton}"

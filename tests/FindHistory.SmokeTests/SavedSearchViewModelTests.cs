@@ -18,15 +18,19 @@ internal static class SavedSearchViewModelTests
         var restored = new AppSettingsService(Path.Combine(root, "settings.json"));
         await using var database = new RecentDatabase(Path.Combine(root, "history.db"));
         await database.InitializeAsync();
-        RecentItemCandidate Item(string parent, string name, DateTime localDate)
+        RecentItemCandidate Item(string parent, string name, DateTime localDate, string? appName = null)
         {
             var range = HistoryDateRangeFactory.CreateLocalCalendarRange(localDate, localDate.AddDays(1), "test");
             return new(Path.Combine(parent, name), name, Path.GetExtension(name).TrimStart('.'),
-                "파일", Path.Combine(root, name + ".lnk"), range.StartUtc.AddHours(12), true);
+                "파일", Path.Combine(root, name + ".lnk"), range.StartUtc.AddHours(12), true,
+                CollectionSource.Recent, RecordConfidence.Exact,
+                appName is null ? null : "0123456789abcdef",
+                appName,
+                appName is null ? null : "catalog");
         }
         await database.UpsertManyAsync(new[]
         {
-            Item(folder, "preset-first.txt", date), Item(folder, "preset-second.txt", date.AddDays(1)),
+            Item(folder, "preset-first.txt", date, "Demo App"), Item(folder, "preset-second.txt", date.AddDays(1)),
             Item(folder, "preset-first.pdf", date), Item(root, "preset-outside.txt", date)
         });
         var log = new AppLogService(Path.Combine(root, "logs"));
@@ -167,6 +171,39 @@ internal static class SavedSearchViewModelTests
         await WaitUntilAsync(() => vm.Items.Count == 4);
         Check(vm.SelectedSource.Source is null && vm.FilterChips.All(chip => chip.Key != "source"),
             "수집원 필터 칩 해제가 전체 출처로 복구되지 않았습니다.");
+
+        Check(vm.ApplicationOptions.Any(option => option.Value == "Demo App"),
+            "애플리케이션 필터 목록에 저장된 앱 이름이 없습니다.");
+        var applicationPreset = preset with
+        {
+            Id = Guid.NewGuid(),
+            Name = "Application",
+            Extension = string.Empty,
+            Exists = null,
+            Folder = string.Empty,
+            CalendarDayCount = null,
+            SpecificDate = null,
+            IsSpecificDate = false,
+            CollectionSource = null,
+            ApplicationName = "Demo App"
+        };
+        settings.AddSavedSearch(applicationPreset);
+        var applicationRestored = new AppSettingsService(Path.Combine(root, "settings.json"));
+        vm.SelectedSavedSearch = applicationRestored.SavedSearches.Single(
+            item => item.Id == applicationPreset.Id);
+        await WaitUntilAsync(() => vm.Items.Count == 1 && vm.Items[0].DisplayName == "preset-first.txt");
+        Check(vm.SelectedApplication.Value == "Demo App" &&
+              vm.FilterChips.Count(chip => chip.Key == "application") == 1,
+            "저장 검색의 애플리케이션 조건이 화면 모델에 적용되지 않았습니다.");
+        vm.SelectedApplication = new ApplicationFilterOption("Missing App", "Missing App");
+        await WaitUntilAsync(() => vm.Items.Count == 0);
+        Check(vm.SelectedSavedSearch is null,
+            "애플리케이션 변경이 저장 검색 선택을 해제하지 못했습니다.");
+        vm.RemoveFilterCommand.Execute(vm.FilterChips.Single(chip => chip.Key == "application"));
+        await WaitUntilAsync(() => vm.Items.Count == 4);
+        Check(vm.SelectedApplication.Value == string.Empty &&
+              vm.FilterChips.All(chip => chip.Key != "application"),
+            "애플리케이션 필터 칩 해제가 전체 앱으로 복구되지 않았습니다.");
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

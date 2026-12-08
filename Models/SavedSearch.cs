@@ -10,7 +10,8 @@ public sealed record SavedSearch(
     int? CalendarDayCount,
     DateTime? SpecificDate,
     bool IsSpecificDate,
-    CollectionSource? CollectionSource = null)
+    CollectionSource? CollectionSource = null,
+    string ApplicationName = "")
 {
     public override string ToString() => Name;
 }

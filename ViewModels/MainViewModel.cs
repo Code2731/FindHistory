@@ -49,6 +49,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private IReadOnlyList<ExistenceOption> _existenceOptions = BuildExistenceOptions();
     private CollectionSourceOption _selectedSource;
     private IReadOnlyList<CollectionSourceOption> _sourceOptions = BuildSourceOptions();
+    private ApplicationFilterOption _selectedApplication = new(string.Empty, string.Empty);
+    private IReadOnlyList<ApplicationFilterOption> _applicationOptions = [];
+    private bool _applicationOptionsDirty = true;
     private IReadOnlyList<DateRangeOption> _dateRanges = BuildDateRanges();
     private IReadOnlyList<SavedSearch> _savedSearches;
     private SavedSearch? _selectedSavedSearch;
@@ -122,6 +125,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         set { if (value is not null && SetField(ref _selectedSource, value)) { ClearSavedSearchSelection(); OnPropertyChanged(nameof(FilterChips)); ScheduleReload(); } }
     }
 
+    public IReadOnlyList<ApplicationFilterOption> ApplicationOptions
+    {
+        get => _applicationOptions;
+        private set => SetField(ref _applicationOptions, value);
+    }
+
+    public ApplicationFilterOption SelectedApplication
+    {
+        get => _selectedApplication;
+        set { if (value is not null && SetField(ref _selectedApplication, value)) { ClearSavedSearchSelection(); OnPropertyChanged(nameof(FilterChips)); ScheduleReload(); } }
+    }
+
     public IReadOnlyList<SavedSearch> SavedSearches
     {
         get => _savedSearches;
@@ -144,13 +159,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 value.IsSpecificDate ? value.SpecificDate ?? DateTime.Today : SpecificDate,
                 SavedSearchDateRangeResolver.Resolve(value, DateRanges),
                 SourceOptions.FirstOrDefault(option => option.Source == value.CollectionSource) ?? SourceOptions[0],
+                ResolveApplicationOption(value.ApplicationName),
                 value);
         }
     }
 
     private void ApplySearchState(string? searchText, string? extension, ExistenceOption existence,
         string? folder, DateTime? specificDate, DateRangeOption range, CollectionSourceOption source,
-        SavedSearch? preset)
+        ApplicationFilterOption application, SavedSearch? preset)
     {
         searchText ??= string.Empty;
         extension ??= string.Empty;
@@ -161,6 +177,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var existenceChanged = _selectedExistence != existence;
         var folderChanged = _folderFilter != folder;
         var sourceChanged = _selectedSource != source;
+        var applicationChanged = _selectedApplication != application;
         var dateChanged = _specificDate != specificDate;
         var rangeChanged = _selectedDateRange != range;
         var presetChanged = _selectedSavedSearch != preset;
@@ -171,6 +188,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _selectedExistence = existence;
         _folderFilter = folder;
         _selectedSource = source;
+        _selectedApplication = application;
         _specificDate = specificDate;
         _selectedDateRange = range;
         _selectedSavedSearch = preset;
@@ -188,6 +206,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (extensionChanged) OnPropertyChanged(nameof(ExtensionFilter));
         if (existenceChanged) OnPropertyChanged(nameof(SelectedExistence));
         if (sourceChanged) OnPropertyChanged(nameof(SelectedSource));
+        if (applicationChanged) OnPropertyChanged(nameof(SelectedApplication));
         if (folderChanged) OnPropertyChanged(nameof(FolderFilter));
         if (dateChanged) OnPropertyChanged(nameof(SpecificDate));
         if (rangeChanged)
@@ -195,12 +214,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(SelectedDateRange));
             OnPropertyChanged(nameof(IsSpecificDateSelected));
         }
-        if (extensionChanged || existenceChanged || sourceChanged || folderChanged || rangeChanged ||
-            (dateChanged && range.IsSpecificDate))
+        if (extensionChanged || existenceChanged || sourceChanged || applicationChanged || folderChanged ||
+            rangeChanged || (dateChanged && range.IsSpecificDate))
             OnPropertyChanged(nameof(FilterChips));
         if (dateChanged || rangeChanged) UpdateActivitySelection();
-        if (searchChanged || extensionChanged || existenceChanged || sourceChanged || folderChanged ||
-            rangeChanged || (dateChanged && range.IsSpecificDate)) ScheduleReload();
+        if (searchChanged || extensionChanged || existenceChanged || sourceChanged || applicationChanged ||
+            folderChanged || rangeChanged || (dateChanged && range.IsSpecificDate)) ScheduleReload();
     }
 
     public IReadOnlyList<FilterChip> FilterChips
@@ -211,6 +230,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (!string.IsNullOrWhiteSpace(ExtensionFilter)) chips.Add(new("extension", $"확장자: {ExtensionFilter.Trim()} ×"));
             if (SelectedExistence.Exists is not null) chips.Add(new("exists", $"상태: {SelectedExistence.Label} ×"));
             if (SelectedSource.Source is not null) chips.Add(new("source", $"출처: {SelectedSource.Label} ×"));
+            if (!string.IsNullOrWhiteSpace(SelectedApplication.Value))
+                chips.Add(new("application", $"앱: {SelectedApplication.Label} ×"));
             if (FolderFilter.Length > 0) chips.Add(new("folder", $"폴더: {FolderFilter} ×"));
             if (SelectedDateRange != DateRanges[0]) chips.Add(new("date", $"기간: {BuildSelectedDateRange()?.Label} ×"));
             return chips;
@@ -244,7 +265,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             Guid.NewGuid(), dialog.SearchName, SearchText, ExtensionFilter, SelectedExistence.Exists,
             FolderFilter, SelectedDateRange.IsSpecificDate ? null : SelectedDateRange.CalendarDayCount,
             SelectedDateRange.IsSpecificDate ? SpecificDate : null, SelectedDateRange.IsSpecificDate,
-            SelectedSource.Source);
+            SelectedSource.Source, SelectedApplication.Value);
         try
         {
             if (!_settings.AddSavedSearch(savedSearch))
@@ -296,6 +317,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             case "extension": ExtensionFilter = string.Empty; break;
             case "exists": SelectedExistence = ExistenceOptions[0]; break;
             case "source": SelectedSource = SourceOptions[0]; break;
+            case "application": SelectedApplication = ApplicationOptions[0]; break;
             case "folder": FolderFilter = string.Empty; break;
             case "date": SelectedDateRange = DateRanges[0]; break;
         }
@@ -437,12 +459,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _selectedDateRange = DateRanges[0];
         _selectedExistence = ExistenceOptions[0];
         _selectedSource = SourceOptions[0];
+        ApplicationOptions = BuildApplicationOptions([]);
+        _selectedApplication = ApplicationOptions[0];
         _savedSearches = _settings.SavedSearches.ToArray();
         ChooseFolderCommand = new RelayCommand(ChooseFolder);
         RemoveFilterCommand = new RelayCommand<FilterChip>(RemoveFilter);
         ClearFiltersCommand = new RelayCommand(() => ApplySearchState(
             SearchText, string.Empty, ExistenceOptions[0], string.Empty, SpecificDate, DateRanges[0],
-            SourceOptions[0], null));
+            SourceOptions[0], ApplicationOptions[0], null));
         SaveSearchCommand = new RelayCommand(SaveCurrentSearch);
         RemoveSavedSearchCommand = new RelayCommand(RemoveSelectedSavedSearch,
             () => SelectedSavedSearch is not null);
@@ -472,6 +496,54 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         new(CollectionSource.RecentDocs.DisplayName(), CollectionSource.RecentDocs)
     ];
 
+    private static IReadOnlyList<ApplicationFilterOption> BuildApplicationOptions(
+        IEnumerable<string> applicationNames)
+    {
+        var options = new List<ApplicationFilterOption>
+        {
+            new(LocalizationManager.Instance.Translate("전체 앱"), string.Empty)
+        };
+        options.AddRange(applicationNames
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(name => new ApplicationFilterOption(name, name)));
+        return options;
+    }
+
+    private void UpdateApplicationOptions(IReadOnlyList<string> applicationNames)
+    {
+        var selectedValue = _selectedApplication.Value;
+        var options = BuildApplicationOptions(applicationNames).ToList();
+        if (!string.IsNullOrWhiteSpace(selectedValue) &&
+            !options.Any(option => string.Equals(option.Value, selectedValue,
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            options.Add(new ApplicationFilterOption(selectedValue, selectedValue));
+        }
+
+        ApplicationOptions = options;
+        _selectedApplication = options.FirstOrDefault(option =>
+            string.Equals(option.Value, selectedValue, StringComparison.OrdinalIgnoreCase)) ?? options[0];
+        OnPropertyChanged(nameof(SelectedApplication));
+        OnPropertyChanged(nameof(FilterChips));
+    }
+
+    private ApplicationFilterOption ResolveApplicationOption(string? applicationName)
+    {
+        var value = applicationName?.Trim() ?? string.Empty;
+        var option = ApplicationOptions.FirstOrDefault(item =>
+            string.Equals(item.Value, value, StringComparison.OrdinalIgnoreCase));
+        if (option is not null || value.Length == 0)
+        {
+            return option ?? ApplicationOptions[0];
+        }
+
+        option = new ApplicationFilterOption(value, value);
+        ApplicationOptions = [.. ApplicationOptions, option];
+        return option;
+    }
+
     private static IReadOnlyList<DateRangeOption> BuildDateRanges() =>
     [
         new(LocalizationManager.Instance.Translate("전체 기간")),
@@ -493,6 +565,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         DateRanges = BuildDateRanges();
         ExistenceOptions = BuildExistenceOptions();
         SourceOptions = BuildSourceOptions();
+        UpdateApplicationOptions(ApplicationOptions
+            .Where(option => !string.IsNullOrWhiteSpace(option.Value))
+            .Select(option => option.Value)
+            .ToArray());
         _selectedDateRange = DateRanges.First(option =>
             option.CalendarDayCount == selectedDays && option.IsSpecificDate == selectedSpecificDate);
         _selectedExistence = ExistenceOptions.First(option => option.Exists == selectedExists);
@@ -1003,7 +1079,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var searchText = SearchText;
         var dateRange = BuildSelectedDateRange();
         var filters = new HistoryFilters(ExtensionFilter, SelectedExistence.Exists, FolderFilter,
-            SelectedSource.Source);
+            SelectedSource.Source, SelectedApplication.Value);
         IsBusy = true;
         StatusText = "현재 검색 결과를 내보내는 중…";
         try
@@ -1222,6 +1298,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             var captured = await _monitor.ScanAsync(notifyChanges: false);
+            _applicationOptionsDirty = true;
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
             StatusText = IsRecordingPaused
@@ -1423,11 +1500,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         var loadStartedTimestamp = Stopwatch.GetTimestamp();
         var sequence = Interlocked.Increment(ref _loadSequence);
+        if (_applicationOptionsDirty)
+        {
+            var applicationNames = await _database.GetApplicationNamesAsync(cancellationToken);
+            UpdateApplicationOptions(applicationNames);
+            _applicationOptionsDirty = false;
+        }
         var selectedId = SelectedItem?.Id;
         var searchText = SearchText;
         var dateRange = BuildSelectedDateRange();
         var filters = new HistoryFilters(ExtensionFilter, SelectedExistence.Exists, FolderFilter,
-            SelectedSource.Source);
+            SelectedSource.Source, SelectedApplication.Value);
         var snapshot = await Task.Run(
             () => _database.SearchWithStatsAsync(searchText, dateRange, cancellationToken: cancellationToken, filters: filters),
             cancellationToken);
@@ -1496,6 +1579,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void OnHistoryChanged(object? sender, EventArgs e) =>
         PostToUi(() =>
         {
+            _applicationOptionsDirty = true;
             ScheduleReload();
             ScheduleActivityReload();
         }, "recent history refresh");

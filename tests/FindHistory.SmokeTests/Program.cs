@@ -234,6 +234,17 @@ try
            recentFiltered.Items.All(item => item.Source == CollectionSource.Recent),
         "수집원 필터가 최근 항목만 반환하지 않았습니다.");
 
+    var appNames = await database.GetApplicationNamesAsync();
+    Assert(appNames.Contains("Other App", StringComparer.Ordinal) &&
+           appNames.Contains("Estimated App", StringComparer.Ordinal) &&
+           !appNames.Contains(string.Empty),
+        "애플리케이션 이름 목록에 빈 값이나 누락된 앱이 있습니다.");
+    var appFiltered = await database.SearchWithStatsAsync("", null,
+        filters: new HistoryFilters(ApplicationName: "Other App"));
+    Assert(appFiltered.Items.Count == 1 &&
+           appFiltered.Items[0].DisplayName == "app-tagged.txt",
+        "애플리케이션 필터가 지정한 앱의 항목만 반환하지 않았습니다.");
+
     Assert((await database.SearchAsync(string.Empty, DateTimeOffset.UtcNow.AddDays(1))).Count == 0,
         "미래 기간 필터가 결과를 반환했습니다.");
 
@@ -619,6 +630,13 @@ try
            sourceFilteredExport.Any(item =>
                item.GetProperty("displayName").GetString() == "app-tagged.txt"),
         "수집원 필터 내보내기가 Jump List 이벤트가 있는 항목을 모두 포함하지 않았습니다.");
+    await database.ExportSearchToAsync(filteredJsonExport, "json", "", null,
+        new HistoryFilters(ApplicationName: "Estimated App"));
+    var appFilteredExport = await ReadExportItemsAsync(filteredJsonExport);
+    Assert(appFilteredExport.Length == 1 &&
+           appFilteredExport[0].GetProperty("displayName").GetString() == "estimated-jump.txt" &&
+           appFilteredExport[0].GetProperty("applicationName").GetString() == "Estimated App",
+        "애플리케이션 필터 내보내기가 지정한 앱의 항목만 포함하지 않았습니다.");
     await database.ExportSearchToAsync(filteredCsvExport, "csv", "missing-name", null);
     Assert((await File.ReadAllLinesAsync(filteredCsvExport)).Length == 1,
         "빈 검색 결과 CSV가 헤더만 저장하지 않았습니다.");

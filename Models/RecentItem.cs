@@ -94,12 +94,17 @@ public sealed record HistoryFilters(
     string Extension = "",
     bool? Exists = null,
     string Folder = "",
-    CollectionSource? CollectionSource = null);
+    CollectionSource? CollectionSource = null,
+    string ApplicationName = "");
 public sealed record ExistenceOption(string Label, bool? Exists)
 {
     public override string ToString() => Label;
 }
 public sealed record CollectionSourceOption(string Label, CollectionSource? Source)
+{
+    public override string ToString() => Label;
+}
+public sealed record ApplicationFilterOption(string Label, string Value)
 {
     public override string ToString() => Label;
 }

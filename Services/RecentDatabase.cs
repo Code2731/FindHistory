@@ -266,7 +266,20 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         await command.ExecuteNonQueryAsync(cancellationToken);
         await EnsureEventStatsSchemaAsync(connection, cancellationToken);
         await MigrateSchemaAsync(connection, cancellationToken);
+        await EnsureApplicationNameIndexAsync(connection, cancellationToken);
         _ftsAvailable = await EnsureSearchIndexAsync(connection, cancellationToken);
+    }
+
+    private static async Task EnsureApplicationNameIndexAsync(
+        SqliteConnection connection,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE INDEX IF NOT EXISTS ix_recent_items_application_name
+                ON recent_items(application_name COLLATE NOCASE);
+            """;
+        await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
     private static async Task MigrateSchemaAsync(
@@ -1103,6 +1116,37 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    public async Task<IReadOnlyList<string>> GetApplicationNamesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT MIN(application_name)
+                FROM recent_items
+                WHERE application_name IS NOT NULL
+                  AND TRIM(application_name) <> ''
+                GROUP BY application_name COLLATE NOCASE
+                ORDER BY MIN(application_name) COLLATE NOCASE;
+                """;
+            var names = new List<string>();
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                names.Add(reader.GetString(0));
+            }
+            return names;
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
     public async Task<SearchSnapshot> SearchWithStatsAsync(
         string searchText,
         HistoryDateRange? dateRange,
@@ -1639,6 +1683,11 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 "WHERE source_event.recent_item_id = r.id " +
                 "AND source_event.collection_source = $collectionSource))");
             command.Parameters.AddWithValue("$collectionSource", collectionSource.ToStorageValue());
+        }
+        if (!string.IsNullOrWhiteSpace(filters?.ApplicationName))
+        {
+            conditions.Add("r.application_name = $applicationName COLLATE NOCASE");
+            command.Parameters.AddWithValue("$applicationName", filters.ApplicationName);
         }
         if (!string.IsNullOrWhiteSpace(filters?.Folder))
         {
