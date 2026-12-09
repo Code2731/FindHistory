@@ -37,7 +37,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
-- 파일명과 전체 경로 검색, 여러 검색어 조합, `*`/`?` 와일드카드 지원
+- 파일명·전체 경로·애플리케이션 이름 검색, 여러 검색어 조합, `*`/`?` 와일드카드 지원
 - 전체 기간 / 오늘 / 최근 7일 / 최근 30일 / 최근 1년 / 날짜 지정 필터
 - 확장자 필터는 `mp4, mkv, avi`처럼 여러 확장자를 OR 조건으로 지정합니다. 쉼표, 세미콜론, 공백으로 구분합니다. `.pdf`와 `*.txt` 형식도 지원합니다. 대소문자를 구분하지 않습니다.
 - 확장자·저장된 존재 상태·폴더(하위 폴더 포함)·수집원·애플리케이션 이름을 날짜·검색어와 AND 조건으로 조합하고 필터 칩으로 개별 해제합니다. 확장자 칩을 해제하면 확장자 목록 전체를 해제합니다. 저장 검색과 내보내기에도 같은 조건을 적용합니다.
@@ -56,15 +56,16 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 ### 검색 방법
 
-검색창은 파일명과 전체 경로를 함께 검색합니다. `Ctrl+K`를 누르면 어디서든 검색창으로 이동합니다.
+검색창은 파일명, 전체 경로, 애플리케이션 이름을 함께 검색합니다. `Ctrl+K`를 누르면 어디서든 검색창으로 이동합니다.
 
 | 입력 예시 | 의미 |
 | --- | --- |
-| `meeting` | 파일명이나 경로에 `meeting`이 포함된 항목 |
+| `meeting` | 파일명·경로·앱 이름에 `meeting`이 포함된 항목 |
 | `*.mp4` | 확장자가 `.mp4`인 항목 |
 | `clip_20??.mp4` | `?` 위치에 각각 한 글자가 들어가는 MP4 파일 |
 | `project *.pdf` | `project`와 `*.pdf` 조건을 모두 만족하는 항목 |
 | `D:\Work report` | 경로/파일명에서 두 검색어를 모두 만족하는 항목 |
+| `Sample Player` | 해당 애플리케이션에서 열린 항목 |
 
 와일드카드에서 `*`는 0개 이상의 문자, `?`는 정확히 한 문자를 뜻합니다. 여러 검색어는 **AND 조건**으로 적용됩니다.
 
@@ -240,6 +241,8 @@ dotnet run --project benchmarks\FindHistory.Benchmarks -c Release -- --export-co
 
 2026-12-08 재측정에서는 수집원·앱 정보를 포함한 상태에서 최신 1,000건 일반 검색이 **5.07 ms**, 수집원 목록까지 읽는 UI 스냅샷이 **9.76 ms**, 최근 7일 이벤트 검색이 **20.50 ms**였습니다. 히트맵 112일 집계는 **60.43 ms**, 진단 조회는 **1.85 ms**였습니다.
 
+2026-12-10 애플리케이션 이름 FTS를 추가한 뒤 재측정에서도 최신 1,000건 **6.37 ms**, UI 스냅샷 **11.97 ms**, 앱 이름 검색 **14.12 ms**, 진단 조회 **1.58 ms**로 유사한 범위를 유지했습니다. 실행 간 편차가 있습니다.
+
 사용자 기록을 읽지 않고 검색·집계·진단만 측정하려면:
 
 ```powershell
@@ -300,15 +303,16 @@ Your history is not sent to an external server. It remains in the database file 
 
 ### Searching
 
-The search box matches both file names and full paths. Press `Ctrl+K` to focus it from anywhere in the main window.
+The search box matches file names, full paths, and application names. Press `Ctrl+K` to focus it from anywhere in the main window.
 
 | Example | Meaning |
 | --- | --- |
-| `meeting` | Items whose name or path contains `meeting` |
+| `meeting` | Items whose name, path, or application name contains `meeting` |
 | `*.mp4` | Items with the `.mp4` extension |
 | `clip_20??.mp4` | MP4 names with exactly one character at each `?` |
 | `project *.pdf` | Items matching both `project` and `*.pdf` |
 | `D:\Work report` | Items whose path/name matches both terms |
+| `Sample Player` | Items opened by that application |
 
 In wildcard expressions, `*` matches zero or more characters and `?` matches exactly one character. Multiple terms are combined with **AND semantics**.
 
@@ -469,6 +473,8 @@ dotnet run --project benchmarks\FindHistory.Benchmarks -c Release -- --export-co
 The October 9, 2026 .NET 10 run used 100,000 synthetic items. Median times were **6.89 ms** for the newest 1,000 rows, **9.43 ms** for `*.pdf`, and **15.90 ms** for an event-based search over the last seven days. The 112-day heatmap aggregate took **59.55 ms**. Diagnostics took **2.05 ms**. Results vary between runs and exclude UI rendering. The [performance report](docs/PERFORMANCE_2026-09-24.md) separates current measurements from older 1-million-row results.
 
 A December 8, 2026 rerun with collection-source and application data measured **5.07 ms** for the newest 1,000 rows through the plain search path, **9.76 ms** for the UI snapshot that also loads item source lists, and **20.50 ms** for an event-based search over the last seven days. The 112-day heatmap aggregate took **60.43 ms**, and diagnostics took **1.85 ms**.
+
+After adding application-name FTS on December 10, 2026, the newest 1,000 rows took **6.37 ms**, the UI snapshot **11.97 ms**, application-name search **14.12 ms**, and diagnostics **1.58 ms**, staying in the same range. Results vary between runs.
 
 To measure search, aggregation, and diagnostics without reading user history:
 

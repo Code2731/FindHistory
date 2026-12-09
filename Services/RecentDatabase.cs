@@ -10,7 +10,7 @@ namespace FindHistory.Services;
 
 public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 {
-    private const int CurrentSchemaVersion = 4;
+    private const int CurrentSchemaVersion = 5;
     private const int MaximumActivitySqlBuckets = 366;
     private string _connectionString;
     private string _databasePath;
@@ -387,6 +387,14 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             applicationMigration.Transaction = sqliteTransaction;
             applicationMigration.CommandText = "PRAGMA user_version = 4;";
             await applicationMigration.ExecuteNonQueryAsync(cancellationToken);
+        }
+        if (version < 5)
+        {
+            await using var searchMigration = connection.CreateCommand();
+            searchMigration.Transaction = sqliteTransaction;
+            // The FTS table is rebuilt after migration when it lacks application_name.
+            searchMigration.CommandText = "PRAGMA user_version = 5;";
+            await searchMigration.ExecuteNonQueryAsync(cancellationToken);
         }
         await transaction.CommitAsync(cancellationToken);
     }
@@ -1711,7 +1719,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             }
             else
             {
-                conditions.Add($"(r.display_name LIKE $query{i} ESCAPE '\\' OR r.target_path LIKE $query{i} ESCAPE '\\')");
+                conditions.Add($"(r.display_name LIKE $query{i} ESCAPE '\\' OR r.target_path LIKE $query{i} ESCAPE '\\' " +
+                               $"OR r.application_name LIKE $query{i} ESCAPE '\\')");
                 command.Parameters.AddWithValue($"$query{i}", BuildLikePattern(tokens[i]));
             }
         }
@@ -2002,37 +2011,61 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             await using var existsCommand = connection.CreateCommand();
             existsCommand.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='recent_items_fts';";
             var alreadyExists = Convert.ToInt32(await existsCommand.ExecuteScalarAsync(cancellationToken)) == 1;
+            if (alreadyExists)
+            {
+                await using var columnCommand = connection.CreateCommand();
+                columnCommand.CommandText =
+                    "SELECT COUNT(*) FROM pragma_table_info('recent_items_fts') WHERE name='application_name';";
+                var hasApplicationName = Convert.ToInt32(
+                    await columnCommand.ExecuteScalarAsync(cancellationToken)) > 0;
+                if (!hasApplicationName)
+                {
+                    await using var dropCommand = connection.CreateCommand();
+                    dropCommand.CommandText = """
+                        DROP TRIGGER IF EXISTS recent_items_fts_ai;
+                        DROP TRIGGER IF EXISTS recent_items_fts_ad;
+                        DROP TRIGGER IF EXISTS recent_items_fts_au;
+                        DROP TABLE IF EXISTS recent_items_fts;
+                        """;
+                    await dropCommand.ExecuteNonQueryAsync(cancellationToken);
+                    alreadyExists = false;
+                }
+            }
 
             await using var command = connection.CreateCommand();
             command.CommandText = """
                 CREATE VIRTUAL TABLE IF NOT EXISTS recent_items_fts USING fts5(
                     display_name,
                     target_path,
+                    application_name,
                     content='recent_items',
                     content_rowid='id',
                     tokenize='trigram'
                 );
 
                 CREATE TRIGGER IF NOT EXISTS recent_items_fts_ai AFTER INSERT ON recent_items BEGIN
-                    INSERT INTO recent_items_fts(rowid, display_name, target_path)
-                    VALUES (new.id, new.display_name, new.target_path);
+                    INSERT INTO recent_items_fts(rowid, display_name, target_path, application_name)
+                    VALUES (new.id, new.display_name, new.target_path, new.application_name);
                 END;
 
                 CREATE TRIGGER IF NOT EXISTS recent_items_fts_ad AFTER DELETE ON recent_items BEGIN
-                    INSERT INTO recent_items_fts(recent_items_fts, rowid, display_name, target_path)
-                    VALUES ('delete', old.id, old.display_name, old.target_path);
+                    INSERT INTO recent_items_fts(
+                        recent_items_fts, rowid, display_name, target_path, application_name)
+                    VALUES ('delete', old.id, old.display_name, old.target_path, old.application_name);
                 END;
 
                 DROP TRIGGER IF EXISTS recent_items_fts_au;
 
                 CREATE TRIGGER recent_items_fts_au
-                AFTER UPDATE OF display_name, target_path ON recent_items
-                WHEN old.display_name <> new.display_name OR old.target_path <> new.target_path
+                AFTER UPDATE OF display_name, target_path, application_name ON recent_items
+                WHEN old.display_name <> new.display_name OR old.target_path <> new.target_path OR
+                     old.application_name <> new.application_name
                 BEGIN
-                    INSERT INTO recent_items_fts(recent_items_fts, rowid, display_name, target_path)
-                    VALUES ('delete', old.id, old.display_name, old.target_path);
-                    INSERT INTO recent_items_fts(rowid, display_name, target_path)
-                    VALUES (new.id, new.display_name, new.target_path);
+                    INSERT INTO recent_items_fts(
+                        recent_items_fts, rowid, display_name, target_path, application_name)
+                    VALUES ('delete', old.id, old.display_name, old.target_path, old.application_name);
+                    INSERT INTO recent_items_fts(rowid, display_name, target_path, application_name)
+                    VALUES (new.id, new.display_name, new.target_path, new.application_name);
                 END;
                 """;
             await command.ExecuteNonQueryAsync(cancellationToken);

@@ -244,6 +244,10 @@ try
     Assert(appFiltered.Items.Count == 1 &&
            appFiltered.Items[0].DisplayName == "app-tagged.txt",
         "애플리케이션 필터가 지정한 앱의 항목만 반환하지 않았습니다.");
+    Assert((await database.SearchAsync("Other App", null)).Count == 1,
+        "애플리케이션 이름이 FTS 검색에 포함되지 않았습니다.");
+    Assert((await database.SearchAsync("Estimated App", null)).Count == 1,
+        "다른 애플리케이션 이름이 FTS 검색에서 누락되었습니다.");
 
     Assert((await database.SearchAsync(string.Empty, DateTimeOffset.UtcNow.AddDays(1))).Count == 0,
         "미래 기간 필터가 결과를 반환했습니다.");
@@ -934,7 +938,7 @@ try
         await versionTwoSchemaConnection.OpenAsync();
         await using var versionTwoSchemaCommand = versionTwoSchemaConnection.CreateCommand();
         versionTwoSchemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await versionTwoSchemaCommand.ExecuteScalarAsync()) == 4,
+        Assert(Convert.ToInt32(await versionTwoSchemaCommand.ExecuteScalarAsync()) == 5,
             "버전 2 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
     }
 
@@ -1009,7 +1013,7 @@ try
         await versionThreeSchemaConnection.OpenAsync();
         await using var versionThreeSchemaCommand = versionThreeSchemaConnection.CreateCommand();
         versionThreeSchemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await versionThreeSchemaCommand.ExecuteScalarAsync()) == 4,
+        Assert(Convert.ToInt32(await versionThreeSchemaCommand.ExecuteScalarAsync()) == 5,
             "버전 3 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
         versionThreeSchemaCommand.CommandText = "PRAGMA table_info(recent_items);";
         var versionThreeColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1024,6 +1028,53 @@ try
                versionThreeColumns.Contains("application_name") &&
                versionThreeColumns.Contains("application_source"),
             "애플리케이션 식별 열이 기존 DB에 추가되지 않았습니다.");
+    }
+
+    var ftsUpgradePath = Path.Combine(testRoot, "fts-upgrade", "findhistory.db");
+    Directory.CreateDirectory(Path.GetDirectoryName(ftsUpgradePath)!);
+    await using (var ftsSeedDatabase = new RecentDatabase(ftsUpgradePath))
+    {
+        await ftsSeedDatabase.InitializeAsync();
+        await ftsSeedDatabase.UpsertAsync(new RecentItemCandidate(
+            Path.Combine(testRoot, "fts-target.txt"), "fts-target.txt", "TXT", "파일",
+            "fts-source.lnk", new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero), true,
+            CollectionSource.JumpList, RecordConfidence.Estimated,
+            "0123456789abcdef", "Fts App", "catalog"));
+    }
+    await using (var ftsLegacyConnection = new Microsoft.Data.Sqlite.SqliteConnection(
+                     $"Data Source={ftsUpgradePath};Pooling=False"))
+    {
+        await ftsLegacyConnection.OpenAsync();
+        await using var ftsLegacyCommand = ftsLegacyConnection.CreateCommand();
+        ftsLegacyCommand.CommandText = """
+            DROP TRIGGER IF EXISTS recent_items_fts_ai;
+            DROP TRIGGER IF EXISTS recent_items_fts_ad;
+            DROP TRIGGER IF EXISTS recent_items_fts_au;
+            DROP TABLE IF EXISTS recent_items_fts;
+            CREATE VIRTUAL TABLE recent_items_fts USING fts5(
+                display_name, target_path,
+                content='recent_items', content_rowid='id', tokenize='trigram');
+            INSERT INTO recent_items_fts(recent_items_fts) VALUES('rebuild');
+            PRAGMA user_version = 4;
+            """;
+        await ftsLegacyCommand.ExecuteNonQueryAsync();
+    }
+    using (var ftsUpgradeDatabase = new RecentDatabase(ftsUpgradePath))
+    {
+        await ftsUpgradeDatabase.InitializeAsync();
+        Assert((await ftsUpgradeDatabase.SearchAsync("Fts App", null)).Count == 1,
+            "기존 FTS 인덱스가 애플리케이션 이름 열로 재구축되지 않았습니다.");
+        await using var ftsSchemaConnection = new Microsoft.Data.Sqlite.SqliteConnection(
+            $"Data Source={ftsUpgradePath};Pooling=False");
+        await ftsSchemaConnection.OpenAsync();
+        await using var ftsSchemaCommand = ftsSchemaConnection.CreateCommand();
+        ftsSchemaCommand.CommandText =
+            "SELECT COUNT(*) FROM pragma_table_info('recent_items_fts') WHERE name='application_name';";
+        Assert(Convert.ToInt32(await ftsSchemaCommand.ExecuteScalarAsync()) == 1,
+            "FTS 인덱스에 애플리케이션 이름 열이 없습니다.");
+        ftsSchemaCommand.CommandText = "PRAGMA user_version;";
+        Assert(Convert.ToInt32(await ftsSchemaCommand.ExecuteScalarAsync()) == 5,
+            "FTS 재구축 후 스키마 버전이 기록되지 않았습니다.");
     }
 
     var legacyPath = Path.Combine(testRoot, "legacy", "findhistory.db");
@@ -1101,7 +1152,7 @@ try
         await schemaConnection.OpenAsync();
         await using var schemaCommand = schemaConnection.CreateCommand();
         schemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await schemaCommand.ExecuteScalarAsync()) == 4,
+        Assert(Convert.ToInt32(await schemaCommand.ExecuteScalarAsync()) == 5,
             "완료된 스키마 이관 버전이 기록되지 않았습니다.");
         schemaCommand.CommandText =
             "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='recent_items_fts_au';";
