@@ -281,7 +281,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 - [x] 프로젝트 버전 `1.5.0`으로 갱신
 - [x] 한국어·영어 릴리즈 노트 작성
-- [ ] Release ZIP·SHA-256 재생성 — 전체 수집원 목록 변경 반영 후
+- [x] Release ZIP·SHA-256 재생성 — `FindHistory-v1.5.0-win-x64.zip`, 480개 엔트리, 74.3 MB, SHA-256 `6a7d6d62fc8040ba87aadc70cdb1da14c4b6aff67517bdd4037365e1995a7e80`
 - [ ] `publish` 폴더 갱신 — 실행 중인 `publish\FindHistory.exe`를 종료한 뒤 `scripts/Publish-Release.ps1` 실행
 - [ ] GitHub 릴리즈 게시 — 별도 사용자 요청이 있을 때만
 
