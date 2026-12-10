@@ -768,7 +768,15 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                            e.opened_utc, e.source_link_path, e.is_estimated,
                            r.collection_source, r.confidence, e.collection_source,
                            r.app_id, r.application_name, r.application_source,
-                           e.app_id, e.application_name, e.application_source
+                           e.app_id, e.application_name, e.application_source,
+                           COALESCE((
+                               SELECT GROUP_CONCAT(source, ';')
+                               FROM (
+                                   SELECT DISTINCT collection_source AS source
+                                   FROM open_events
+                                   WHERE recent_item_id = r.id
+                               )
+                           ), r.collection_source) AS item_sources
                     FROM recent_items AS r
                     {eventJoin}
                     {itemFilter}
@@ -812,12 +820,21 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             "LastLinkWriteUtc,OpenCount,Exists,ItemCollectionSource,ItemConfidence," +
             "EventOpenedUtc,EventSourceLinkPath,EventIsEstimated,EventCollectionSource,EventConfidence," +
             "ItemAppId,ItemApplicationName,ItemApplicationSource," +
-            "EventAppId,EventApplicationName,EventApplicationSource");
+            "EventAppId,EventApplicationName,EventApplicationSource,ItemCollectionSources");
+        var itemSources = string.Empty;
+        var currentItemId = -1L;
         while (await reader.ReadAsync(cancellationToken))
         {
+            var itemId = reader.GetInt64(0);
+            if (itemId != currentItemId)
+            {
+                currentItemId = itemId;
+                itemSources = NormalizeExportSources(
+                    reader.IsDBNull(23) ? null : reader.GetString(23));
+            }
             var itemValues = new string[]
             {
-                reader.GetInt64(0).ToString(CultureInfo.InvariantCulture),
+                itemId.ToString(CultureInfo.InvariantCulture),
                 CsvCell(reader.GetString(1)), CsvCell(reader.GetString(2)), CsvCell(reader.GetString(3)),
                 CsvCell(reader.GetString(4)), CsvCell(reader.GetString(5)), CsvCell(reader.GetString(6)),
                 CsvCell(reader.GetString(7)), CsvCell(reader.GetString(8)),
@@ -845,7 +862,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 CsvCell(reader.IsDBNull(22) ? string.Empty : reader.GetString(22))
             };
             await writer.WriteLineAsync(
-                string.Join(",", itemValues.Concat(eventValues).Concat(applicationValues)));
+                string.Join(",", itemValues.Concat(eventValues).Concat(applicationValues)) +
+                "," + CsvCell(itemSources));
         }
 
         await writer.FlushAsync(cancellationToken);
@@ -899,7 +917,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     reader.IsDBNull(15) ? "exact" : reader.GetString(15),
                     reader.IsDBNull(17) ? string.Empty : reader.GetString(17),
                     reader.IsDBNull(18) ? string.Empty : reader.GetString(18),
-                    reader.IsDBNull(19) ? string.Empty : reader.GetString(19));
+                    reader.IsDBNull(19) ? string.Empty : reader.GetString(19),
+                    ParseExportSources(reader.IsDBNull(23) ? null : reader.GetString(23)));
                 currentEvents = [];
             }
 
@@ -928,6 +947,23 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 
     private static DateTimeOffset ParseExportDate(string value) =>
         DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+
+    private static string NormalizeExportSources(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        return string.Join(";", value.Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(HistorySource.ParseCollectionSource)
+            .Distinct()
+            .OrderByDescending(source => source.AuthorityRank())
+            .Select(source => source.ToStorageValue()));
+    }
+
+    private static string[] ParseExportSources(string? value) =>
+        NormalizeExportSources(value).Split(';', StringSplitOptions.RemoveEmptyEntries);
 
     private static string CsvCell(string value)
     {

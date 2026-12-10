@@ -22,7 +22,8 @@ public sealed record HistoryExportItem(
     string Confidence = "exact",
     string AppId = "",
     string ApplicationName = "",
-    string ApplicationSource = "");
+    string ApplicationSource = "",
+    IReadOnlyList<string>? CollectionSources = null);
 
 public sealed record HistoryExportEvent(
     DateTimeOffset OpenedUtc,

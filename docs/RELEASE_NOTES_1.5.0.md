@@ -34,6 +34,7 @@ v1.5는 수집 범위를 Windows Jump List까지 넓히고, 항목의 수집원�
 
 - 진단 보고서에 수집원별 항목·정확/추정·열기·이벤트 통계 추가
 - CSV·JSON에 수집원·신뢰도·AppID·애플리케이션 이름 필드 추가
+- 항목의 전체 수집원 목록을 CSV `ItemCollectionSources`·JSON `collectionSources`로 추가
 - 수집원·앱 필터를 저장 검색과 내보내기에 적용
 
 ### 데이터 이관
@@ -107,6 +108,7 @@ v1.5 expands collection to Windows Jump Lists and connects each item's collectio
 
 - Adds per-source item, exact/estimated, open, and event counts to diagnostics.
 - Adds source, confidence, AppID, and application-name fields to CSV and JSON exports.
+- Adds each item's complete collection-source list to CSV and JSON exports.
 - Applies source and application filters to saved searches and exports.
 
 ### Database migration

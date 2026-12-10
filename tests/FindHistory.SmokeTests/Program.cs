@@ -531,6 +531,9 @@ try
     Assert(csvText.Contains("ItemAppId,ItemApplicationName,ItemApplicationSource," +
                             "EventAppId,EventApplicationName,EventApplicationSource", StringComparison.Ordinal),
         "CSV 내보내기에 애플리케이션 식별 열이 없습니다.");
+    Assert(csvText.Contains("ItemCollectionSources", StringComparison.Ordinal) &&
+           csvText.Contains("\"recent;recentdocs;jumplist\"", StringComparison.Ordinal),
+        "CSV 내보내기에 항목의 전체 수집원 목록이 없습니다.");
     Assert(csvText.Contains("\"jumplist\",\"estimated\"", StringComparison.Ordinal) &&
            csvText.Contains("\"Estimated App\"", StringComparison.Ordinal),
         "CSV 내보내기에 추정 Jump List 수집원·신뢰도·앱 정보가 기록되지 않았습니다.");
@@ -551,6 +554,15 @@ try
         Assert(estimatedItem.GetProperty("collectionSource").GetString() == "jumplist" &&
                estimatedItem.GetProperty("confidence").GetString() == "estimated",
             "JSON 내보내기의 항목 수집원·신뢰도가 저장 값과 다릅니다.");
+        Assert(estimatedItem.GetProperty("collectionSources").EnumerateArray()
+                   .Select(source => source.GetString()).SequenceEqual(new[] { "jumplist" }),
+            "JSON 내보내기의 단일 수집원 목록이 올바르지 않습니다.");
+        var combinedSourcesItem = items.Single(item =>
+            item.GetProperty("displayName").GetString() == "jumplist-only.txt");
+        Assert(combinedSourcesItem.GetProperty("collectionSources").EnumerateArray()
+                   .Select(source => source.GetString())
+                   .SequenceEqual(new[] { "recent", "recentdocs", "jumplist" }),
+            "JSON 내보내기의 다중 수집원 목록이 올바르지 않습니다.");
         Assert(estimatedItem.GetProperty("appId").GetString() == "abcdef0123456789" &&
                estimatedItem.GetProperty("applicationName").GetString() == "Estimated App" &&
                estimatedItem.GetProperty("applicationSource").GetString() == "catalog",

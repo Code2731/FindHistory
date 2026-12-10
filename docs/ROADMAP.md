@@ -270,11 +270,18 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] 그룹명·빈 결과·영어 번역·보기 배타 설정 회귀 테스트
 - [x] 격리된 합성 데이터로 앱별 보기 그룹 헤더 렌더링 확인
 
+### 내보내기 전체 수집원 목록 — 2026-12-11
+
+- [x] 항목별 전체 수집원을 CSV `ItemCollectionSources`·JSON `collectionSources`로 추가
+- [x] 대표 수집원과 개별 이벤트 수집원을 권위 순으로 정렬
+- [x] 단일·다중 수집원 내보내기 회귀 테스트
+- [x] 10만 건 JSON 내보내기 측정 — 중앙값 4.3초, 102.4 MB, 내보내기 중 검색 대기 15.7 ms
+
 ### v1.5.0 릴리즈 준비 — 2026-12-10
 
 - [x] 프로젝트 버전 `1.5.0`으로 갱신
 - [x] 한국어·영어 릴리즈 노트 작성
-- [x] Release 빌드·스모크 테스트·Windows x64 ZIP·SHA-256 생성 — `FindHistory-v1.5.0-win-x64.zip`, 480개 엔트리, 74.3 MB, SHA-256 `f6b6e6d8788b03d5ac55760edfaa189cbcba821e772042a1a0b44bc6b179473f`
+- [ ] Release ZIP·SHA-256 재생성 — 전체 수집원 목록 변경 반영 후
 - [ ] `publish` 폴더 갱신 — 실행 중인 `publish\FindHistory.exe`를 종료한 뒤 `scripts/Publish-Release.ps1` 실행
 - [ ] GitHub 릴리즈 게시 — 별도 사용자 요청이 있을 때만
 
