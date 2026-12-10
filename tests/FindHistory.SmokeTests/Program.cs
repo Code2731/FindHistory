@@ -1665,18 +1665,43 @@ try
         "폴더 그룹 이름이 영어로 번역되지 않았습니다.");
     LocalizationManager.Instance.SetLanguage("ko");
 
+    var appGroupingItems = new[]
+    {
+        groupingBaseItem with { Id = 11, ApplicationName = "App A" },
+        groupingBaseItem with { Id = 12, ApplicationName = "app a" },
+        groupingBaseItem with { Id = 13, ApplicationName = "App B" },
+        groupingBaseItem with { Id = 14, ApplicationName = null },
+        groupingBaseItem with { Id = 15, ApplicationName = "   " }
+    };
+    var appGroupedView = ApplicationGrouping.CreateView(appGroupingItems, true);
+    var appGroups = appGroupedView.Groups!.Cast<System.Windows.Data.CollectionViewGroup>().ToArray();
+    Assert(appGroups.Length == 3 &&
+           appGroups.Single(group => string.Equals((string)group.Name, "App A",
+               StringComparison.OrdinalIgnoreCase)).ItemCount == 2 &&
+           appGroups.Single(group => (string)group.Name == "App B").ItemCount == 1 &&
+           appGroups.Single(group => (string)group.Name == "앱 없음").ItemCount == 2,
+        "앱 그룹화가 대소문자를 통합하거나 앱 없는 항목을 별도 그룹으로 묶지 못했습니다.");
+    Assert(ApplicationGrouping.GetGroupName(null) == "앱 없음" &&
+           ApplicationGrouping.CreateView([], true).IsEmpty,
+        "앱 그룹 이름 또는 빈 결과 처리가 올바르지 않습니다.");
+    LocalizationManager.Instance.SetLanguage("en");
+    Assert(ApplicationGrouping.GetGroupName("") == "No application",
+        "앱 없음 그룹 이름이 영어로 번역되지 않았습니다.");
+    LocalizationManager.Instance.SetLanguage("ko");
     var projectsPath = Path.Combine(testRoot, "projects.json");
     var projectSettings = new AppSettingsService(projectsPath);
     var workProject = new ProjectDefinition(Guid.NewGuid(), " Work ", @"D:\GroupTest\Work\");
     var nestedProject = new ProjectDefinition(Guid.NewGuid(), "Nested", @"D:\GroupTest\Work\Nested");
-    Assert(!projectSettings.ProjectGroupingEnabled && projectSettings.Projects.Count == 0,
-        "새 설정에서 프로젝트 보기가 활성화되어 있습니다.");
+    Assert(!projectSettings.ProjectGroupingEnabled && !projectSettings.ApplicationGroupingEnabled &&
+           projectSettings.Projects.Count == 0,
+        "새 설정에서 프로젝트 보기 또는 앱 보기가 활성화되어 있습니다.");
     projectSettings.SaveProject(workProject);
     projectSettings.SaveProject(nestedProject);
     projectSettings.SetFolderGrouping(true);
     projectSettings.SetProjectGrouping(true);
     var restoredProjects = new AppSettingsService(projectsPath);
     Assert(restoredProjects.ProjectGroupingEnabled && !restoredProjects.FolderGroupingEnabled &&
+           !restoredProjects.ApplicationGroupingEnabled &&
            restoredProjects.Projects.Count == 2 && restoredProjects.Projects[0].Name == "Work" &&
            restoredProjects.Projects[0].Folder == @"D:\GroupTest\Work",
         "프로젝트 설정의 정규화·재시작 복원·보기 배타 적용이 실패했습니다.");
@@ -1721,9 +1746,19 @@ try
     Assert(new AppSettingsService(projectsPath).Projects.Count == 1 &&
            ProjectGrouping.GetGroupName(@"D:\GroupTest\Work\Nested\nested.txt", projectSettings.Projects) == "프로젝트: Renamed",
         "프로젝트 삭제 후 상위 프로젝트가 적용되지 않았습니다.");
+    projectSettings.SetApplicationGrouping(true);
+    Assert(projectSettings.ApplicationGroupingEnabled && !projectSettings.FolderGroupingEnabled &&
+           !projectSettings.ProjectGroupingEnabled,
+        "앱 보기 활성화가 폴더·프로젝트 보기를 해제하지 않았습니다.");
+    var restoredApplicationGrouping = new AppSettingsService(projectsPath);
+    Assert(restoredApplicationGrouping.ApplicationGroupingEnabled &&
+           !restoredApplicationGrouping.FolderGroupingEnabled &&
+           !restoredApplicationGrouping.ProjectGroupingEnabled,
+        "앱 보기 설정이 재시작 후 복원되지 않았습니다.");
     projectSettings.SetFolderGrouping(true);
-    Assert(projectSettings.FolderGroupingEnabled && !projectSettings.ProjectGroupingEnabled,
-        "폴더 보기 활성화가 프로젝트 보기를 해제하지 않았습니다.");
+    Assert(projectSettings.FolderGroupingEnabled && !projectSettings.ProjectGroupingEnabled &&
+           !projectSettings.ApplicationGroupingEnabled,
+        "폴더 보기 활성화가 프로젝트·앱 보기를 해제하지 않았습니다.");
     await AssertThrowsAsync(() => Task.Run(() => blockedSettings.SaveProject(workProject)),
         "프로젝트 저장 실패를 감지하지 못했습니다.");
     await AssertThrowsAsync(() => Task.Run(() => blockedSettings.SetProjectGrouping(true)),

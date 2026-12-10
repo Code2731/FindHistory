@@ -31,6 +31,7 @@ public sealed class AppSettingsService
 
     public bool FolderGroupingEnabled => _settings.FolderGroupingEnabled;
     public bool ProjectGroupingEnabled => _settings.ProjectGroupingEnabled;
+    public bool ApplicationGroupingEnabled => _settings.ApplicationGroupingEnabled;
     public IReadOnlyList<ProjectDefinition> Projects => _settings.Projects.ToArray();
 
     public void SetProjectGrouping(bool enabled)
@@ -38,7 +39,20 @@ public sealed class AppSettingsService
         var updated = _settings with
         {
             ProjectGroupingEnabled = enabled,
-            FolderGroupingEnabled = enabled ? false : _settings.FolderGroupingEnabled
+            FolderGroupingEnabled = enabled ? false : _settings.FolderGroupingEnabled,
+            ApplicationGroupingEnabled = enabled ? false : _settings.ApplicationGroupingEnabled
+        };
+        Save(updated);
+        _settings = updated;
+    }
+
+    public void SetApplicationGrouping(bool enabled)
+    {
+        var updated = _settings with
+        {
+            ApplicationGroupingEnabled = enabled,
+            FolderGroupingEnabled = enabled ? false : _settings.FolderGroupingEnabled,
+            ProjectGroupingEnabled = enabled ? false : _settings.ProjectGroupingEnabled
         };
         Save(updated);
         _settings = updated;
@@ -118,7 +132,8 @@ public sealed class AppSettingsService
         var updatedSettings = _settings with
         {
             FolderGroupingEnabled = enabled,
-            ProjectGroupingEnabled = enabled ? false : _settings.ProjectGroupingEnabled
+            ProjectGroupingEnabled = enabled ? false : _settings.ProjectGroupingEnabled,
+            ApplicationGroupingEnabled = enabled ? false : _settings.ApplicationGroupingEnabled
         };
         Save(updatedSettings);
         _settings = updatedSettings;
@@ -216,12 +231,18 @@ public sealed class AppSettingsService
             using var stream = new FileStream(_settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             var settings = JsonSerializer.Deserialize<AppSettings>(stream, SettingsJsonOptions)
                            ?? throw new InvalidDataException("설정 파일이 비어 있거나 유효하지 않습니다.");
+            var projectGrouping = settings.ProjectGroupingEnabled;
+            var folderGrouping = !projectGrouping && settings.FolderGroupingEnabled;
+            var applicationGrouping = !projectGrouping && !folderGrouping &&
+                                      settings.ApplicationGroupingEnabled;
             return settings with
             {
                 SavedSearches = settings.SavedSearches ?? [],
                 ExcludedFolders = ExcludedFolderPathRules.Normalize(settings.ExcludedFolders ?? []),
                 Projects = NormalizeProjects(settings.Projects ?? []),
-                FolderGroupingEnabled = !settings.ProjectGroupingEnabled && settings.FolderGroupingEnabled
+                ProjectGroupingEnabled = projectGrouping,
+                FolderGroupingEnabled = folderGrouping,
+                ApplicationGroupingEnabled = applicationGrouping
             };
         }
         catch (FileNotFoundException)
@@ -251,6 +272,7 @@ public sealed class AppSettingsService
         public int AutoBackupRetention { get; init; } = 7;
         public bool FolderGroupingEnabled { get; init; }
         public bool ProjectGroupingEnabled { get; init; }
+        public bool ApplicationGroupingEnabled { get; init; }
         public ProjectDefinition[] Projects { get; init; } = [];
         public bool RecordingPaused { get; init; }
         public DateTimeOffset? RecordingResumeAfterUtc { get; init; }

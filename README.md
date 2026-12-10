@@ -44,7 +44,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 로컬 파일·폴더의 존재 상태를 백그라운드에서 순차 갱신
 - 검색어와 필터 조합을 최대 30개까지 이름을 붙여 로컬에 저장하고 다시 불러오기
 - 파일 열기 및 파일 탐색기에서 위치 열기
-- 검색 결과의 폴더별 그룹 보기와 표시 항목 수 확인
+- 검색 결과의 폴더별·프로젝트별·애플리케이션별 그룹 보기
 - 사용자 지정 프로젝트 추가·수정·삭제와 프로젝트별 결과 보기
 - 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택
 - 창을 닫은 뒤에도 시스템 트레이에서 백그라운드 기록
@@ -116,7 +116,11 @@ Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인�
 
 **프로젝트별 보기**를 켜면 표시된 검색 결과를 프로젝트 이름으로 묶습니다. 프로젝트마다 기준 폴더 하나를 지정하며 하위 폴더도 포함합니다. 폴더가 겹치면 가장 깊은 기준 폴더를 적용합니다. 대소문자는 구분하지 않습니다. 일치하지 않는 항목과 웹 주소는 **프로젝트 없음**으로 묶습니다. 프로젝트는 최대 30개이며 이름은 1~64자입니다. 이름과 기준 폴더는 중복될 수 없습니다.
 
-프로젝트별 보기와 폴더별 보기는 동시에 켜지지 않습니다. 프로젝트 설정과 보기 방식은 재시작 후에도 유지됩니다. 그룹 안의 항목 순서, 검색 조건, 내보내기 범위는 바꾸지 않습니다. 프로젝트 설정은 DB가 아니라 `settings.json`에 저장됩니다. 기준 폴더가 이동해도 자동으로 추적하지 않습니다. 다른 경로의 링크를 같은 폴더로 해석하지 않습니다.
+프로젝트별 보기와 폴더별 보기는 동시에 켜지지 않습니다. **앱별 보기**도 같은 방식으로 하나만 켤 수 있습니다. 프로젝트 설정과 보기 방식은 재시작 후에도 유지됩니다. 그룹 안의 항목 순서, 검색 조건, 내보내기 범위는 바꾸지 않습니다. 프로젝트 설정은 DB가 아니라 `settings.json`에 저장됩니다. 기준 폴더가 이동해도 자동으로 추적하지 않습니다. 다른 경로의 링크를 같은 폴더로 해석하지 않습니다.
+
+### 앱별 보기
+
+**최근 기록** 옆의 **앱별 보기**를 켜면 표시된 결과를 애플리케이션 이름으로 묶습니다. 앱 이름은 Jump List에서 식별된 이름을 사용하며 대소문자를 구분하지 않습니다. 앱 이름이 없는 항목은 **앱 없음** 그룹에 표시합니다. 그룹 안의 항목 순서, 검색 조건, 내보내기 범위는 바꾸지 않습니다. 기본값은 꺼짐이며 설정은 재시작 후에도 유지됩니다. 폴더별·프로젝트별·앱별 보기는 동시에 하나만 켤 수 있습니다.
 
 ### 기록 제어
 
@@ -288,7 +292,7 @@ Your history is not sent to an external server. It remains in the database file 
 - The extension filter accepts multiple extensions, such as `mp4, mkv, avi`, with OR matching. Separate extensions with commas, semicolons, or spaces. `.pdf` and `*.txt` forms are also supported. Matching is case-insensitive.
 - Combines extension, last recorded existence, folder (including descendants), collection source, and application name with date and search terms using AND matching. Removing the extension chip clears the entire extension list. Saved searches and exports use the same conditions.
 - Refreshes local file and folder existence in background batches
-- Groups displayed search results by parent folder with per-group item counts
+- Groups displayed search results by parent folder, project, or application
 - Adds, edits, and deletes custom projects and groups displayed results by project
 - Saves up to 30 named search combinations locally and restores them later
 - Opens a file or reveals its location in File Explorer
@@ -351,7 +355,11 @@ Open **Recent history → Manage projects** and choose **New project**. Enter a 
 
 Enable **Group by project** to group displayed results by project name. Each project has one root folder, including its descendants. The deepest matching root takes priority. Paths are case-insensitive. Unmatched items and web addresses appear under **No project**. You can save up to 30 projects. Names must have 1–64 characters. Names and root folders must be unique.
 
-Project and folder grouping cannot be enabled together. Settings persist across restarts. Grouping preserves the order within each group, search conditions, and export scope. Project settings are stored in `settings.json`, not in the database. Moved folders are not tracked automatically. Alternate paths that link to the same folder are not resolved.
+Project and folder grouping cannot be enabled together. **Group by application** follows the same rule, so only one of folder, project, or application grouping is active. Settings persist across restarts. Grouping preserves the order within each group, search conditions, and export scope. Project settings are stored in `settings.json`, not in the database. Moved folders are not tracked automatically. Alternate paths that link to the same folder are not resolved.
+
+### Application grouping
+
+Enable **Group by application** next to **Recent history** to group displayed results by application name. Names are resolved from Jump Lists and grouped case-insensitively. Items without an application name appear under **No application**. Grouping preserves the item order within each group, search conditions, and export scope. It is off by default, persists across restarts, and is mutually exclusive with folder and project grouping.
 
 ### Recording controls
 

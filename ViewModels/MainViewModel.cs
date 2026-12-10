@@ -334,9 +334,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public ICollectionView ResultsView => _resultsView ??= CreateResultsView();
 
-    private ICollectionView CreateResultsView() => ProjectGroupingEnabled
-        ? ProjectGrouping.CreateView(Items, Projects)
-        : FolderGrouping.CreateView(Items, FolderGroupingEnabled);
+    private ICollectionView CreateResultsView()
+    {
+        if (ProjectGroupingEnabled)
+        {
+            return ProjectGrouping.CreateView(Items, Projects);
+        }
+        if (FolderGroupingEnabled)
+        {
+            return FolderGrouping.CreateView(Items, true);
+        }
+        return ApplicationGrouping.CreateView(Items, ApplicationGroupingEnabled);
+    }
 
     public IReadOnlyList<ProjectDefinition> Projects => _settings.Projects;
 
@@ -359,6 +368,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             OnPropertyChanged();
             OnPropertyChanged(nameof(FolderGroupingEnabled));
+            OnPropertyChanged(nameof(ApplicationGroupingEnabled));
         }
     }
 
@@ -403,6 +413,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                     "폴더 그룹화 설정 저장 실패: {0}", "Saving folder grouping failed: {0}", ex.Message);
             }
             OnPropertyChanged();
+            OnPropertyChanged(nameof(ProjectGroupingEnabled));
+            OnPropertyChanged(nameof(ApplicationGroupingEnabled));
+        }
+    }
+
+    public bool ApplicationGroupingEnabled
+    {
+        get => _settings.ApplicationGroupingEnabled;
+        set
+        {
+            if (value == _settings.ApplicationGroupingEnabled) return;
+            try
+            {
+                _settings.SetApplicationGrouping(value);
+                RebuildResultsView();
+            }
+            catch (Exception ex)
+            {
+                _log.Error("Saving application grouping failed.", ex);
+                StatusText = LocalizationManager.Instance.Format(
+                    "앱 그룹화 설정 저장 실패: {0}", "Saving application grouping failed: {0}",
+                    ex.Message);
+            }
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FolderGroupingEnabled));
             OnPropertyChanged(nameof(ProjectGroupingEnabled));
         }
     }
