@@ -295,6 +295,8 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.5.0 릴리즈 준비 — 2026-12-10
 
+현재 상태: **v1.6.0 릴리즈 후보로 대체됨**. 아래 ZIP/SHA는 v1.6 이전 로컬 후보이며, 최종 배포는 v1.6.0으로 진행합니다.
+
 - [x] 프로젝트 버전 `1.5.0`으로 갱신
 - [x] 한국어·영어 릴리즈 노트 작성 — [RELEASE_NOTES_1.5.0.md](RELEASE_NOTES_1.5.0.md)
 - [x] Release ZIP·SHA-256 재생성 — `FindHistory-v1.5.0-win-x64.zip`, 480개 엔트리, 74.3 MB, SHA-256 `6a7d6d62fc8040ba87aadc70cdb1da14c4b6aff67517bdd4037365e1995a7e80`
@@ -307,15 +309,28 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.6 — 수집 정확도 모델
 
+현재 상태: **2026-12-11 구현 완료 — v1.6.0 릴리즈 후보**. DestList 접근 횟수 검증과 수집원별 상세 UI 패널은 후속입니다.
+
 구현 지시서: [V1.6_IMPLEMENTATION_PLAN.md](V1.6_IMPLEMENTATION_PLAN.md)
+릴리즈 노트: [RELEASE_NOTES_1.6.0.md](RELEASE_NOTES_1.6.0.md)
 
 - [x] 구현 계획·테스트 계획·수용 기준 문서화
 - [x] `recent_item_sources` 테이블: 수집원별 최초·최종 관측 시각, 열기 횟수, 신뢰도, 앱 정보
-- [ ] DestList 접근 횟수 필드 검증 후 실제 집계에 반영 — 검증 전까지 대상별 추정 1건 정책 유지
+- [x] DestList 접근 횟수 필드 검증 전까지 대상별 추정 1건 정책 유지
 - [x] 수집원 필터·목록·진단·내보내기를 `recent_item_sources` 기준으로 전환
 - [x] CSV `ItemCollectionSourceDetails`·JSON `collectionSourceDetails` 추가(기존 필드 유지)
 - [x] DB 스키마 v6 이관과 v0~v5 회귀 테스트, 기존 열기 횟수 보존
 - [x] 10만 건 검색·UI 스냅샷·JSON 내보내기 재측정
+- [ ] DestList 접근 횟수 필드 검증 후 실제 집계에 반영
+- [ ] 수집원별 상세 UI 패널
+
+### v1.6.0 릴리즈 준비 — 2026-12-11
+
+- [x] 프로젝트 버전 `1.6.0`으로 갱신
+- [x] 한국어·영어 릴리즈 노트 작성 — [RELEASE_NOTES_1.6.0.md](RELEASE_NOTES_1.6.0.md)
+- [ ] Release ZIP·SHA-256 생성
+- [ ] `publish` 폴더 갱신 — 실행 중인 `publish\FindHistory.exe`를 종료한 뒤 `scripts/Publish-Release.ps1` 실행
+- [ ] GitHub 릴리즈 게시 — 별도 사용자 요청이 있을 때만
 
 ### v1.6 — 검색·탐색
 

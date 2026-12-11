@@ -1,0 +1,141 @@
+# FindHistory v1.6.0 릴리즈 노트
+
+## 개요
+
+v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내보내기의 정확도를 높인 릴리즈입니다. v1.5의 Jump List 수집·앱 식별·수집원 필터를 기반으로, 같은 파일이 여러 수집원에서 관측된 경우의 횟수와 시각을 수집원별로 보존합니다.
+
+## 주요 변경
+
+### 수집원별 관측 집계
+
+- `recent_item_sources` 테이블 추가
+  - 수집원별 최초·최종 관측 시각
+  - 수집원별 열기 횟수
+  - 정확·추정 열기 횟수
+  - 수집원별 신뢰도
+  - 수집원별 앱 ID·앱 이름·식별 방법
+  - 수집원별 마지막 링크 경로
+- 항목의 누적 열기 횟수는 수집원별 횟수의 합계와 일치
+- 정확 이벤트는 새 timestamp에만 1회 증가, 같은 timestamp 재삽입은 증가하지 않음
+- 추정 이벤트는 새 관측 시각마다 1회 증가하며, Jump List DestList 접근 횟수는 아직 사용하지 않음
+- 정확 관측으로 승격될 때 추정 횟수를 정확 횟수로 이동
+- 여러 앱에서 같은 파일을 연 경우 수집원별·이벤트별 앱 정보를 구분
+
+### 스키마 v6 이관
+
+- 기존 DB를 스키마 버전 6으로 자동 이관
+- v0~v5 DB 이관 지원
+- 기존 항목의 누적 열기 횟수 보존
+  - 수집원 이벤트 합계가 기존 항목 횟수보다 작으면, 차액을 대표 수집원의 추정 횟수로 배분
+- 이관 후 대표 수집원·신뢰도·앱 정보·최초/최종 시각을 수집원 집계에서 재계산
+- 기존 FTS 검색 인덱스와 검색 동작 유지
+
+### 조회·진단·내보내기
+
+- 수집원 필터를 `recent_item_sources` 기준으로 전환
+- 출처 열의 대표 수집원 + `+N`, 툴팁의 전체 수집원 유지
+- 진단의 수집원별 항목·열기·정확/추정 통계를 수집원 집계로 계산
+- CSV `ItemCollectionSourceDetails`와 JSON `collectionSourceDetails` 추가
+  - 수집원별 열기·정확·추정 횟수
+  - 최초·최종 시각
+  - 앱 정보와 링크 경로
+- 기존 CSV·JSON 필드는 제거하지 않음
+
+## 성능
+
+10만 건 합성 데이터 기준:
+
+- 최신 1,000건 일반 검색: **5.13 ms**
+- 수집원 목록 포함 UI 스냅샷: **12.49 ms**
+- 최근 7일 이벤트 검색: **23.17 ms**
+- 112일 히트맵 집계: **60.10 ms**
+- 진단 조회: **1.43 ms**
+- JSON 내보내기: 중앙값 **6.01 s**, **145.6 MiB**
+- 내보내기 중 대기한 검색: **14.1 ms**
+
+## 검증
+
+- Release 빌드: 경고 0 / 오류 0
+- 스모크 테스트: 통과
+- Jump List 프로토타입 자체 테스트: 94개 통과
+- v0~v5 DB 이관, 기존 횟수 보존, FTS 검색 회귀 테스트
+- 수집원별 정확/추정 집계·승격·중복 timestamp·내보내기 회귀 테스트
+
+## 알려진 제한
+
+- Jump List `DestList` 접근 횟수 필드는 아직 검증 전이며 집계에 사용하지 않습니다.
+- 추정 이벤트는 새 관측 시각마다 1회 증가하므로, Jump List가 같은 파일의 마지막 시각을 자주 갱신하면 추정 횟수가 늘 수 있습니다.
+- 진단의 수집원별 항목 수는 항목이 여러 수집원에 속할 수 있어 고유 항목 수 합계와 다를 수 있습니다.
+- 수집원별 상세 UI 패널은 아직 제공하지 않습니다. 상세 정보는 내보내기에서 확인할 수 있습니다.
+
+---
+
+# FindHistory v1.6.0 Release Notes
+
+## Overview
+
+v1.6 aggregates per-source observations in a dedicated table to improve the accuracy of filters, diagnostics, and exports. It builds on v1.5 Jump List collection, application identity, and source filters, preserving counts and timestamps for each source when the same file is observed in multiple places.
+
+## Highlights
+
+### Per-source observation aggregate
+
+- Adds a `recent_item_sources` table:
+  - first and last observation time per source
+  - open count per source
+  - exact and estimated open counts
+  - confidence per source
+  - application ID, name, and identification method per source
+  - last link path per source
+- Each item's cumulative open count equals the sum of its source counts.
+- Exact events increment only for a new timestamp; reinserting the same timestamp does not increment.
+- Estimated events increment once per new observation time. Jump List DestList access counts are still not used.
+- Promotion from estimated to exact moves the count from estimated to exact.
+- Per-source and per-event application identity is kept when several applications open the same file.
+
+### Schema v6 migration
+
+- Existing databases migrate automatically to schema version 6.
+- Supports migration from v0 through v5.
+- Preserves each item's legacy cumulative open count.
+  - If the source event sum is lower than the existing item count, the difference is assigned to the representative source's estimated count.
+- Recomputes the representative source, confidence, application data, and first/last timestamps from the source aggregate.
+- Keeps the existing FTS search index and behavior.
+
+### Query, diagnostics, and exports
+
+- Source filter now uses `recent_item_sources`.
+- The Source column keeps the representative source plus `+N`, with the full list in the tooltip.
+- Diagnostics per-source item, open, exact, and estimated statistics use the source aggregate.
+- Adds `ItemCollectionSourceDetails` to CSV and `collectionSourceDetails` to JSON:
+  - per-source open, exact, and estimated counts
+  - first and last observation times
+  - application data and link path
+- Existing CSV/JSON fields are not removed.
+
+## Performance
+
+On 100,000 synthetic items:
+
+- Newest 1,000 rows, plain search: **5.13 ms**
+- UI snapshot including source lists: **12.49 ms**
+- Seven-day event search: **23.17 ms**
+- 112-day heatmap aggregate: **60.10 ms**
+- Diagnostics: **1.43 ms**
+- JSON export: median **6.01 s**, **145.6 MiB**
+- Queued search during export: **14.1 ms**
+
+## Verification
+
+- Release build: 0 warnings / 0 errors
+- Smoke tests: pass
+- Jump List prototype self-test: 94 passed
+- v0–v5 database migration, legacy count preservation, and FTS search regression tests
+- Per-source exact/estimated aggregation, promotion, duplicate-timestamp, and export regression tests
+
+## Known limitations
+
+- The Jump List `DestList` access-count field is still unverified and is not used in aggregation.
+- Estimated events increment once per new observation time, so frequent Jump List timestamp updates can increase the estimated count.
+- Per-source item counts can exceed the unique item total because one item may belong to multiple sources.
+- A per-source detail panel is not provided yet; details are available in exports.
