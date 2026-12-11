@@ -307,6 +307,9 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.6 — 수집 정확도 모델
 
+구현 지시서: [V1.6_IMPLEMENTATION_PLAN.md](V1.6_IMPLEMENTATION_PLAN.md)
+
+- [x] 구현 계획·테스트 계획·수용 기준 문서화
 - [ ] `recent_item_sources` 테이블: 수집원별 최초·최종 관측 시각, 열기 횟수, 신뢰도, 앱 정보
 - [ ] DestList 접근 횟수 필드 검증 후 실제 집계에 반영
 - [ ] 수집원별 상세 패널·내보내기·진단 정확도 개선
