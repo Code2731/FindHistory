@@ -44,8 +44,9 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
 ### 구조화 검색
 
 - `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false` 지원
+- `after:`·`before:` 날짜 토큰 — 전체 기간 마지막 기록 기준, `yyyy-MM-dd` 등 로컬 날짜 형식
 - 같은 종류의 값은 OR, 다른 조건·일반 검색어는 AND로 결합
-- 경로·URL·알 수 없는 접두사는 일반 검색어로 유지
+- 경로·URL·알 수 없는 접두사·잘못된 날짜는 일반 검색어로 유지
 - 검색창 툴팁과 검색 문서에 문법 안내 추가
 
 ## 성능
@@ -128,8 +129,9 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
 ### Structured search
 
 - Supports `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, and `exists:false`.
+- Supports `after:` and `before:` date tokens against the lifetime last-seen time, using local dates such as `yyyy-MM-dd`.
 - Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed.
-- Paths, URLs, and unknown prefixes remain ordinary search text.
+- Paths, URLs, unknown prefixes, and invalid dates remain ordinary search text.
 - Adds syntax hints to the search tooltip and documentation.
 
 ## Performance

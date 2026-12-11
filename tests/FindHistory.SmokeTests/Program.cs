@@ -123,6 +123,15 @@ try
            pathQuery.Extensions.Count == 0 && pathQuery.Applications.Count == 0 &&
            pathQuery.Sources.Count == 0 && pathQuery.Exists is null,
         "경로·URL 또는 알 수 없는 구조화 접두사를 일반 검색어로 유지하지 못했습니다.");
+    var dateQuery = SearchQueryParser.Parse("after:2026-09-01 before:2026.09.03");
+    Assert(dateQuery.TextTokens.Count == 0 &&
+           dateQuery.AfterDate == new DateOnly(2026, 9, 1) &&
+           dateQuery.BeforeDate == new DateOnly(2026, 9, 3),
+        "구조화 날짜 검색식을 해석하지 못했습니다.");
+    var invalidDateQuery = SearchQueryParser.Parse("after:not-a-date");
+    Assert(invalidDateQuery.TextTokens.SequenceEqual(["after:not-a-date"]) &&
+           invalidDateQuery.AfterDate is null,
+        "잘못된 날짜 토큰을 일반 검색어로 유지하지 못했습니다.");
 
     await database.UpsertAsync(new RecentItemCandidate(
         Path.Combine(testRoot, "wildcard_aXb.txt"),
@@ -344,6 +353,12 @@ try
         "구조화 최근 문서 수집원 검색식이 동작하지 않았습니다.");
     Assert((await database.SearchAsync("exists:false ext:mp4", null)).Count == 1,
         "구조화 존재 상태 검색식이 동작하지 않았습니다.");
+    Assert((await database.SearchAsync("after:2026-12-01", null)).Count == 3,
+        "구조화 after 날짜 검색식이 동작하지 않았습니다.");
+    Assert((await database.SearchAsync("before:2026-09-02", null)).Count == 2,
+        "구조화 before 날짜 검색식이 동작하지 않았습니다.");
+    Assert((await database.SearchAsync("after:2026-09-01 before:2026-09-02 ext:txt", null)).Count == 2,
+        "구조화 날짜·확장자 조합 검색식이 동작하지 않았습니다.");
 
     Assert((await database.SearchAsync(string.Empty, DateTimeOffset.UtcNow.AddDays(1))).Count == 0,
         "미래 기간 필터가 결과를 반환했습니다.");
@@ -783,6 +798,15 @@ try
     Assert(structuredExport.Length == 1 &&
            structuredExport[0].GetProperty("displayName").GetString() == "estimated-jump.txt",
         "구조화 검색식 내보내기가 지정한 조건의 항목만 포함하지 않았습니다.");
+    await database.ExportSearchToAsync(filteredJsonExport, "json",
+        "after:2026-09-01 before:2026-09-02 ext:txt", null);
+    var dateStructuredExport = await ReadExportItemsAsync(filteredJsonExport);
+    Assert(dateStructuredExport.Length == 2 &&
+           dateStructuredExport.Any(item =>
+               item.GetProperty("displayName").GetString() == "jumplist-only.txt") &&
+           dateStructuredExport.Any(item =>
+               item.GetProperty("displayName").GetString() == "app-tagged.txt"),
+        "구조화 날짜 검색식 내보내기가 지정한 기간의 항목만 포함하지 않았습니다.");
     await database.ExportSearchToAsync(filteredCsvExport, "csv", "missing-name", null);
     Assert((await File.ReadAllLinesAsync(filteredCsvExport)).Length == 1,
         "빈 검색 결과 CSV가 헤더만 저장하지 않았습니다.");

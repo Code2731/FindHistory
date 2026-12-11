@@ -2138,6 +2138,27 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             conditions.Add("r.exists_flag = $queryExists");
             command.Parameters.AddWithValue("$queryExists", exists ? 1 : 0);
         }
+
+        if (query.AfterDate is { } afterDate)
+        {
+            conditions.Add("r.last_seen_utc >= $queryAfterUtc");
+            command.Parameters.AddWithValue("$queryAfterUtc",
+                LocalDateStartUtc(afterDate).UtcDateTime.ToString("O"));
+        }
+
+        if (query.BeforeDate is { } beforeDate)
+        {
+            conditions.Add("r.last_seen_utc < $queryBeforeUtc");
+            command.Parameters.AddWithValue("$queryBeforeUtc",
+                LocalDateStartUtc(beforeDate).UtcDateTime.ToString("O"));
+        }
+    }
+
+    private static DateTimeOffset LocalDateStartUtc(DateOnly date)
+    {
+        var local = date.ToDateTime(TimeOnly.MinValue);
+        return HistoryDateRangeFactory.CreateLocalCalendarRange(
+            local, local.AddDays(1), "query").StartUtc;
     }
 
     private static void AddTextSearchConditions(SqliteCommand command, List<string> conditions, string[] tokens)

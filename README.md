@@ -69,8 +69,10 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 | `ext:pdf app:"Sample Player"` | PDF이면서 해당 앱에서 열린 항목 |
 | `source:jumplist` | Jump List에서 관측된 항목 |
 | `exists:false` | 저장된 존재 상태가 없는 항목 |
+| `after:2026-09-01` | 마지막 기록이 2026-09-01 이후인 항목 |
+| `before:2026-09-02` | 마지막 기록이 2026-09-02 이전인 항목 |
 
-구조화 검색식도 지원합니다. `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false`를 사용할 수 있습니다. 같은 종류의 값을 여러 개 쓰면 OR로 묶이고, 다른 조건과 일반 검색어는 AND로 결합됩니다. `C:\path`나 `https://...`처럼 알려지지 않은 접두사는 일반 검색어로 처리합니다.
+구조화 검색식도 지원합니다. `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false`, `after:2026-09-01`, `before:2026-09-02`를 사용할 수 있습니다. 같은 종류의 값을 여러 개 쓰면 OR로 묶이고, 다른 조건과 일반 검색어는 AND로 결합됩니다. `after:`·`before:`는 전체 기간의 마지막 기록 시각을 로컬 날짜로 비교하며 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 형식을 지원합니다. `C:\path`나 `https://...`처럼 알려지지 않은 접두사는 일반 검색어로 처리합니다.
 
 와일드카드에서 `*`는 0개 이상의 문자, `?`는 정확히 한 문자를 뜻합니다. 여러 검색어는 **AND 조건**으로 적용됩니다.
 
@@ -327,8 +329,10 @@ The search box matches file names, full paths, and application names. Press `Ctr
 | `ext:pdf app:"Sample Player"` | PDFs opened by that application |
 | `source:jumplist` | Items observed in a Jump List |
 | `exists:false` | Items whose last recorded state is missing |
+| `after:2026-09-01` | Items last recorded on or after September 1, 2026 |
+| `before:2026-09-02` | Items last recorded before September 2, 2026 |
 
-Structured search terms are supported: `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, and `exists:false`. Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed. Unknown prefixes such as `C:\path` or `https://...` remain ordinary search text.
+Structured search terms are supported: `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false`, `after:2026-09-01`, and `before:2026-09-02`. Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed. `after:` and `before:` compare the lifetime last-seen time as a local date and accept `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, and `yyyyMMdd`. Unknown prefixes such as `C:\path` or `https://...` remain ordinary search text.
 
 In wildcard expressions, `*` matches zero or more characters and `?` matches exactly one character. Multiple terms are combined with **AND semantics**.
 

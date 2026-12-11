@@ -335,7 +335,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 ### v1.6 — 검색·탐색
 
 - [x] 구조화 검색식 `ext:`, `app:`, `source:`, `exists:` — 아래 참조
-- [ ] `before:`·`after:` 날짜 토큰
+- [x] `before:`·`after:` 날짜 토큰 — 아래 참조
 - [ ] 최근 검색어·검색 제안
 - [ ] 앱 없음 필터
 - [ ] 필터 칩 영어 번역 정리
@@ -344,12 +344,14 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 ### 구조화 검색식 — 2026-12-11
 
 - [x] `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false` 지원
+- [x] `after:2026-09-01`·`before:2026-09-02` 날짜 토큰 — 전체 기간 마지막 기록 기준, 로컬 날짜
+- [x] 날짜 형식 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 지원
 - [x] 같은 종류의 값은 OR, 다른 조건·일반 검색어는 AND로 결합
 - [x] 큰따옴표로 공백 포함 앱 이름 검색
-- [x] 경로·URL·알 수 없는 접두사는 일반 검색어로 유지
+- [x] 경로·URL·알 수 없는 접두사·잘못된 날짜는 일반 검색어로 유지
 - [x] 검색창 툴팁과 검색 방법 문서에 문법 안내 추가
 - [x] 일반 검색·FTS·LIKE·내보내기 경로에 동일한 구조화 조건 적용
-- [x] 구조화 검색식 파서·DB 검색·내보내기 회귀 테스트
+- [x] 구조화 검색식 파서·DB 검색·날짜 조합·내보내기 회귀 테스트
 
 ### v1.7 — 추가 수집원
 
