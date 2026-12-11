@@ -1,3 +1,4 @@
+using FindHistory.Localization;
 using FindHistory.Models;
 using FindHistory.Services;
 using FindHistory.ViewModels;
@@ -232,6 +233,32 @@ internal static class SavedSearchViewModelTests
         Check(!vm.SelectedApplication.NoApplication &&
               vm.SelectedApplication.Value == string.Empty,
             "앱 없음 필터 칩 해제가 전체 앱으로 복구되지 않았습니다.");
+
+        LocalizationManager.Instance.SetLanguage("en");
+        try
+        {
+            vm.ExtensionFilter = "txt";
+            vm.SelectedExistence = vm.ExistenceOptions.Single(option => option.Exists == true);
+            vm.SelectedSource = vm.SourceOptions.Single(option => option.Source == CollectionSource.Recent);
+            vm.SelectedApplication = vm.ApplicationOptions.Single(option => option.Value == "Demo App");
+            Check(vm.FilterChips.Single(chip => chip.Key == "extension").Label == "Extension: txt ×",
+                "영어 확장자 필터 칩이 번역되지 않았습니다.");
+            Check(vm.FilterChips.Single(chip => chip.Key == "exists").Label.StartsWith(
+                      "Status: ", StringComparison.Ordinal),
+                "영어 상태 필터 칩이 번역되지 않았습니다.");
+            Check(vm.FilterChips.Single(chip => chip.Key == "source").Label.StartsWith(
+                      "Source: ", StringComparison.Ordinal),
+                "영어 수집원 필터 칩이 번역되지 않았습니다.");
+            Check(vm.FilterChips.Single(chip => chip.Key == "application").Label.StartsWith(
+                      "Application: ", StringComparison.Ordinal),
+                "영어 앱 필터 칩이 번역되지 않았습니다.");
+        }
+        finally
+        {
+            LocalizationManager.Instance.SetLanguage("ko");
+            vm.ClearFiltersCommand.Execute(null);
+            await WaitUntilAsync(() => vm.FilterChips.Count == 0);
+        }
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

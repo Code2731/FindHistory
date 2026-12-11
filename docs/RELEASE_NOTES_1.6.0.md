@@ -49,6 +49,7 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
 - 경로·URL·알 수 없는 접두사·잘못된 날짜는 일반 검색어로 유지
 - 검색창 툴팁과 검색 문서에 문법 안내 추가
 - 앱 필터에 **앱 없음** 옵션 추가 — 앱 이름이 없는 항목만 조회
+- 필터 칩의 확장자·상태·출처·앱·폴더·기간 접두사를 영어 UI에서도 번역
 
 ## 성능
 
@@ -135,6 +136,7 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
 - Paths, URLs, unknown prefixes, and invalid dates remain ordinary search text.
 - Adds syntax hints to the search tooltip and documentation.
 - Adds a **No application** option to the application filter for items without an application name.
+- Translates extension, status, source, application, folder, and period filter-chip prefixes in the English UI.
 
 ## Performance
 

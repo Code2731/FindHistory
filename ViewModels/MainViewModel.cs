@@ -227,14 +227,25 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         get
         {
             var chips = new List<FilterChip>();
-            if (!string.IsNullOrWhiteSpace(ExtensionFilter)) chips.Add(new("extension", $"확장자: {ExtensionFilter.Trim()} ×"));
-            if (SelectedExistence.Exists is not null) chips.Add(new("exists", $"상태: {SelectedExistence.Label} ×"));
-            if (SelectedSource.Source is not null) chips.Add(new("source", $"출처: {SelectedSource.Label} ×"));
+            if (!string.IsNullOrWhiteSpace(ExtensionFilter))
+                chips.Add(new("extension", LocalizationManager.Instance.Format(
+                    "확장자: {0} ×", "Extension: {0} ×", ExtensionFilter.Trim())));
+            if (SelectedExistence.Exists is not null)
+                chips.Add(new("exists", LocalizationManager.Instance.Format(
+                    "상태: {0} ×", "Status: {0} ×", SelectedExistence.Label)));
+            if (SelectedSource.Source is not null)
+                chips.Add(new("source", LocalizationManager.Instance.Format(
+                    "출처: {0} ×", "Source: {0} ×", SelectedSource.Label)));
             if (SelectedApplication.NoApplication ||
                 !string.IsNullOrWhiteSpace(SelectedApplication.Value))
-                chips.Add(new("application", $"앱: {SelectedApplication.Label} ×"));
-            if (FolderFilter.Length > 0) chips.Add(new("folder", $"폴더: {FolderFilter} ×"));
-            if (SelectedDateRange != DateRanges[0]) chips.Add(new("date", $"기간: {BuildSelectedDateRange()?.Label} ×"));
+                chips.Add(new("application", LocalizationManager.Instance.Format(
+                    "앱: {0} ×", "Application: {0} ×", SelectedApplication.Label)));
+            if (FolderFilter.Length > 0)
+                chips.Add(new("folder", LocalizationManager.Instance.Format(
+                    "폴더: {0} ×", "Folder: {0} ×", FolderFilter)));
+            if (SelectedDateRange != DateRanges[0])
+                chips.Add(new("date", LocalizationManager.Instance.Format(
+                    "기간: {0} ×", "Period: {0} ×", BuildSelectedDateRange()?.Label ?? string.Empty)));
             return chips;
         }
     }
