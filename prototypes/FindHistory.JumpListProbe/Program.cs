@@ -165,7 +165,15 @@ public static class Program
                 }
                 if (entry.AccessCount is not null)
                 {
-                    metadata.Add($"access={entry.AccessCount:0.##}");
+                    metadata.Add($"access={entry.AccessCount}");
+                }
+                if (entry.RecentRank is not null)
+                {
+                    metadata.Add($"rank={entry.RecentRank}");
+                }
+                if (entry.Score is not null)
+                {
+                    metadata.Add($"score={entry.Score:0.###}");
                 }
                 if (entry.Hostname is not null)
                 {
@@ -259,6 +267,8 @@ public static class Program
                     lastModified = entry.LastModified,
                     pinned = entry.PinStatus,
                     accessCount = entry.AccessCount,
+                    recentRank = entry.RecentRank,
+                    score = entry.Score,
                     target = OutputSanitizer.Path(entry.TargetPath, showPaths),
                     targetSource = entry.TargetSource,
                     uriTarget = OutputSanitizer.Uri(entry.UriTarget, showPaths),

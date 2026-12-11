@@ -150,7 +150,9 @@ internal static class SelfTest
             CheckEqual("hostname", TestFixtures.SampleHostname, entry.Hostname);
             CheckEqual("target path", TestFixtures.SampleTargetPath, entry.TargetPath);
             CheckEqual("pin status", -1, entry.PinStatus);
-            CheckEqual("access count", 1.5f, entry.AccessCount);
+            CheckEqual("score", 1.5f, entry.Score);
+            CheckEqual("access count", 3, entry.AccessCount);
+            CheckEqual("recent rank", 0, entry.RecentRank);
             CheckEqual("last modified", TestFixtures.SampleWriteTime, entry.LastModified);
         }
 

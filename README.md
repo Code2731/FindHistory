@@ -95,7 +95,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. v1.6부터 수집원별 관측을 `recent_item_sources`에 따로 집계하며, 항목의 누적 횟수는 수집원별 횟수의 합계와 일치합니다. 기존 DB는 처음 열 때 스키마 버전 6으로 자동 이관되고, 기존 항목의 누적 열기 횟수는 대표 수집원의 추정 횟수로 차액을 배분해 보존합니다.
 
-Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경 시 읽습니다. 로컬 파일의 절대 경로만 수집하며 URI, 알려진 폴더 기준 상대 경로, 셸 네임스페이스, 프로그램 실행 파일은 파일 기록에서 제외합니다. 같은 파일이 여러 Jump List에 있으면 가장 최근 시각 하나만 추정 이벤트로 저장하고, DestList 접근 횟수는 아직 합산하지 않습니다. 따라서 재스캔해도 같은 기록이 중복으로 늘지 않습니다.
+Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경 시 읽습니다. 로컬 파일의 절대 경로만 수집하며 URI, 알려진 폴더 기준 상대 경로, 셸 네임스페이스, 프로그램 실행 파일은 파일 기록에서 제외합니다. 같은 파일이 여러 Jump List에 있으면 가장 최근 시각 하나만 추정 이벤트로 저장하고, DestList 접근 횟수는 필드 검증을 마쳤지만 아직 누적 횟수에 합산하지 않습니다. 따라서 재스캔해도 같은 기록이 중복으로 늘지 않습니다.
 
 최근 문서(RecentDocs) 레지스트리 값은 최근 항목 폴더의 바로가기 이름과 표시 이름만 담고 절대 파일 경로는 담지 않습니다. 로컬 표본에서도 모든 값이 이미 존재하는 최근 항목 바로가기와 일치했습니다. 따라서 RecentDocs를 별도 경로 수집원으로 사용하지 않으며, 기존 최근 항목 스캔 결과와 중복됩니다.
 
@@ -355,7 +355,7 @@ Each record stores both a **collection source** and a **confidence** level. Sour
 
 Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Since v1.6, per-source observations are aggregated in `recent_item_sources`, and each item's cumulative open count equals the sum of its source counts. Existing databases migrate to schema version 6 automatically; the migration assigns any legacy count difference to the representative source's estimated count so the total is preserved.
 
-Jump Lists are read at startup, on manual refresh, and when a Jump List file changes while the app is running. Only absolute local file paths are collected; URIs, known-folder-relative paths, shell namespaces, and application executables are excluded from file history. When the same file appears in several Jump Lists, only its newest timestamp is stored as one estimated event, and DestList access counts are not added yet. Rescanning therefore does not inflate the same record.
+Jump Lists are read at startup, on manual refresh, and when a Jump List file changes while the app is running. Only absolute local file paths are collected; URIs, known-folder-relative paths, shell namespaces, and application executables are excluded from file history. When the same file appears in several Jump Lists, only its newest timestamp is stored as one estimated event. The DestList access-count field is verified but is not yet added to cumulative counts, so rescanning does not inflate the same record.
 
 The RecentDocs registry values contain only shortcut names and display names under the Recent Items folder, not absolute file paths. Every value in the local sample matched a Recent Items shortcut that already existed, so RecentDocs is not used as a separate path collector; it would duplicate the Recent Items scan.
 

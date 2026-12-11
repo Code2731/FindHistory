@@ -16,8 +16,9 @@ public sealed record DestListEntryInfo(
     string? Hostname,
     DateTimeOffset? LastModified,
     int PinStatus,
-    float AccessCount,
-    int InteractionCount,
+    float Score,
+    int RecentRank,
+    int AccessCount,
     Guid VolumeDroid,
     Guid FileDroid,
     string? Path,
@@ -33,7 +34,7 @@ public sealed record JumpListEntry(
     string? Hostname,
     DateTimeOffset? LastModified,
     int? PinStatus,
-    float? AccessCount,
+    int? AccessCount,
     string? TargetPath,
     string? Name,
     string? RelativePath,
@@ -47,7 +48,11 @@ public sealed record JumpListEntry(
     string? IdListPath,
     string? IdListKind,
     string? IdListError,
-    string? ParseError);
+    string? ParseError)
+{
+    public float? Score { get; init; }
+    public int? RecentRank { get; init; }
+}
 
 public sealed record JumpListFileResult(
     string FileName,
@@ -263,7 +268,7 @@ public static class AutomaticJumpListReader
             int entryNumber = offset + 92 <= data.Length
                 ? BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 88))
                 : 0;
-            float accessCount = offset + 100 <= data.Length
+            float score = offset + 100 <= data.Length
                 ? BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 96)))
                 : 0;
             long fileTime = offset + 108 <= data.Length
@@ -272,7 +277,12 @@ public static class AutomaticJumpListReader
             int pinStatus = offset + 112 <= data.Length
                 ? BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 108))
                 : -1;
-            int interactionCount = version != 1 && offset + 120 <= data.Length
+            // v2+ stores the recent rank at 112 and the access count at 116.
+            // Offset 96 is the Explorer score float, not a count.
+            int recentRank = version != 1 && offset + 116 <= data.Length
+                ? BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 112))
+                : 0;
+            int accessCount = version != 1 && offset + 120 <= data.Length
                 ? BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(offset + 116))
                 : 0;
 
@@ -302,8 +312,9 @@ public static class AutomaticJumpListReader
                 string.IsNullOrWhiteSpace(hostname) ? null : hostname,
                 lastModified,
                 pinStatus,
+                score,
+                recentRank,
                 accessCount,
-                interactionCount,
                 volumeDroid,
                 fileDroid,
                 string.IsNullOrWhiteSpace(path) ? null : path,
@@ -404,7 +415,11 @@ public static class AutomaticJumpListReader
             link?.IdListPath,
             link?.IdListKind,
             link?.IdListError,
-            link is null ? destEntry.ParseError : null);
+            link is null ? destEntry.ParseError : null)
+        {
+            Score = destEntry.Score,
+            RecentRank = destEntry.RecentRank
+        };
     }
 }
 

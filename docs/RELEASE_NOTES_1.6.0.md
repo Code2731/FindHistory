@@ -67,13 +67,13 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
 
 - Release 빌드: 경고 0 / 오류 0
 - 스모크 테스트: 통과
-- Jump List 프로토타입 자체 테스트: 94개 통과
+- Jump List 프로토타입 자체 테스트: 96개 통과
 - v0~v5 DB 이관, 기존 횟수 보존, FTS 검색 회귀 테스트
 - 수집원별 정확/추정 집계·승격·중복 timestamp·내보내기 회귀 테스트
 
 ## 알려진 제한
 
-- Jump List `DestList` 접근 횟수 필드는 아직 검증 전이며 집계에 사용하지 않습니다.
+- Jump List `DestList` 접근 횟수 필드는 오프셋 116(int)으로 검증했지만, 승격·중복 집계 규칙 확정 전까지 누적 횟수에 반영하지 않습니다.
 - 추정 이벤트는 새 관측 시각마다 1회 증가하므로, Jump List가 같은 파일의 마지막 시각을 자주 갱신하면 추정 횟수가 늘 수 있습니다.
 - 진단의 수집원별 항목 수는 항목이 여러 수집원에 속할 수 있어 고유 항목 수 합계와 다를 수 있습니다.
 - 수집원별 상세 UI 패널은 아직 제공하지 않습니다. 상세 정보는 내보내기에서 확인할 수 있습니다.
@@ -154,13 +154,13 @@ On 100,000 synthetic items:
 
 - Release build: 0 warnings / 0 errors
 - Smoke tests: pass
-- Jump List prototype self-test: 94 passed
+- Jump List prototype self-test: 96 passed
 - v0–v5 database migration, legacy count preservation, and FTS search regression tests
 - Per-source exact/estimated aggregation, promotion, duplicate-timestamp, and export regression tests
 
 ## Known limitations
 
-- The Jump List `DestList` access-count field is still unverified and is not used in aggregation.
+- The Jump List `DestList` access-count field is verified at offset 116 (int), but it is not used in cumulative counts until promotion and overlap rules are finalized.
 - Estimated events increment once per new observation time, so frequent Jump List timestamp updates can increase the estimated count.
 - Per-source item counts can exceed the unique item total because one item may belong to multiple sources.
 - A per-source detail panel is not provided yet; details are available in exports.

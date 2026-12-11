@@ -186,8 +186,9 @@ internal static class TestFixtures
         string path = SampleTargetPath,
         DateTimeOffset? lastModified = null,
         int pinStatus = -1,
-        float accessCount = 1.5f,
-        int interactionCount = 3,
+        float score = 1.5f,
+        int accessCount = 3,
+        int recentRank = 0,
         uint version = 6)
     {
         DateTimeOffset modified = lastModified ?? SampleWriteTime;
@@ -213,11 +214,11 @@ internal static class TestFixtures
         WriteAscii(entry[72..88], hostname);
         BinaryPrimitives.WriteInt32LittleEndian(entry[88..], entryNumber);
         BinaryPrimitives.WriteInt32LittleEndian(entry[92..], 0);
-        BinaryPrimitives.WriteInt32LittleEndian(entry[96..], BitConverter.SingleToInt32Bits(accessCount));
+        BinaryPrimitives.WriteInt32LittleEndian(entry[96..], BitConverter.SingleToInt32Bits(score));
         BinaryPrimitives.WriteInt64LittleEndian(entry[100..], modified.ToFileTime());
         BinaryPrimitives.WriteInt32LittleEndian(entry[108..], pinStatus);
-        BinaryPrimitives.WriteInt32LittleEndian(entry[112..], 0);
-        BinaryPrimitives.WriteInt32LittleEndian(entry[116..], interactionCount);
+        BinaryPrimitives.WriteInt32LittleEndian(entry[112..], recentRank);
+        BinaryPrimitives.WriteInt32LittleEndian(entry[116..], accessCount);
         BinaryPrimitives.WriteInt64LittleEndian(entry[120..], 0);
         BinaryPrimitives.WriteUInt16LittleEndian(entry[pathSizeOffset..], (ushort)pathChars);
         pathBytes.CopyTo(entry[(pathSizeOffset + 2)..]);
@@ -231,7 +232,7 @@ internal static class TestFixtures
         string path = SampleTargetPath,
         DateTimeOffset? lastModified = null,
         int pinStatus = -1,
-        float accessCount = 1.5f)
+        float score = 1.5f)
     {
         DateTimeOffset modified = lastModified ?? SampleWriteTime;
         byte[] pathBytes = Encoding.Unicode.GetBytes(path);
@@ -255,7 +256,7 @@ internal static class TestFixtures
         WriteAscii(entry[72..88], hostname);
         BinaryPrimitives.WriteInt32LittleEndian(entry[88..], entryNumber);
         BinaryPrimitives.WriteInt32LittleEndian(entry[92..], 0);
-        BinaryPrimitives.WriteInt32LittleEndian(entry[96..], BitConverter.SingleToInt32Bits(accessCount));
+        BinaryPrimitives.WriteInt32LittleEndian(entry[96..], BitConverter.SingleToInt32Bits(score));
         BinaryPrimitives.WriteInt64LittleEndian(entry[100..], modified.ToFileTime());
         BinaryPrimitives.WriteInt32LittleEndian(entry[108..], pinStatus);
         BinaryPrimitives.WriteUInt16LittleEndian(entry[pathSizeOffset..], (ushort)pathChars);
