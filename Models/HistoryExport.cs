@@ -23,7 +23,20 @@ public sealed record HistoryExportItem(
     string AppId = "",
     string ApplicationName = "",
     string ApplicationSource = "",
-    IReadOnlyList<string>? CollectionSources = null);
+    IReadOnlyList<string>? CollectionSources = null,
+    IReadOnlyList<HistoryExportSource>? CollectionSourceDetails = null);
+
+public sealed record HistoryExportSource(
+    string Source,
+    int OpenCount,
+    int Exact,
+    int Estimated,
+    DateTimeOffset FirstSeenUtc,
+    DateTimeOffset LastSeenUtc,
+    string AppId = "",
+    string ApplicationName = "",
+    string ApplicationSource = "",
+    string SourceLinkPath = "");
 
 public sealed record HistoryExportEvent(
     DateTimeOffset OpenedUtc,

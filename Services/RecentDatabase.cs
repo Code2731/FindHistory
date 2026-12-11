@@ -10,7 +10,7 @@ namespace FindHistory.Services;
 
 public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 {
-    private const int CurrentSchemaVersion = 5;
+    private const int CurrentSchemaVersion = 6;
     private const int MaximumActivitySqlBuckets = 366;
     private string _connectionString;
     private string _databasePath;
@@ -233,6 +233,28 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             CREATE INDEX IF NOT EXISTS ix_open_events_opened_item
                 ON open_events(opened_utc, recent_item_id);
 
+            CREATE TABLE IF NOT EXISTS recent_item_sources (
+                recent_item_id       INTEGER NOT NULL,
+                collection_source    TEXT    NOT NULL,
+                first_seen_utc       TEXT    NOT NULL,
+                last_seen_utc        TEXT    NOT NULL,
+                open_count           INTEGER NOT NULL DEFAULT 0,
+                exact_open_count     INTEGER NOT NULL DEFAULT 0,
+                estimated_open_count INTEGER NOT NULL DEFAULT 0,
+                confidence           TEXT    NOT NULL DEFAULT 'estimated',
+                app_id               TEXT,
+                application_name     TEXT,
+                application_source   TEXT,
+                source_link_path     TEXT    NOT NULL,
+                PRIMARY KEY (recent_item_id, collection_source),
+                FOREIGN KEY(recent_item_id) REFERENCES recent_items(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_recent_item_sources_source_last_seen
+                ON recent_item_sources(collection_source, last_seen_utc DESC);
+            CREATE INDEX IF NOT EXISTS ix_recent_item_sources_item
+                ON recent_item_sources(recent_item_id);
+
             CREATE TABLE IF NOT EXISTS history_stats (
                 id               INTEGER PRIMARY KEY CHECK (id = 1),
                 unique_items     INTEGER NOT NULL,
@@ -396,6 +418,210 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             searchMigration.CommandText = "PRAGMA user_version = 5;";
             await searchMigration.ExecuteNonQueryAsync(cancellationToken);
         }
+        if (version < 6)
+        {
+            await using var sourceMigration = connection.CreateCommand();
+            sourceMigration.Transaction = sqliteTransaction;
+            // Build the per-source aggregate deterministically. The table is new in v6, but
+            // rebuilding also makes the migration safe if a previous partial table exists.
+            sourceMigration.CommandText = """
+                CREATE TABLE IF NOT EXISTS recent_item_sources (
+                    recent_item_id       INTEGER NOT NULL,
+                    collection_source    TEXT    NOT NULL,
+                    first_seen_utc       TEXT    NOT NULL,
+                    last_seen_utc        TEXT    NOT NULL,
+                    open_count           INTEGER NOT NULL DEFAULT 0,
+                    exact_open_count     INTEGER NOT NULL DEFAULT 0,
+                    estimated_open_count INTEGER NOT NULL DEFAULT 0,
+                    confidence           TEXT    NOT NULL DEFAULT 'estimated',
+                    app_id               TEXT,
+                    application_name     TEXT,
+                    application_source   TEXT,
+                    source_link_path     TEXT    NOT NULL,
+                    PRIMARY KEY (recent_item_id, collection_source),
+                    FOREIGN KEY(recent_item_id) REFERENCES recent_items(id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS ix_recent_item_sources_source_last_seen
+                    ON recent_item_sources(collection_source, last_seen_utc DESC);
+                CREATE INDEX IF NOT EXISTS ix_recent_item_sources_item
+                    ON recent_item_sources(recent_item_id);
+
+                DELETE FROM recent_item_sources;
+
+                INSERT INTO recent_item_sources (
+                    recent_item_id, collection_source, first_seen_utc, last_seen_utc,
+                    open_count, exact_open_count, estimated_open_count, confidence,
+                    app_id, application_name, application_source, source_link_path)
+                SELECT id, collection_source, first_seen_utc, last_seen_utc,
+                       open_count,
+                       CASE WHEN confidence = 'exact' THEN open_count ELSE 0 END,
+                       CASE WHEN confidence = 'exact' THEN 0 ELSE open_count END,
+                       confidence, app_id, application_name, application_source, source_link_path
+                FROM recent_items;
+
+                WITH grouped AS (
+                    SELECT recent_item_id,
+                           collection_source,
+                           MIN(opened_utc) AS first_seen_utc,
+                           MAX(opened_utc) AS last_seen_utc,
+                           SUM(CASE WHEN is_estimated = 0 THEN 1 ELSE 0 END) AS exact_count,
+                           SUM(CASE WHEN is_estimated = 1 THEN 1 ELSE 0 END) AS estimated_count
+                    FROM open_events
+                    GROUP BY recent_item_id, collection_source
+                )
+                INSERT INTO recent_item_sources (
+                    recent_item_id, collection_source, first_seen_utc, last_seen_utc,
+                    open_count, exact_open_count, estimated_open_count, confidence,
+                    app_id, application_name, application_source, source_link_path)
+                SELECT g.recent_item_id,
+                       g.collection_source,
+                       g.first_seen_utc,
+                       g.last_seen_utc,
+                       g.exact_count + g.estimated_count,
+                       g.exact_count,
+                       g.estimated_count,
+                       CASE WHEN g.exact_count > 0 THEN 'exact' ELSE 'estimated' END,
+                       (SELECT e.app_id
+                        FROM open_events AS e
+                        WHERE e.recent_item_id = g.recent_item_id
+                          AND e.collection_source = g.collection_source
+                        ORDER BY e.opened_utc DESC, e.id DESC LIMIT 1),
+                       (SELECT e.application_name
+                        FROM open_events AS e
+                        WHERE e.recent_item_id = g.recent_item_id
+                          AND e.collection_source = g.collection_source
+                        ORDER BY e.opened_utc DESC, e.id DESC LIMIT 1),
+                       (SELECT e.application_source
+                        FROM open_events AS e
+                        WHERE e.recent_item_id = g.recent_item_id
+                          AND e.collection_source = g.collection_source
+                        ORDER BY e.opened_utc DESC, e.id DESC LIMIT 1),
+                       (SELECT e.source_link_path
+                        FROM open_events AS e
+                        WHERE e.recent_item_id = g.recent_item_id
+                          AND e.collection_source = g.collection_source
+                        ORDER BY e.opened_utc DESC, e.id DESC LIMIT 1)
+                FROM grouped AS g
+                WHERE 1
+                ON CONFLICT(recent_item_id, collection_source) DO UPDATE SET
+                    first_seen_utc = CASE
+                        WHEN excluded.first_seen_utc < recent_item_sources.first_seen_utc
+                        THEN excluded.first_seen_utc ELSE recent_item_sources.first_seen_utc END,
+                    last_seen_utc = CASE
+                        WHEN excluded.last_seen_utc > recent_item_sources.last_seen_utc
+                        THEN excluded.last_seen_utc ELSE recent_item_sources.last_seen_utc END,
+                    open_count = excluded.open_count,
+                    exact_open_count = excluded.exact_open_count,
+                    estimated_open_count = excluded.estimated_open_count,
+                    confidence = excluded.confidence,
+                    app_id = CASE
+                        WHEN excluded.last_seen_utc >= recent_item_sources.last_seen_utc
+                        THEN COALESCE(excluded.app_id, recent_item_sources.app_id)
+                        ELSE COALESCE(recent_item_sources.app_id, excluded.app_id) END,
+                    application_name = CASE
+                        WHEN excluded.last_seen_utc >= recent_item_sources.last_seen_utc
+                        THEN COALESCE(excluded.application_name, recent_item_sources.application_name)
+                        ELSE COALESCE(recent_item_sources.application_name, excluded.application_name) END,
+                    application_source = CASE
+                        WHEN excluded.last_seen_utc >= recent_item_sources.last_seen_utc
+                        THEN COALESCE(excluded.application_source, recent_item_sources.application_source)
+                        ELSE COALESCE(recent_item_sources.application_source, excluded.application_source) END,
+                    source_link_path = CASE
+                        WHEN excluded.last_seen_utc >= recent_item_sources.last_seen_utc
+                        THEN excluded.source_link_path ELSE recent_item_sources.source_link_path END;
+
+                -- Preserve the legacy item-level total by assigning any remaining
+                -- difference to the representative source's estimated count.
+                WITH deficits AS (
+                    SELECT r.id AS item_id,
+                           r.collection_source AS collection_source,
+                           r.open_count - COALESCE((
+                               SELECT SUM(s.open_count)
+                               FROM recent_item_sources AS s
+                               WHERE s.recent_item_id = r.id), 0) AS deficit
+                    FROM recent_items AS r
+                    WHERE r.open_count > COALESCE((
+                        SELECT SUM(s.open_count)
+                        FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id), 0)
+                )
+                UPDATE recent_item_sources
+                SET estimated_open_count = estimated_open_count + (
+                        SELECT d.deficit FROM deficits AS d
+                        WHERE d.item_id = recent_item_sources.recent_item_id
+                          AND d.collection_source = recent_item_sources.collection_source),
+                    open_count = exact_open_count + estimated_open_count + (
+                        SELECT d.deficit FROM deficits AS d
+                        WHERE d.item_id = recent_item_sources.recent_item_id
+                          AND d.collection_source = recent_item_sources.collection_source),
+                    confidence = CASE
+                        WHEN exact_open_count > 0 THEN 'exact' ELSE 'estimated' END
+                WHERE EXISTS (
+                    SELECT 1 FROM deficits AS d
+                    WHERE d.item_id = recent_item_sources.recent_item_id
+                      AND d.collection_source = recent_item_sources.collection_source);
+
+                UPDATE recent_items AS r
+                SET open_count = COALESCE((
+                        SELECT SUM(s.open_count) FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id), r.open_count),
+                    first_seen_utc = COALESCE((
+                        SELECT MIN(s.first_seen_utc) FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id), r.first_seen_utc),
+                    last_seen_utc = COALESCE((
+                        SELECT MAX(s.last_seen_utc) FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id), r.last_seen_utc),
+                    collection_source = COALESCE((
+                        SELECT s.collection_source FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id
+                        ORDER BY CASE s.collection_source
+                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 s.last_seen_utc DESC, s.collection_source
+                        LIMIT 1), r.collection_source),
+                    confidence = CASE
+                        WHEN EXISTS (
+                            SELECT 1 FROM recent_item_sources AS s
+                            WHERE s.recent_item_id = r.id AND s.exact_open_count > 0)
+                        THEN 'exact' ELSE 'estimated' END,
+                    source_link_path = COALESCE((
+                        SELECT s.source_link_path FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id
+                        ORDER BY CASE s.collection_source
+                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 s.last_seen_utc DESC, s.collection_source
+                        LIMIT 1), r.source_link_path),
+                    app_id = COALESCE((
+                        SELECT s.app_id FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id
+                        ORDER BY s.last_seen_utc DESC,
+                                 CASE s.collection_source
+                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 s.collection_source LIMIT 1), r.app_id),
+                    application_name = COALESCE((
+                        SELECT s.application_name FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id
+                        ORDER BY s.last_seen_utc DESC,
+                                 CASE s.collection_source
+                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 s.collection_source LIMIT 1),
+                        r.application_name),
+                    application_source = COALESCE((
+                        SELECT s.application_source FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id
+                        ORDER BY s.last_seen_utc DESC,
+                                 CASE s.collection_source
+                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 s.collection_source LIMIT 1),
+                        r.application_source)
+                WHERE EXISTS (
+                    SELECT 1 FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id);
+
+                PRAGMA user_version = 6;
+                """;
+            await sourceMigration.ExecuteNonQueryAsync(cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -502,11 +728,21 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         {
             await using var connection = await OpenAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using var command = CreateUpsertCommand(connection, (SqliteTransaction)transaction);
-            await using var eventCommand = CreateOpenEventCommand(connection, (SqliteTransaction)transaction);
+            var sqliteTransaction = (SqliteTransaction)transaction;
+            await using var command = CreateUpsertCommand(connection, sqliteTransaction);
+            await using var eventCommand = CreateOpenEventCommand(connection, sqliteTransaction);
+            await using var eventLookup = CreateOpenEventLookupCommand(connection, sqliteTransaction);
+            await using var sourceSeed = CreateSourceSeedCommand(connection, sqliteTransaction);
+            await using var sourceObservation = CreateSourceObservationCommand(connection, sqliteTransaction);
+            await using var sourceAdjustment = CreateSourceAdjustmentCommand(connection, sqliteTransaction);
+            await using var itemRecompute = CreateItemRecomputeCommand(connection, sqliteTransaction);
             BindUpsertParameters(command, item);
             var itemId = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
+            var existingEvent = await ReadOpenEventAsync(eventLookup, itemId, item, cancellationToken);
             await InsertOpenEventAsync(eventCommand, itemId, item, cancellationToken);
+            await ApplySourceObservationAsync(sourceSeed, sourceObservation, sourceAdjustment,
+                itemId, item, existingEvent, cancellationToken);
+            await RecomputeItemFromSourcesAsync(itemRecompute, itemId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         finally
@@ -529,13 +765,23 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         {
             await using var connection = await OpenAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-            await using var command = CreateUpsertCommand(connection, (SqliteTransaction)transaction);
-            await using var eventCommand = CreateOpenEventCommand(connection, (SqliteTransaction)transaction);
+            var sqliteTransaction = (SqliteTransaction)transaction;
+            await using var command = CreateUpsertCommand(connection, sqliteTransaction);
+            await using var eventCommand = CreateOpenEventCommand(connection, sqliteTransaction);
+            await using var eventLookup = CreateOpenEventLookupCommand(connection, sqliteTransaction);
+            await using var sourceSeed = CreateSourceSeedCommand(connection, sqliteTransaction);
+            await using var sourceObservation = CreateSourceObservationCommand(connection, sqliteTransaction);
+            await using var sourceAdjustment = CreateSourceAdjustmentCommand(connection, sqliteTransaction);
+            await using var itemRecompute = CreateItemRecomputeCommand(connection, sqliteTransaction);
             foreach (var item in items)
             {
                 BindUpsertParameters(command, item);
                 var itemId = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
+                var existingEvent = await ReadOpenEventAsync(eventLookup, itemId, item, cancellationToken);
                 await InsertOpenEventAsync(eventCommand, itemId, item, cancellationToken);
+                await ApplySourceObservationAsync(sourceSeed, sourceObservation, sourceAdjustment,
+                    itemId, item, existingEvent, cancellationToken);
+                await RecomputeItemFromSourcesAsync(itemRecompute, itemId, cancellationToken);
             }
             await transaction.CommitAsync(cancellationToken);
         }
@@ -770,13 +1016,39 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                            r.app_id, r.application_name, r.application_source,
                            e.app_id, e.application_name, e.application_source,
                            COALESCE((
-                               SELECT GROUP_CONCAT(source, ';')
+                               SELECT GROUP_CONCAT(collection_source, ';')
                                FROM (
-                                   SELECT DISTINCT collection_source AS source
-                                   FROM open_events
+                                   SELECT collection_source
+                                   FROM recent_item_sources
                                    WHERE recent_item_id = r.id
+                                   ORDER BY CASE collection_source
+                                                WHEN 'recent' THEN 3
+                                                WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                            collection_source
                                )
-                           ), r.collection_source) AS item_sources
+                           ), r.collection_source) AS item_sources,
+                           COALESCE((
+                               SELECT json_group_array(json_object(
+                                   'source', collection_source,
+                                   'openCount', open_count,
+                                   'exact', exact_open_count,
+                                   'estimated', estimated_open_count,
+                                   'firstSeenUtc', first_seen_utc,
+                                   'lastSeenUtc', last_seen_utc,
+                                   'appId', COALESCE(app_id, ''),
+                                   'applicationName', COALESCE(application_name, ''),
+                                   'applicationSource', COALESCE(application_source, ''),
+                                   'sourceLinkPath', source_link_path))
+                               FROM (
+                                   SELECT *
+                                   FROM recent_item_sources
+                                   WHERE recent_item_id = r.id
+                                   ORDER BY CASE collection_source
+                                                WHEN 'recent' THEN 3
+                                                WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                            collection_source
+                               )
+                           ), '[]') AS item_source_details
                     FROM recent_items AS r
                     {eventJoin}
                     {itemFilter}
@@ -820,8 +1092,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             "LastLinkWriteUtc,OpenCount,Exists,ItemCollectionSource,ItemConfidence," +
             "EventOpenedUtc,EventSourceLinkPath,EventIsEstimated,EventCollectionSource,EventConfidence," +
             "ItemAppId,ItemApplicationName,ItemApplicationSource," +
-            "EventAppId,EventApplicationName,EventApplicationSource,ItemCollectionSources");
+            "EventAppId,EventApplicationName,EventApplicationSource,ItemCollectionSources," +
+            "ItemCollectionSourceDetails");
         var itemSources = string.Empty;
+        var itemSourceDetails = string.Empty;
         var currentItemId = -1L;
         while (await reader.ReadAsync(cancellationToken))
         {
@@ -831,6 +1105,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 currentItemId = itemId;
                 itemSources = NormalizeExportSources(
                     reader.IsDBNull(23) ? null : reader.GetString(23));
+                itemSourceDetails = reader.IsDBNull(24) ? "[]" : reader.GetString(24);
             }
             var itemValues = new string[]
             {
@@ -863,7 +1138,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             };
             await writer.WriteLineAsync(
                 string.Join(",", itemValues.Concat(eventValues).Concat(applicationValues)) +
-                "," + CsvCell(itemSources));
+                "," + CsvCell(itemSources) + "," + CsvCell(itemSourceDetails));
         }
 
         await writer.FlushAsync(cancellationToken);
@@ -918,7 +1193,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     reader.IsDBNull(17) ? string.Empty : reader.GetString(17),
                     reader.IsDBNull(18) ? string.Empty : reader.GetString(18),
                     reader.IsDBNull(19) ? string.Empty : reader.GetString(19),
-                    ParseExportSources(reader.IsDBNull(23) ? null : reader.GetString(23)));
+                    ParseExportSources(reader.IsDBNull(23) ? null : reader.GetString(23)),
+                    ParseExportSourceDetails(reader.IsDBNull(24) ? null : reader.GetString(24)));
                 currentEvents = [];
             }
 
@@ -964,6 +1240,32 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 
     private static string[] ParseExportSources(string? value) =>
         NormalizeExportSources(value).Split(';', StringSplitOptions.RemoveEmptyEntries);
+
+    private static IReadOnlyList<HistoryExportSource> ParseExportSourceDetails(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return [];
+        }
+
+        using var document = JsonDocument.Parse(value);
+        return document.RootElement.EnumerateArray()
+            .Select(element => new HistoryExportSource(
+                element.GetProperty("source").GetString() ?? "recent",
+                element.GetProperty("openCount").GetInt32(),
+                element.GetProperty("exact").GetInt32(),
+                element.GetProperty("estimated").GetInt32(),
+                ParseExportDate(element.GetProperty("firstSeenUtc").GetString()!),
+                ParseExportDate(element.GetProperty("lastSeenUtc").GetString()!),
+                element.GetProperty("appId").GetString() ?? string.Empty,
+                element.GetProperty("applicationName").GetString() ?? string.Empty,
+                element.GetProperty("applicationSource").GetString() ?? string.Empty,
+                element.GetProperty("sourceLinkPath").GetString() ?? string.Empty))
+            .OrderByDescending(source =>
+                HistorySource.ParseCollectionSource(source.Source).AuthorityRank())
+            .ThenBy(source => source.Source, StringComparer.Ordinal)
+            .ToArray();
+    }
 
     private static string CsvCell(string value)
     {
@@ -1093,7 +1395,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         try
         {
             await using var connection = await OpenAsync(cancellationToken);
-            var itemStats = new Dictionary<CollectionSource, (long Items, long Exact, long Estimated, long Opens)>();
+            var itemStats = new Dictionary<CollectionSource,
+                (long Items, long Exact, long Estimated, long Opens, long ExactOpens, long EstimatedOpens)>();
             await using (var itemCommand = connection.CreateCommand())
             {
                 itemCommand.CommandText = """
@@ -1101,8 +1404,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                            COUNT(*),
                            COALESCE(SUM(CASE WHEN confidence = 'exact' THEN 1 ELSE 0 END), 0),
                            COALESCE(SUM(CASE WHEN confidence = 'estimated' THEN 1 ELSE 0 END), 0),
-                           COALESCE(SUM(open_count), 0)
-                    FROM recent_items
+                           COALESCE(SUM(open_count), 0),
+                           COALESCE(SUM(exact_open_count), 0),
+                           COALESCE(SUM(estimated_open_count), 0)
+                    FROM recent_item_sources
                     GROUP BY collection_source;
                     """;
                 await using var reader = await itemCommand.ExecuteReaderAsync(cancellationToken);
@@ -1114,7 +1419,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                         reader.GetInt64(1),
                         reader.GetInt64(2),
                         reader.GetInt64(3),
-                        reader.GetInt64(4));
+                        reader.GetInt64(4),
+                        reader.GetInt64(5),
+                        reader.GetInt64(6));
                 }
             }
 
@@ -1149,7 +1456,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                         items.Estimated,
                         items.Opens,
                         events.Events,
-                        events.Estimated);
+                        events.Estimated,
+                        items.ExactOpens,
+                        items.EstimatedOpens);
                 })
                 .Where(diagnostic => diagnostic.ItemCount > 0 || diagnostic.EventCount > 0)
                 .ToArray();
@@ -1681,6 +1990,44 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             throw new InvalidDataException(
                 $"선택한 DB의 recent_items 테이블에 필수 열이 없습니다: {string.Join(", ", missingColumns)}");
         }
+
+        if (schemaVersion < 6)
+        {
+            return;
+        }
+
+        command.CommandText =
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='recent_item_sources';";
+        if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) != 1)
+        {
+            throw new InvalidDataException("선택한 DB에 recent_item_sources 테이블이 없습니다.");
+        }
+
+        command.CommandText = "PRAGMA table_info(recent_item_sources);";
+        var sourceColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var sourceReader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await sourceReader.ReadAsync(cancellationToken))
+            {
+                sourceColumns.Add(sourceReader.GetString(1));
+            }
+        }
+
+        var requiredSourceColumns = new[]
+        {
+            "recent_item_id", "collection_source", "first_seen_utc", "last_seen_utc",
+            "open_count", "exact_open_count", "estimated_open_count", "confidence",
+            "app_id", "application_name", "application_source", "source_link_path"
+        };
+        var missingSourceColumns = requiredSourceColumns
+            .Where(column => !sourceColumns.Contains(column))
+            .ToArray();
+        if (missingSourceColumns.Length > 0)
+        {
+            throw new InvalidDataException(
+                "선택한 DB의 recent_item_sources 테이블에 필수 열이 없습니다: " +
+                string.Join(", ", missingSourceColumns));
+        }
     }
 
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken = default)
@@ -1722,10 +2069,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         if (filters?.CollectionSource is { } collectionSource)
         {
             conditions.Add(
-                "(r.collection_source = $collectionSource OR EXISTS (" +
-                "SELECT 1 FROM open_events AS source_event " +
-                "WHERE source_event.recent_item_id = r.id " +
-                "AND source_event.collection_source = $collectionSource))");
+                "EXISTS (SELECT 1 FROM recent_item_sources AS source_item " +
+                "WHERE source_item.recent_item_id = r.id " +
+                "AND source_item.collection_source = $collectionSource)");
             command.Parameters.AddWithValue("$collectionSource", collectionSource.ToStorageValue());
         }
         if (!string.IsNullOrWhiteSpace(filters?.ApplicationName))
@@ -1868,44 +2214,40 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 sourceCommand.Parameters.AddWithValue(parameterNames[index], results[index].Id);
             }
             sourceCommand.CommandText = $"""
-                SELECT e.recent_item_id, e.collection_source
-                FROM open_events AS e
-                JOIN recent_items AS r ON r.id = e.recent_item_id
-                WHERE e.recent_item_id IN ({string.Join(", ", parameterNames)})
-                  AND e.collection_source <> r.collection_source
-                GROUP BY e.recent_item_id, e.collection_source;
+                SELECT DISTINCT recent_item_id, collection_source
+                FROM recent_item_sources
+                WHERE recent_item_id IN ({string.Join(", ", parameterNames)});
                 """;
-            Dictionary<long, List<CollectionSource>>? additionalSources = null;
+            Dictionary<long, List<CollectionSource>>? itemSources = null;
             await using var sourceReader = await sourceCommand.ExecuteReaderAsync(cancellationToken);
             while (await sourceReader.ReadAsync(cancellationToken))
             {
                 var itemId = sourceReader.GetInt64(0);
                 var source = HistorySource.ParseCollectionSource(
                     sourceReader.IsDBNull(1) ? null : sourceReader.GetString(1));
-                additionalSources ??= [];
-                if (!additionalSources.TryGetValue(itemId, out var sources))
+                itemSources ??= [];
+                if (!itemSources.TryGetValue(itemId, out var sources))
                 {
                     sources = [];
-                    additionalSources[itemId] = sources;
+                    itemSources[itemId] = sources;
                 }
                 sources.Add(source);
             }
 
-            if (additionalSources is not null)
+            if (itemSources is not null)
             {
                 for (var index = 0; index < results.Count; index++)
                 {
                     var item = results[index];
-                    if (!additionalSources.TryGetValue(item.Id, out var extraSources))
+                    if (!itemSources.TryGetValue(item.Id, out var sources))
                     {
                         continue;
                     }
 
-                    var combined = new List<CollectionSource>(extraSources.Count + 1) { item.Source };
-                    combined.AddRange(extraSources);
                     results[index] = item with
                     {
-                        Sources = combined
+                        Sources = sources
+                            .Distinct()
                             .OrderByDescending(source => source.AuthorityRank())
                             .ThenBy(source => source)
                             .ToArray()
@@ -2019,6 +2361,300 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.Parameters["$appId"].Value = (object?)item.AppId ?? DBNull.Value;
         command.Parameters["$applicationName"].Value = (object?)item.ApplicationName ?? DBNull.Value;
         command.Parameters["$applicationSource"].Value = (object?)item.ApplicationSource ?? DBNull.Value;
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private readonly record struct ExistingOpenEvent(CollectionSource Source, bool IsEstimated);
+
+    private static SqliteCommand CreateOpenEventLookupCommand(
+        SqliteConnection connection,
+        SqliteTransaction transaction)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT collection_source, is_estimated
+            FROM open_events
+            WHERE recent_item_id = $itemId AND opened_utc = $openedUtc
+            LIMIT 1;
+            """;
+        command.Parameters.Add("$itemId", SqliteType.Integer);
+        command.Parameters.Add("$openedUtc", SqliteType.Text);
+        command.Prepare();
+        return command;
+    }
+
+    private static async Task<ExistingOpenEvent?> ReadOpenEventAsync(
+        SqliteCommand command,
+        long itemId,
+        RecentItemCandidate item,
+        CancellationToken cancellationToken)
+    {
+        command.Parameters["$itemId"].Value = itemId;
+        command.Parameters["$openedUtc"].Value = item.LinkWriteTime.UtcDateTime.ToString("O");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return null;
+        }
+
+        return new ExistingOpenEvent(
+            HistorySource.ParseCollectionSource(reader.IsDBNull(0) ? null : reader.GetString(0)),
+            !reader.IsDBNull(1) && reader.GetInt32(1) == 1);
+    }
+
+    private static SqliteCommand CreateSourceSeedCommand(
+        SqliteConnection connection,
+        SqliteTransaction transaction)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO recent_item_sources (
+                recent_item_id, collection_source, first_seen_utc, last_seen_utc,
+                open_count, exact_open_count, estimated_open_count, confidence,
+                app_id, application_name, application_source, source_link_path)
+            VALUES ($itemId, $source, $seenUtc, $seenUtc, 0, 0, 0, 'estimated',
+                    $appId, $applicationName, $applicationSource, $sourceLinkPath)
+            ON CONFLICT(recent_item_id, collection_source) DO NOTHING;
+            """;
+        command.Parameters.Add("$itemId", SqliteType.Integer);
+        command.Parameters.Add("$source", SqliteType.Text);
+        command.Parameters.Add("$seenUtc", SqliteType.Text);
+        command.Parameters.Add("$appId", SqliteType.Text);
+        command.Parameters.Add("$applicationName", SqliteType.Text);
+        command.Parameters.Add("$applicationSource", SqliteType.Text);
+        command.Parameters.Add("$sourceLinkPath", SqliteType.Text);
+        command.Prepare();
+        return command;
+    }
+
+    private static SqliteCommand CreateSourceObservationCommand(
+        SqliteConnection connection,
+        SqliteTransaction transaction)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE recent_item_sources
+            SET first_seen_utc = CASE
+                    WHEN $seenUtc < first_seen_utc THEN $seenUtc ELSE first_seen_utc END,
+                last_seen_utc = CASE
+                    WHEN $seenUtc > last_seen_utc THEN $seenUtc ELSE last_seen_utc END,
+                exact_open_count = exact_open_count + $exactDelta,
+                estimated_open_count = estimated_open_count + $estimatedDelta,
+                open_count = exact_open_count + $exactDelta + estimated_open_count + $estimatedDelta,
+                confidence = CASE
+                    WHEN exact_open_count + $exactDelta > 0 THEN 'exact' ELSE 'estimated' END,
+                app_id = CASE
+                    WHEN $seenUtc >= last_seen_utc THEN COALESCE($appId, app_id) ELSE app_id END,
+                application_name = CASE
+                    WHEN $seenUtc >= last_seen_utc THEN COALESCE($applicationName, application_name)
+                    ELSE application_name END,
+                application_source = CASE
+                    WHEN $seenUtc >= last_seen_utc THEN COALESCE($applicationSource, application_source)
+                    ELSE application_source END,
+                source_link_path = CASE
+                    WHEN $seenUtc >= last_seen_utc THEN $sourceLinkPath ELSE source_link_path END
+            WHERE recent_item_id = $itemId AND collection_source = $source;
+            """;
+        command.Parameters.Add("$itemId", SqliteType.Integer);
+        command.Parameters.Add("$source", SqliteType.Text);
+        command.Parameters.Add("$seenUtc", SqliteType.Text);
+        command.Parameters.Add("$exactDelta", SqliteType.Integer);
+        command.Parameters.Add("$estimatedDelta", SqliteType.Integer);
+        command.Parameters.Add("$appId", SqliteType.Text);
+        command.Parameters.Add("$applicationName", SqliteType.Text);
+        command.Parameters.Add("$applicationSource", SqliteType.Text);
+        command.Parameters.Add("$sourceLinkPath", SqliteType.Text);
+        command.Prepare();
+        return command;
+    }
+
+    private static SqliteCommand CreateSourceAdjustmentCommand(
+        SqliteConnection connection,
+        SqliteTransaction transaction)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE recent_item_sources
+            SET exact_open_count = MAX(exact_open_count + $exactDelta, 0),
+                estimated_open_count = MAX(estimated_open_count + $estimatedDelta, 0),
+                open_count = MAX(exact_open_count + $exactDelta, 0) +
+                             MAX(estimated_open_count + $estimatedDelta, 0),
+                confidence = CASE
+                    WHEN MAX(exact_open_count + $exactDelta, 0) > 0 THEN 'exact'
+                    ELSE 'estimated' END
+            WHERE recent_item_id = $itemId AND collection_source = $source;
+            """;
+        command.Parameters.Add("$itemId", SqliteType.Integer);
+        command.Parameters.Add("$source", SqliteType.Text);
+        command.Parameters.Add("$exactDelta", SqliteType.Integer);
+        command.Parameters.Add("$estimatedDelta", SqliteType.Integer);
+        command.Prepare();
+        return command;
+    }
+
+    private static SqliteCommand CreateItemRecomputeCommand(
+        SqliteConnection connection,
+        SqliteTransaction transaction)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE recent_items AS r
+            SET open_count = COALESCE((
+                    SELECT SUM(s.open_count) FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id), r.open_count),
+                first_seen_utc = COALESCE((
+                    SELECT MIN(s.first_seen_utc) FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id), r.first_seen_utc),
+                last_seen_utc = COALESCE((
+                    SELECT MAX(s.last_seen_utc) FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id), r.last_seen_utc),
+                collection_source = COALESCE((
+                    SELECT s.collection_source FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id
+                    ORDER BY CASE s.collection_source
+                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                             s.last_seen_utc DESC, s.collection_source
+                    LIMIT 1), r.collection_source),
+                confidence = CASE
+                    WHEN EXISTS (
+                        SELECT 1 FROM recent_item_sources AS s
+                        WHERE s.recent_item_id = r.id AND s.exact_open_count > 0)
+                    THEN 'exact' ELSE 'estimated' END,
+                source_link_path = COALESCE((
+                    SELECT s.source_link_path FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id
+                    ORDER BY CASE s.collection_source
+                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                             s.last_seen_utc DESC, s.collection_source
+                    LIMIT 1), r.source_link_path),
+                app_id = COALESCE((
+                    SELECT s.app_id FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id
+                    ORDER BY s.last_seen_utc DESC,
+                             CASE s.collection_source
+                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                             s.collection_source LIMIT 1), r.app_id),
+                application_name = COALESCE((
+                    SELECT s.application_name FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id
+                    ORDER BY s.last_seen_utc DESC,
+                             CASE s.collection_source
+                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                             s.collection_source LIMIT 1),
+                    r.application_name),
+                application_source = COALESCE((
+                    SELECT s.application_source FROM recent_item_sources AS s
+                    WHERE s.recent_item_id = r.id
+                    ORDER BY s.last_seen_utc DESC,
+                             CASE s.collection_source
+                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                             s.collection_source LIMIT 1),
+                    r.application_source)
+            WHERE r.id = $itemId
+              AND EXISTS (
+                  SELECT 1 FROM recent_item_sources AS s
+                  WHERE s.recent_item_id = r.id);
+            """;
+        command.Parameters.Add("$itemId", SqliteType.Integer);
+        command.Prepare();
+        return command;
+    }
+
+    private static async Task ApplySourceObservationAsync(
+        SqliteCommand seedCommand,
+        SqliteCommand observationCommand,
+        SqliteCommand adjustmentCommand,
+        long itemId,
+        RecentItemCandidate item,
+        ExistingOpenEvent? existingEvent,
+        CancellationToken cancellationToken)
+    {
+        var seenUtc = item.LinkWriteTime.UtcDateTime.ToString("O");
+        var candidateEstimated = item.Confidence == RecordConfidence.Estimated;
+
+        seedCommand.Parameters["$itemId"].Value = itemId;
+        seedCommand.Parameters["$source"].Value = item.Source.ToStorageValue();
+        seedCommand.Parameters["$seenUtc"].Value = seenUtc;
+        seedCommand.Parameters["$appId"].Value = (object?)item.AppId ?? DBNull.Value;
+        seedCommand.Parameters["$applicationName"].Value = (object?)item.ApplicationName ?? DBNull.Value;
+        seedCommand.Parameters["$applicationSource"].Value = (object?)item.ApplicationSource ?? DBNull.Value;
+        seedCommand.Parameters["$sourceLinkPath"].Value = item.SourceLinkPath;
+        await seedCommand.ExecuteNonQueryAsync(cancellationToken);
+
+        var finalEstimated = candidateEstimated && (existingEvent?.IsEstimated ?? true);
+        var finalSource = existingEvent is null || !candidateEstimated || existingEvent.Value.IsEstimated
+            ? item.Source
+            : existingEvent.Value.Source;
+
+        long exactDelta = 0;
+        long estimatedDelta = 0;
+        if (existingEvent is null)
+        {
+            if (finalEstimated)
+            {
+                estimatedDelta = 1;
+            }
+            else
+            {
+                exactDelta = 1;
+            }
+        }
+        else if (existingEvent.Value.Source != finalSource ||
+                 existingEvent.Value.IsEstimated != finalEstimated)
+        {
+            // The event moved to another source or was promoted from estimated to exact.
+            await AdjustSourceCountAsync(adjustmentCommand, itemId, existingEvent.Value.Source,
+                exactDelta: existingEvent.Value.IsEstimated ? 0 : -1,
+                estimatedDelta: existingEvent.Value.IsEstimated ? -1 : 0,
+                cancellationToken);
+            if (finalEstimated)
+            {
+                estimatedDelta = 1;
+            }
+            else
+            {
+                exactDelta = 1;
+            }
+        }
+
+        observationCommand.Parameters["$itemId"].Value = itemId;
+        observationCommand.Parameters["$source"].Value = item.Source.ToStorageValue();
+        observationCommand.Parameters["$seenUtc"].Value = seenUtc;
+        observationCommand.Parameters["$exactDelta"].Value = exactDelta;
+        observationCommand.Parameters["$estimatedDelta"].Value = estimatedDelta;
+        observationCommand.Parameters["$appId"].Value = (object?)item.AppId ?? DBNull.Value;
+        observationCommand.Parameters["$applicationName"].Value = (object?)item.ApplicationName ?? DBNull.Value;
+        observationCommand.Parameters["$applicationSource"].Value = (object?)item.ApplicationSource ?? DBNull.Value;
+        observationCommand.Parameters["$sourceLinkPath"].Value = item.SourceLinkPath;
+        await observationCommand.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task AdjustSourceCountAsync(
+        SqliteCommand command,
+        long itemId,
+        CollectionSource source,
+        long exactDelta,
+        long estimatedDelta,
+        CancellationToken cancellationToken)
+    {
+        command.Parameters["$itemId"].Value = itemId;
+        command.Parameters["$source"].Value = source.ToStorageValue();
+        command.Parameters["$exactDelta"].Value = exactDelta;
+        command.Parameters["$estimatedDelta"].Value = estimatedDelta;
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task RecomputeItemFromSourcesAsync(
+        SqliteCommand command,
+        long itemId,
+        CancellationToken cancellationToken)
+    {
+        command.Parameters["$itemId"].Value = itemId;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

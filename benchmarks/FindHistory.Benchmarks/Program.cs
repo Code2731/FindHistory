@@ -402,6 +402,22 @@ static async Task<TimeSpan> SeedAsync(string databasePath, int count)
             """;
         await eventCommand.ExecuteNonQueryAsync();
     }
+    await using (var sourceCommand = connection.CreateCommand())
+    {
+        sourceCommand.Transaction = (SqliteTransaction)transaction;
+        sourceCommand.CommandText = """
+            INSERT INTO recent_item_sources (
+                recent_item_id, collection_source, first_seen_utc, last_seen_utc,
+                open_count, exact_open_count, estimated_open_count, confidence,
+                app_id, application_name, application_source, source_link_path)
+            SELECT id, collection_source, first_seen_utc, last_seen_utc, open_count,
+                   CASE WHEN confidence = 'exact' THEN open_count ELSE 0 END,
+                   CASE WHEN confidence = 'exact' THEN 0 ELSE open_count END,
+                   confidence, app_id, application_name, application_source, source_link_path
+            FROM recent_items;
+            """;
+        await sourceCommand.ExecuteNonQueryAsync();
+    }
     await transaction.CommitAsync();
     started.Stop();
 

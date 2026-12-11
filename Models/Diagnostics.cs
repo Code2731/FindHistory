@@ -30,4 +30,6 @@ public sealed record SourceDiagnostics(
     long EstimatedItems,
     long OpenCount,
     long EventCount,
-    long EstimatedEvents);
+    long EstimatedEvents,
+    long ExactOpenCount = 0,
+    long EstimatedOpenCount = 0);

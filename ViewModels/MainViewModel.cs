@@ -1300,12 +1300,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 builder.AppendLine(isEnglish
                     ? $"{source.Source.DisplayName()}: {source.ItemCount:N0} items " +
                       $"({source.ExactItems:N0} exact, {source.EstimatedItems:N0} estimated) · " +
-                      $"{source.OpenCount:N0} opens · {source.EventCount:N0} events " +
-                      $"({source.EstimatedEvents:N0} estimated)"
+                      $"{source.OpenCount:N0} opens " +
+                      $"(exact {source.ExactOpenCount:N0}, estimated {source.EstimatedOpenCount:N0}) · " +
+                      $"{source.EventCount:N0} events ({source.EstimatedEvents:N0} estimated)"
                     : $"{source.Source.DisplayName()}: {source.ItemCount:N0}개 항목 " +
                       $"(정확 {source.ExactItems:N0}, 추정 {source.EstimatedItems:N0}) · " +
-                      $"{source.OpenCount:N0}회 열기 · {source.EventCount:N0}개 이벤트 " +
-                      $"(추정 {source.EstimatedEvents:N0})");
+                      $"{source.OpenCount:N0}회 열기 " +
+                      $"(정확 {source.ExactOpenCount:N0}, 추정 {source.EstimatedOpenCount:N0}) · " +
+                      $"{source.EventCount:N0}개 이벤트 (추정 {source.EstimatedEvents:N0})");
             }
         }
         builder.AppendLine()
