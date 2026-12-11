@@ -33,7 +33,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
-- 항목별 수집원(최근 항목·Jump List·최근 문서)과 정확·추정 신뢰도를 표시하고 내보내기
+- 항목별 수집원(최근 항목·Jump List·최근 문서)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
@@ -86,7 +86,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List), `recentdocs`(최근 문서 MRU)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 최근 문서 > Jump List).
 
-신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. 기존 DB는 처음 열 때 스키마 버전 3으로 자동 이관됩니다.
+신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. v1.6부터 수집원별 관측을 `recent_item_sources`에 따로 집계하며, 항목의 누적 횟수는 수집원별 횟수의 합계와 일치합니다. 기존 DB는 처음 열 때 스키마 버전 6으로 자동 이관되고, 기존 항목의 누적 열기 횟수는 대표 수집원의 추정 횟수로 차액을 배분해 보존합니다.
 
 Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경 시 읽습니다. 로컬 파일의 절대 경로만 수집하며 URI, 알려진 폴더 기준 상대 경로, 셸 네임스페이스, 프로그램 실행 파일은 파일 기록에서 제외합니다. 같은 파일이 여러 Jump List에 있으면 가장 최근 시각 하나만 추정 이벤트로 저장하고, DestList 접근 횟수는 아직 합산하지 않습니다. 따라서 재스캔해도 같은 기록이 중복으로 늘지 않습니다.
 
@@ -94,7 +94,7 @@ Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경
 
 Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인덱스(Appx AUMID, 시작 메뉴 바로가기, App Paths, Explorer 사용 기록)로 해석해 애플리케이션 이름을 함께 저장합니다. 앱 이름은 **출처** 열의 둘째 줄에 표시되고, 툴팁에는 식별 방법(내장 카탈로그·레지스트리·Appx 패키지·실행 파일)이 나옵니다. 앱 정보는 CSV·JSON의 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`와 이벤트별 `EventAppId`, `EventApplicationName`, `EventApplicationSource`로도 내보냅니다. 로컬 인덱스는 메모리에서만 사용하며 경로를 외부로 보내지 않습니다.
 
-검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 **개별 열기 이벤트의 수집원**도 함께 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
+검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 `recent_item_sources`에 기록된 **수집원별 관측 행**을 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. 필터·목록·진단·내보내기가 모두 같은 수집원 집계를 사용합니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
 
 **앱** 선택은 Jump List에서 식별된 애플리케이션 이름으로 결과를 좁힙니다. 앱 목록은 로컬 DB에 저장된 이름에서 자동으로 구성되며, 앱 이름이 없는 항목은 전체 앱에서만 표시됩니다. 앱 필터도 칩으로 해제하고 저장 검색·내보내기에 포함할 수 있습니다.
 
@@ -185,7 +185,7 @@ ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생�
 
 메인 화면의 **데이터 저장소**에서 기록을 유지한 채 DB를 다른 폴더로 옮기거나, 다른 위치의 기존 `findhistory.db`를 선택할 수 있습니다. DB는 실행 파일과 별도로 유지되므로 앱을 업데이트하거나 게시 폴더를 교체해도 기록이 남습니다.
 
-같은 화면에서 전체 기록을 CSV 또는 JSON으로 내보낼 수 있습니다. **현재 결과 CSV/JSON**은 현재 검색어·확장자·존재 상태·폴더·날짜 조건에 맞는 전체 기록을 내보냅니다. 화면의 1,000개 표시 제한은 적용하지 않습니다. 날짜를 선택하면 해당 기간의 열기 이벤트만 포함합니다. 파일별 요약의 최초·최종 기록 시각과 누적 횟수는 전체 기간 값입니다. 날짜를 선택하지 않으면 일치하는 항목의 전체 열기 이력을 포함합니다. 항목별 전체 수집원 목록은 CSV의 `ItemCollectionSources`와 JSON의 `collectionSources`에 포함합니다. 빈 결과도 유효한 빈 JSON 또는 헤더만 있는 CSV로 저장합니다. JSON에는 검색 조건과 이력 범위 설명을 포함합니다. CSV는 Excel에서 수식으로 실행될 수 있는 값에 안전 접두사를 붙입니다.
+같은 화면에서 전체 기록을 CSV 또는 JSON으로 내보낼 수 있습니다. **현재 결과 CSV/JSON**은 현재 검색어·확장자·존재 상태·폴더·날짜 조건에 맞는 전체 기록을 내보냅니다. 화면의 1,000개 표시 제한은 적용하지 않습니다. 날짜를 선택하면 해당 기간의 열기 이벤트만 포함합니다. 파일별 요약의 최초·최종 기록 시각과 누적 횟수는 전체 기간 값입니다. 날짜를 선택하지 않으면 일치하는 항목의 전체 열기 이력을 포함합니다. 항목별 전체 수집원 목록은 CSV의 `ItemCollectionSources`와 JSON의 `collectionSources`에 포함합니다. 수집원별 상세 집계(열기·정확·추정 횟수, 최초/최종 시각, 앱, 링크 경로)는 CSV의 `ItemCollectionSourceDetails`와 JSON의 `collectionSourceDetails`에 추가로 포함합니다. 기존 필드는 제거하지 않습니다. 빈 결과도 유효한 빈 JSON 또는 헤더만 있는 CSV로 저장합니다. JSON에는 검색 조건과 이력 범위 설명을 포함합니다. CSV는 Excel에서 수식으로 실행될 수 있는 값에 안전 접두사를 붙입니다.
 
 같은 화면의 **백업 저장**은 SQLite 온라인 백업으로 일관된 백업 파일을 만듭니다. **백업 복원**은 유효한 FindHistory DB인지 먼저 검사하고, 현재 데이터베이스를 고유한 안전 사본으로 보관한 뒤 선택한 백업으로 복원합니다. 백업은 앱 설정 파일과 별개이므로, 저장된 검색 조건을 함께 보존하려면 `%LocalAppData%\FindHistory\settings.json`도 별도로 복사하세요.
 
@@ -247,6 +247,8 @@ dotnet run --project benchmarks\FindHistory.Benchmarks -c Release -- --export-co
 
 2026-12-10 애플리케이션 이름 FTS를 추가한 뒤 재측정에서도 최신 1,000건 **6.37 ms**, UI 스냅샷 **11.97 ms**, 앱 이름 검색 **14.12 ms**, 진단 조회 **1.58 ms**로 유사한 범위를 유지했습니다. 실행 간 편차가 있습니다.
 
+2026-12-11 v1.6 수집원 집계 테이블을 추가한 뒤 10만 건 재측정에서 최신 1,000건 **5.13 ms**, 수집원 목록을 포함한 UI 스냅샷 **12.49 ms**, 최근 7일 이벤트 검색 **23.17 ms**, 히트맵 112일 **60.10 ms**, 진단 조회 **1.43 ms**였습니다. 같은 조건의 10만 건 JSON 내보내기는 중앙값 **6.01 s**, 내보내기 중 대기한 검색은 **14.1 ms**, JSON 크기는 **145.6 MiB**였습니다. 합성 데이터 기준이며 실행 간 편차가 있습니다.
+
 사용자 기록을 읽지 않고 검색·집계·진단만 측정하려면:
 
 ```powershell
@@ -283,7 +285,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
 - Saves recording pause and excluded-folder settings across restarts
 - Tracks how often an item reappears and when it was last seen
-- Shows each item's collection source (Recent Items, Jump List, or recent documents) and exact/estimated confidence, including in CSV and JSON exports
+- Shows each item's collection source (Recent Items, Jump List, or recent documents) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
 - Shows Jump List application names in the Source column and CSV/JSON exports
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
@@ -337,7 +339,7 @@ For the most accurate date history, enable **background startup at Windows sign-
 
 Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), and `recentdocs` (the recent-documents MRU). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > recent documents > Jump List).
 
-Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Existing databases are migrated to schema version 3 automatically.
+Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Since v1.6, per-source observations are aggregated in `recent_item_sources`, and each item's cumulative open count equals the sum of its source counts. Existing databases migrate to schema version 6 automatically; the migration assigns any legacy count difference to the representative source's estimated count so the total is preserved.
 
 Jump Lists are read at startup, on manual refresh, and when a Jump List file changes while the app is running. Only absolute local file paths are collected; URIs, known-folder-relative paths, shell namespaces, and application executables are excluded from file history. When the same file appears in several Jump Lists, only its newest timestamp is stored as one estimated event, and DestList access counts are not added yet. Rescanning therefore does not inflate the same record.
 
@@ -345,7 +347,7 @@ The RecentDocs registry values contain only shortcut names and display names und
 
 Jump List items also store an application name resolved from the file's AppID using the bundled catalog and a local index (Appx AUMIDs, Start Menu shortcuts, App Paths, and Explorer usage). The name appears on the second line of the **Source** column, and its tooltip shows the identification method (built-in catalog, registry, Appx package, or executable). Application data is exported as `ItemAppId`, `ItemApplicationName`, and `ItemApplicationSource`, with matching `Event*` fields per event. The local index stays in memory and never sends paths off the machine.
 
-The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It checks each item's representative source and also the sources of its individual open events, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
+The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It checks the per-source observation rows in `recent_item_sources`, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. Filters, source lists, diagnostics, and exports all use this same per-source aggregate. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
 
 The **Application** filter narrows results by the application name identified from Jump Lists. The list is built automatically from names stored in the local database; items without an application name appear only under all applications. The application filter can also be removed from its chip and saved in searches and exports.
 
@@ -430,7 +432,7 @@ Enable **automatic backups** to back up once per local calendar day while the ap
 
 **Storage space** shows DB, WAL, and SHM file sizes, allocated database space, and free pages. Backup files are excluded. Values are a snapshot; use **Refresh sizes** to update them. **Compact database** uses SQLite `VACUUM` to reclaim space without deleting history. Free pages indicate estimated reclaimable space; the actual file reduction can differ. Search, capture, and export wait during compaction. Extra disk space may be required. Compaction can fail if another program is using the database. Deleting history by date is not supported yet.
 
-Export the complete history as CSV or JSON from **Data storage**. **Current results CSV/JSON** exports all matches for the current search text, extension, existence status, folder, and date filters. The 1,000-item display limit does not apply. With a date filter, only events in that range are included. Item summary dates and open counts remain lifetime values. Without a date filter, all events for matching items are included. Each item's complete source list is exported as `ItemCollectionSources` in CSV and `collectionSources` in JSON. Empty results produce a valid empty JSON list or a header-only CSV. JSON includes the selection and event scope. CSV prefixes spreadsheet formula-like values for safer opening in Excel.
+Export the complete history as CSV or JSON from **Data storage**. **Current results CSV/JSON** exports all matches for the current search text, extension, existence status, folder, and date filters. The 1,000-item display limit does not apply. With a date filter, only events in that range are included. Item summary dates and open counts remain lifetime values. Without a date filter, all events for matching items are included. Each item's complete source list is exported as `ItemCollectionSources` in CSV and `collectionSources` in JSON. Per-source details (open, exact, and estimated counts, first/last-seen times, application, and link path) are added as `ItemCollectionSourceDetails` in CSV and `collectionSourceDetails` in JSON. Existing fields are never removed. Empty results produce a valid empty JSON list or a header-only CSV. JSON includes the selection and event scope. CSV prefixes spreadsheet formula-like values for safer opening in Excel.
 
 Set the desired conditions and choose **Save Search** to name and store them in local settings. Select a saved search to apply it again or delete the selected entry. Relative periods such as Last 7 days are recalculated when applied; a specific date keeps the date selected when it was saved.
 
@@ -483,6 +485,8 @@ The October 9, 2026 .NET 10 run used 100,000 synthetic items. Median times were 
 A December 8, 2026 rerun with collection-source and application data measured **5.07 ms** for the newest 1,000 rows through the plain search path, **9.76 ms** for the UI snapshot that also loads item source lists, and **20.50 ms** for an event-based search over the last seven days. The 112-day heatmap aggregate took **60.43 ms**, and diagnostics took **1.85 ms**.
 
 After adding application-name FTS on December 10, 2026, the newest 1,000 rows took **6.37 ms**, the UI snapshot **11.97 ms**, application-name search **14.12 ms**, and diagnostics **1.58 ms**, staying in the same range. Results vary between runs.
+
+After adding the v1.6 per-source aggregate table on December 11, 2026, a 100,000-item rerun measured **5.13 ms** for the newest 1,000 rows, **12.49 ms** for the UI snapshot including source lists, **23.17 ms** for a seven-day event search, **60.10 ms** for the 112-day heatmap, and **1.43 ms** for diagnostics. A 100,000-item JSON export took a median **6.01 s**, a queued search during export took **14.1 ms**, and the JSON file was **145.6 MiB**. These are synthetic-data results and vary between runs.
 
 To measure search, aggregation, and diagnostics without reading user history:
 

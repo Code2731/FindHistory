@@ -310,10 +310,12 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 구현 지시서: [V1.6_IMPLEMENTATION_PLAN.md](V1.6_IMPLEMENTATION_PLAN.md)
 
 - [x] 구현 계획·테스트 계획·수용 기준 문서화
-- [ ] `recent_item_sources` 테이블: 수집원별 최초·최종 관측 시각, 열기 횟수, 신뢰도, 앱 정보
-- [ ] DestList 접근 횟수 필드 검증 후 실제 집계에 반영
-- [ ] 수집원별 상세 패널·내보내기·진단 정확도 개선
-- [ ] DB 스키마 v6 이관과 회귀 테스트
+- [x] `recent_item_sources` 테이블: 수집원별 최초·최종 관측 시각, 열기 횟수, 신뢰도, 앱 정보
+- [ ] DestList 접근 횟수 필드 검증 후 실제 집계에 반영 — 검증 전까지 대상별 추정 1건 정책 유지
+- [x] 수집원 필터·목록·진단·내보내기를 `recent_item_sources` 기준으로 전환
+- [x] CSV `ItemCollectionSourceDetails`·JSON `collectionSourceDetails` 추가(기존 필드 유지)
+- [x] DB 스키마 v6 이관과 v0~v5 회귀 테스트, 기존 열기 횟수 보존
+- [x] 10만 건 검색·UI 스냅샷·JSON 내보내기 재측정
 
 ### v1.6 — 검색·탐색
 
