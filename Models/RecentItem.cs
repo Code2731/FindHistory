@@ -96,7 +96,8 @@ public sealed record HistoryFilters(
     bool? Exists = null,
     string Folder = "",
     CollectionSource? CollectionSource = null,
-    string ApplicationName = "");
+    string ApplicationName = "",
+    bool NoApplication = false);
 public sealed record ExistenceOption(string Label, bool? Exists)
 {
     public override string ToString() => Label;
@@ -105,7 +106,7 @@ public sealed record CollectionSourceOption(string Label, CollectionSource? Sour
 {
     public override string ToString() => Label;
 }
-public sealed record ApplicationFilterOption(string Label, string Value)
+public sealed record ApplicationFilterOption(string Label, string Value, bool NoApplication = false)
 {
     public override string ToString() => Label;
 }

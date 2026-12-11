@@ -48,6 +48,7 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
 - 같은 종류의 값은 OR, 다른 조건·일반 검색어는 AND로 결합
 - 경로·URL·알 수 없는 접두사·잘못된 날짜는 일반 검색어로 유지
 - 검색창 툴팁과 검색 문서에 문법 안내 추가
+- 앱 필터에 **앱 없음** 옵션 추가 — 앱 이름이 없는 항목만 조회
 
 ## 성능
 
@@ -133,6 +134,7 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
 - Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed.
 - Paths, URLs, unknown prefixes, and invalid dates remain ordinary search text.
 - Adds syntax hints to the search tooltip and documentation.
+- Adds a **No application** option to the application filter for items without an application name.
 
 ## Performance
 

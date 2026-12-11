@@ -103,7 +103,7 @@ Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인�
 
 검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 `recent_item_sources`에 기록된 **수집원별 관측 행**을 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. 필터·목록·진단·내보내기가 모두 같은 수집원 집계를 사용합니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
 
-**앱** 선택은 Jump List에서 식별된 애플리케이션 이름으로 결과를 좁힙니다. 앱 목록은 로컬 DB에 저장된 이름에서 자동으로 구성되며, 앱 이름이 없는 항목은 전체 앱에서만 표시됩니다. 앱 필터도 칩으로 해제하고 저장 검색·내보내기에 포함할 수 있습니다.
+**앱** 선택은 Jump List에서 식별된 애플리케이션 이름으로 결과를 좁힙니다. 앱 목록은 로컬 DB에 저장된 이름에서 자동으로 구성되며, **앱 없음**을 선택하면 앱 이름이 없는 항목만 표시합니다. 앱 필터도 칩으로 해제하고 저장 검색·내보내기에 포함할 수 있습니다.
 
 ### 파일 존재 상태
 
@@ -363,7 +363,7 @@ Jump List items also store an application name resolved from the file's AppID us
 
 The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It checks the per-source observation rows in `recent_item_sources`, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. Filters, source lists, diagnostics, and exports all use this same per-source aggregate. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
 
-The **Application** filter narrows results by the application name identified from Jump Lists. The list is built automatically from names stored in the local database; items without an application name appear only under all applications. The application filter can also be removed from its chip and saved in searches and exports.
+The **Application** filter narrows results by the application name identified from Jump Lists. The list is built automatically from names stored in the local database; choose **No application** to show only items without an application name. The application filter can also be removed from its chip and saved in searches and exports.
 
 ### Project groups
 

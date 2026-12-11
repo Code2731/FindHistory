@@ -2075,7 +2075,11 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 "AND source_item.collection_source = $collectionSource)");
             command.Parameters.AddWithValue("$collectionSource", collectionSource.ToStorageValue());
         }
-        if (!string.IsNullOrWhiteSpace(filters?.ApplicationName))
+        if (filters?.NoApplication == true)
+        {
+            conditions.Add("(r.application_name IS NULL OR TRIM(r.application_name) = '')");
+        }
+        else if (!string.IsNullOrWhiteSpace(filters?.ApplicationName))
         {
             conditions.Add("r.application_name = $applicationName COLLATE NOCASE");
             command.Parameters.AddWithValue("$applicationName", filters.ApplicationName);

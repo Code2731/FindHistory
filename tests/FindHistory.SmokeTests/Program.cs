@@ -359,6 +359,13 @@ try
         "구조화 before 날짜 검색식이 동작하지 않았습니다.");
     Assert((await database.SearchAsync("after:2026-09-01 before:2026-09-02 ext:txt", null)).Count == 2,
         "구조화 날짜·확장자 조합 검색식이 동작하지 않았습니다.");
+    var noApplicationFiltered = await database.SearchWithStatsAsync("", null,
+        filters: new HistoryFilters(NoApplication: true));
+    Assert(noApplicationFiltered.Items.Count > 0 &&
+           noApplicationFiltered.Items.All(item => string.IsNullOrWhiteSpace(item.ApplicationName)) &&
+           noApplicationFiltered.Items.Any(item => item.DisplayName == "sample.txt") &&
+           noApplicationFiltered.Items.All(item => item.DisplayName != "app-tagged.txt"),
+        "앱 없음 필터가 앱 이름이 없는 항목만 반환하지 않았습니다.");
 
     Assert((await database.SearchAsync(string.Empty, DateTimeOffset.UtcNow.AddDays(1))).Count == 0,
         "미래 기간 필터가 결과를 반환했습니다.");
@@ -807,6 +814,13 @@ try
            dateStructuredExport.Any(item =>
                item.GetProperty("displayName").GetString() == "app-tagged.txt"),
         "구조화 날짜 검색식 내보내기가 지정한 기간의 항목만 포함하지 않았습니다.");
+    await database.ExportSearchToAsync(filteredJsonExport, "json", "", null,
+        new HistoryFilters(NoApplication: true));
+    var noApplicationExport = await ReadExportItemsAsync(filteredJsonExport);
+    Assert(noApplicationExport.Length > 0 &&
+           noApplicationExport.All(item =>
+               string.IsNullOrWhiteSpace(item.GetProperty("applicationName").GetString())),
+        "앱 없음 필터 내보내기가 앱 이름이 없는 항목만 포함하지 않았습니다.");
     await database.ExportSearchToAsync(filteredCsvExport, "csv", "missing-name", null);
     Assert((await File.ReadAllLinesAsync(filteredCsvExport)).Length == 1,
         "빈 검색 결과 CSV가 헤더만 저장하지 않았습니다.");

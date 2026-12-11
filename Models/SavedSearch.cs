@@ -11,7 +11,8 @@ public sealed record SavedSearch(
     DateTime? SpecificDate,
     bool IsSpecificDate,
     CollectionSource? CollectionSource = null,
-    string ApplicationName = "")
+    string ApplicationName = "",
+    bool NoApplication = false)
 {
     public override string ToString() => Name;
 }

@@ -204,6 +204,34 @@ internal static class SavedSearchViewModelTests
         Check(vm.SelectedApplication.Value == string.Empty &&
               vm.FilterChips.All(chip => chip.Key != "application"),
             "애플리케이션 필터 칩 해제가 전체 앱으로 복구되지 않았습니다.");
+
+        var noApplicationPreset = preset with
+        {
+            Id = Guid.NewGuid(),
+            Name = "No application",
+            Extension = string.Empty,
+            Exists = null,
+            Folder = string.Empty,
+            CalendarDayCount = null,
+            SpecificDate = null,
+            IsSpecificDate = false,
+            CollectionSource = null,
+            ApplicationName = string.Empty,
+            NoApplication = true
+        };
+        settings.AddSavedSearch(noApplicationPreset);
+        var noApplicationRestored = new AppSettingsService(Path.Combine(root, "settings.json"));
+        vm.SelectedSavedSearch = noApplicationRestored.SavedSearches.Single(
+            item => item.Id == noApplicationPreset.Id);
+        await WaitUntilAsync(() => vm.Items.Count == 3);
+        Check(vm.SelectedApplication.NoApplication &&
+              vm.FilterChips.Count(chip => chip.Key == "application") == 1,
+            "앱 없음 저장 검색이 화면 모델에 적용되지 않았습니다.");
+        vm.RemoveFilterCommand.Execute(vm.FilterChips.Single(chip => chip.Key == "application"));
+        await WaitUntilAsync(() => vm.Items.Count == 4);
+        Check(!vm.SelectedApplication.NoApplication &&
+              vm.SelectedApplication.Value == string.Empty,
+            "앱 없음 필터 칩 해제가 전체 앱으로 복구되지 않았습니다.");
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

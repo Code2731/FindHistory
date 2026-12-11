@@ -159,7 +159,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 value.IsSpecificDate ? value.SpecificDate ?? DateTime.Today : SpecificDate,
                 SavedSearchDateRangeResolver.Resolve(value, DateRanges),
                 SourceOptions.FirstOrDefault(option => option.Source == value.CollectionSource) ?? SourceOptions[0],
-                ResolveApplicationOption(value.ApplicationName),
+                ResolveApplicationOption(value.ApplicationName, value.NoApplication),
                 value);
         }
     }
@@ -230,7 +230,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (!string.IsNullOrWhiteSpace(ExtensionFilter)) chips.Add(new("extension", $"확장자: {ExtensionFilter.Trim()} ×"));
             if (SelectedExistence.Exists is not null) chips.Add(new("exists", $"상태: {SelectedExistence.Label} ×"));
             if (SelectedSource.Source is not null) chips.Add(new("source", $"출처: {SelectedSource.Label} ×"));
-            if (!string.IsNullOrWhiteSpace(SelectedApplication.Value))
+            if (SelectedApplication.NoApplication ||
+                !string.IsNullOrWhiteSpace(SelectedApplication.Value))
                 chips.Add(new("application", $"앱: {SelectedApplication.Label} ×"));
             if (FolderFilter.Length > 0) chips.Add(new("folder", $"폴더: {FolderFilter} ×"));
             if (SelectedDateRange != DateRanges[0]) chips.Add(new("date", $"기간: {BuildSelectedDateRange()?.Label} ×"));
@@ -265,7 +266,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             Guid.NewGuid(), dialog.SearchName, SearchText, ExtensionFilter, SelectedExistence.Exists,
             FolderFilter, SelectedDateRange.IsSpecificDate ? null : SelectedDateRange.CalendarDayCount,
             SelectedDateRange.IsSpecificDate ? SpecificDate : null, SelectedDateRange.IsSpecificDate,
-            SelectedSource.Source, SelectedApplication.Value);
+            SelectedSource.Source, SelectedApplication.Value, SelectedApplication.NoApplication);
         try
         {
             if (!_settings.AddSavedSearch(savedSearch))
@@ -536,7 +537,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         var options = new List<ApplicationFilterOption>
         {
-            new(LocalizationManager.Instance.Translate("전체 앱"), string.Empty)
+            new(LocalizationManager.Instance.Translate("전체 앱"), string.Empty),
+            new(LocalizationManager.Instance.Translate("앱 없음"), string.Empty, NoApplication: true)
         };
         options.AddRange(applicationNames
             .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -549,8 +551,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private void UpdateApplicationOptions(IReadOnlyList<string> applicationNames)
     {
         var selectedValue = _selectedApplication.Value;
+        var selectedNoApplication = _selectedApplication.NoApplication;
         var options = BuildApplicationOptions(applicationNames).ToList();
-        if (!string.IsNullOrWhiteSpace(selectedValue) &&
+        if (!selectedNoApplication && !string.IsNullOrWhiteSpace(selectedValue) &&
             !options.Any(option => string.Equals(option.Value, selectedValue,
                 StringComparison.OrdinalIgnoreCase)))
         {
@@ -559,13 +562,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         ApplicationOptions = options;
         _selectedApplication = options.FirstOrDefault(option =>
+            option.NoApplication == selectedNoApplication &&
             string.Equals(option.Value, selectedValue, StringComparison.OrdinalIgnoreCase)) ?? options[0];
         OnPropertyChanged(nameof(SelectedApplication));
         OnPropertyChanged(nameof(FilterChips));
     }
 
-    private ApplicationFilterOption ResolveApplicationOption(string? applicationName)
+    private ApplicationFilterOption ResolveApplicationOption(string? applicationName, bool noApplication)
     {
+        if (noApplication)
+        {
+            return ApplicationOptions.FirstOrDefault(option => option.NoApplication) ??
+                   ApplicationOptions[0];
+        }
+
         var value = applicationName?.Trim() ?? string.Empty;
         var option = ApplicationOptions.FirstOrDefault(item =>
             string.Equals(item.Value, value, StringComparison.OrdinalIgnoreCase));
@@ -1114,7 +1124,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var searchText = SearchText;
         var dateRange = BuildSelectedDateRange();
         var filters = new HistoryFilters(ExtensionFilter, SelectedExistence.Exists, FolderFilter,
-            SelectedSource.Source, SelectedApplication.Value);
+            SelectedSource.Source, SelectedApplication.Value, SelectedApplication.NoApplication);
         IsBusy = true;
         StatusText = "현재 검색 결과를 내보내는 중…";
         try
@@ -1547,7 +1557,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var searchText = SearchText;
         var dateRange = BuildSelectedDateRange();
         var filters = new HistoryFilters(ExtensionFilter, SelectedExistence.Exists, FolderFilter,
-            SelectedSource.Source, SelectedApplication.Value);
+            SelectedSource.Source, SelectedApplication.Value, SelectedApplication.NoApplication);
         var snapshot = await Task.Run(
             () => _database.SearchWithStatsAsync(searchText, dateRange, cancellationToken: cancellationToken, filters: filters),
             cancellationToken);
