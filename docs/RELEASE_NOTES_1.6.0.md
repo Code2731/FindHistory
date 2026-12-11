@@ -41,6 +41,13 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
   - 앱 정보와 링크 경로
 - 기존 CSV·JSON 필드는 제거하지 않음
 
+### 구조화 검색
+
+- `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false` 지원
+- 같은 종류의 값은 OR, 다른 조건·일반 검색어는 AND로 결합
+- 경로·URL·알 수 없는 접두사는 일반 검색어로 유지
+- 검색창 툴팁과 검색 문서에 문법 안내 추가
+
 ## 성능
 
 10만 건 합성 데이터 기준:
@@ -117,6 +124,13 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
   - first and last observation times
   - application data and link path
 - Existing CSV/JSON fields are not removed.
+
+### Structured search
+
+- Supports `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, and `exists:false`.
+- Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed.
+- Paths, URLs, and unknown prefixes remain ordinary search text.
+- Adds syntax hints to the search tooltip and documentation.
 
 ## Performance
 

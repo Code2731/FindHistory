@@ -66,6 +66,11 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 | `project *.pdf` | `project`와 `*.pdf` 조건을 모두 만족하는 항목 |
 | `D:\Work report` | 경로/파일명에서 두 검색어를 모두 만족하는 항목 |
 | `Sample Player` | 해당 애플리케이션에서 열린 항목 |
+| `ext:pdf app:"Sample Player"` | PDF이면서 해당 앱에서 열린 항목 |
+| `source:jumplist` | Jump List에서 관측된 항목 |
+| `exists:false` | 저장된 존재 상태가 없는 항목 |
+
+구조화 검색식도 지원합니다. `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false`를 사용할 수 있습니다. 같은 종류의 값을 여러 개 쓰면 OR로 묶이고, 다른 조건과 일반 검색어는 AND로 결합됩니다. `C:\path`나 `https://...`처럼 알려지지 않은 접두사는 일반 검색어로 처리합니다.
 
 와일드카드에서 `*`는 0개 이상의 문자, `?`는 정확히 한 문자를 뜻합니다. 여러 검색어는 **AND 조건**으로 적용됩니다.
 
@@ -319,6 +324,11 @@ The search box matches file names, full paths, and application names. Press `Ctr
 | `project *.pdf` | Items matching both `project` and `*.pdf` |
 | `D:\Work report` | Items whose path/name matches both terms |
 | `Sample Player` | Items opened by that application |
+| `ext:pdf app:"Sample Player"` | PDFs opened by that application |
+| `source:jumplist` | Items observed in a Jump List |
+| `exists:false` | Items whose last recorded state is missing |
+
+Structured search terms are supported: `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, and `exists:false`. Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed. Unknown prefixes such as `C:\path` or `https://...` remain ordinary search text.
 
 In wildcard expressions, `*` matches zero or more characters and `?` matches exactly one character. Multiple terms are combined with **AND semantics**.
 

@@ -128,6 +128,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["수집원으로 결과를 필터링합니다"] = "Filter results by collection source",
             ["전체 앱"] = "All applications",
             ["애플리케이션 이름으로 결과를 필터링합니다"] = "Filter results by application name",
+            ["고급 검색: ext:pdf app:\"Sample Player\" source:jumplist exists:false"] =
+                "Advanced search: ext:pdf app:\"Sample Player\" source:jumplist exists:false",
             ["검색 결과가 없습니다"] = "No results found",
             ["다른 파일명이나 경로로 검색해 보세요"] = "Try another file name or path",
             ["위치 열기"] = "Open location", ["파일 열기"] = "Open file",

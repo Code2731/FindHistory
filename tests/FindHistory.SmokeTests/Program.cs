@@ -110,6 +110,20 @@ try
            initialSourceItem.Confidence == RecordConfidence.Exact,
         "최근 항목 감시 기록의 수집원·신뢰도 기본값이 잘못되었습니다.");
 
+    var structuredQuery = SearchQueryParser.Parse(
+        "report ext:pdf,*.txt app:\"Other App\" source:jumplist exists:false");
+    Assert(structuredQuery.TextTokens.SequenceEqual(["report"]) &&
+           structuredQuery.Extensions.SequenceEqual(["PDF", "TXT"]) &&
+           structuredQuery.Applications.SequenceEqual(["Other App"]) &&
+           structuredQuery.Sources.SequenceEqual([CollectionSource.JumpList]) &&
+           structuredQuery.Exists == false,
+        "구조화 검색식의 확장자·앱·수집원·존재 조건을 해석하지 못했습니다.");
+    var pathQuery = SearchQueryParser.Parse(@"D:\Work https://example.com source:unknown");
+    Assert(pathQuery.TextTokens.SequenceEqual([@"D:\Work", "https://example.com", "source:unknown"]) &&
+           pathQuery.Extensions.Count == 0 && pathQuery.Applications.Count == 0 &&
+           pathQuery.Sources.Count == 0 && pathQuery.Exists is null,
+        "경로·URL 또는 알 수 없는 구조화 접두사를 일반 검색어로 유지하지 못했습니다.");
+
     await database.UpsertAsync(new RecentItemCandidate(
         Path.Combine(testRoot, "wildcard_aXb.txt"),
         "wildcard_aXb.txt",
@@ -320,6 +334,16 @@ try
         "애플리케이션 이름이 FTS 검색에 포함되지 않았습니다.");
     Assert((await database.SearchAsync("Estimated App", null)).Count == 1,
         "다른 애플리케이션 이름이 FTS 검색에서 누락되었습니다.");
+    Assert((await database.SearchAsync("app:\"Other App\"", null)).Count == 1,
+        "구조화 앱 검색식이 동작하지 않았습니다.");
+    Assert((await database.SearchAsync("ext:txt app:\"Estimated App\"", null)).Count == 1,
+        "구조화 확장자·앱 검색식이 동작하지 않았습니다.");
+    Assert((await database.SearchAsync("source:jumplist ext:txt", null)).Count == 5,
+        "구조화 수집원·확장자 검색식이 동작하지 않았습니다.");
+    Assert((await database.SearchAsync("source:recentdocs ext:txt", null)).Count == 1,
+        "구조화 최근 문서 수집원 검색식이 동작하지 않았습니다.");
+    Assert((await database.SearchAsync("exists:false ext:mp4", null)).Count == 1,
+        "구조화 존재 상태 검색식이 동작하지 않았습니다.");
 
     Assert((await database.SearchAsync(string.Empty, DateTimeOffset.UtcNow.AddDays(1))).Count == 0,
         "미래 기간 필터가 결과를 반환했습니다.");
@@ -753,6 +777,12 @@ try
            appFilteredExport[0].GetProperty("displayName").GetString() == "estimated-jump.txt" &&
            appFilteredExport[0].GetProperty("applicationName").GetString() == "Estimated App",
         "애플리케이션 필터 내보내기가 지정한 앱의 항목만 포함하지 않았습니다.");
+    await database.ExportSearchToAsync(filteredJsonExport, "json",
+        "ext:txt app:\"Estimated App\" source:jumplist", null);
+    var structuredExport = await ReadExportItemsAsync(filteredJsonExport);
+    Assert(structuredExport.Length == 1 &&
+           structuredExport[0].GetProperty("displayName").GetString() == "estimated-jump.txt",
+        "구조화 검색식 내보내기가 지정한 조건의 항목만 포함하지 않았습니다.");
     await database.ExportSearchToAsync(filteredCsvExport, "csv", "missing-name", null);
     Assert((await File.ReadAllLinesAsync(filteredCsvExport)).Length == 1,
         "빈 검색 결과 CSV가 헤더만 저장하지 않았습니다.");

@@ -102,7 +102,8 @@
                 <Grid Grid.Column="0">
                     <TextBox x:Name="SearchBox"
                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             FontSize="17" Padding="16,12,82,12" />
+                             FontSize="17" Padding="16,12,82,12"
+                             ToolTip="{loc:Translate '고급 검색: ext:pdf app:&quot;Sample Player&quot; source:jumplist exists:false'}" />
                     <TextBlock Text="{loc:Translate '파일명이나 경로 검색 (예: *.mp4)'}" FontSize="16"
                                IsHitTestVisible="False" Margin="17,0,0,0" VerticalAlignment="Center">
                         <TextBlock.Style>

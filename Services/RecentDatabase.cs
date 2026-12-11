@@ -991,8 +991,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 if (selection is not null)
                 {
                     conditions.AddRange(BuildItemFilterConditions(command, selection.Filters));
-                    AddTextSearchConditions(command, conditions, selection.SearchText.Split(' ',
-                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    var query = SearchQueryParser.Parse(selection.SearchText);
+                    ApplyStructuredSearchConditions(command, conditions, query);
+                    AddTextSearchConditions(command, conditions, query.TextTokens.ToArray());
                 }
                 var eventJoin = "LEFT JOIN open_events AS e ON e.recent_item_id = r.id";
                 if (selection?.DateRange is { } range)
@@ -2090,6 +2091,55 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         return conditions;
     }
 
+    private static void ApplyStructuredSearchConditions(
+        SqliteCommand command,
+        List<string> conditions,
+        SearchQuery query)
+    {
+        if (query.Extensions.Count > 0)
+        {
+            var parameters = new string[query.Extensions.Count];
+            for (var index = 0; index < query.Extensions.Count; index++)
+            {
+                parameters[index] = $"$queryExt{index}";
+                command.Parameters.AddWithValue(parameters[index], query.Extensions[index]);
+            }
+            conditions.Add($"r.extension COLLATE NOCASE IN ({string.Join(", ", parameters)})");
+        }
+
+        if (query.Applications.Count > 0)
+        {
+            var parameters = new string[query.Applications.Count];
+            for (var index = 0; index < query.Applications.Count; index++)
+            {
+                parameters[index] = $"$queryApp{index}";
+                command.Parameters.AddWithValue(parameters[index], query.Applications[index]);
+            }
+            conditions.Add($"r.application_name COLLATE NOCASE IN ({string.Join(", ", parameters)})");
+        }
+
+        if (query.Sources.Count > 0)
+        {
+            var parameters = new string[query.Sources.Count];
+            for (var index = 0; index < query.Sources.Count; index++)
+            {
+                parameters[index] = $"$querySource{index}";
+                command.Parameters.AddWithValue(parameters[index],
+                    query.Sources[index].ToStorageValue());
+            }
+            conditions.Add(
+                "EXISTS (SELECT 1 FROM recent_item_sources AS query_source " +
+                "WHERE query_source.recent_item_id = r.id " +
+                $"AND query_source.collection_source IN ({string.Join(", ", parameters)}))");
+        }
+
+        if (query.Exists is { } exists)
+        {
+            conditions.Add("r.exists_flag = $queryExists");
+            command.Parameters.AddWithValue("$queryExists", exists ? 1 : 0);
+        }
+    }
+
     private static void AddTextSearchConditions(SqliteCommand command, List<string> conditions, string[] tokens)
     {
         for (var i = 0; i < tokens.Length; i++)
@@ -2121,7 +2171,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         await using var command = connection.CreateCommand();
 
         var conditions = BuildItemFilterConditions(command, filters);
-        var tokens = searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var query = SearchQueryParser.Parse(searchText);
+        ApplyStructuredSearchConditions(command, conditions, query);
+        var tokens = query.TextTokens.ToArray();
         var ftsQuery = BuildFtsQuery(tokens);
         var useFts = ftsQuery is not null && _ftsAvailable &&
                      await IsSelectiveFtsQueryAsync(connection, ftsQuery, limit, cancellationToken);
