@@ -68,6 +68,11 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
 - 진단의 수집원별 항목 수는 항목이 여러 수집원에 속할 수 있어 고유 항목 수 합계와 다를 수 있습니다.
 - 수집원별 상세 UI 패널은 아직 제공하지 않습니다. 상세 정보는 내보내기에서 확인할 수 있습니다.
 
+## 패키징
+
+- `FindHistory-v1.6.0-win-x64.zip`과 SHA-256을 로컬 `artifacts`에 생성했습니다.
+- GitHub 릴리즈 게시는 별도 사용자 요청이 있을 때만 진행합니다.
+
 ---
 
 # FindHistory v1.6.0 Release Notes
@@ -139,3 +144,8 @@ On 100,000 synthetic items:
 - Estimated events increment once per new observation time, so frequent Jump List timestamp updates can increase the estimated count.
 - Per-source item counts can exceed the unique item total because one item may belong to multiple sources.
 - A per-source detail panel is not provided yet; details are available in exports.
+
+## Packaging
+
+- A local `FindHistory-v1.6.0-win-x64.zip` and SHA-256 were generated under `artifacts`.
+- Publishing the GitHub release is a separate step that runs only on explicit request.
