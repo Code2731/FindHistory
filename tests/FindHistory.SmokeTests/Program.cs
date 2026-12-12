@@ -1758,6 +1758,16 @@ try
         var openSaveCsv = await File.ReadAllTextAsync(openSaveCsvPath);
         Assert(openSaveCsv.Contains("\"opensave\",\"estimated\"", StringComparison.Ordinal),
             "OpenSave 수집원이 CSV 내보내기에 기록되지 않았습니다.");
+        var openSaveSourceDiagnostics = (await openSaveDatabase.GetSourceDiagnosticsAsync()).Single();
+        Assert(openSaveSourceDiagnostics is
+               {
+                   Source: CollectionSource.OpenSave,
+                   ItemCount: 1,
+                   EstimatedItems: 1,
+                   OpenCount: 3,
+                   EventCount: 0
+               },
+            "OpenSave 수집원 진단 통계가 개별 이벤트 없이 집계되지 않았습니다.");
     }
 
     var jumpCollectorDatabasePath = Path.Combine(testRoot, "jump-collector", "findhistory.db");
