@@ -33,3 +33,11 @@ public sealed record SourceDiagnostics(
     long EstimatedEvents,
     long ExactOpenCount = 0,
     long EstimatedOpenCount = 0);
+
+public sealed record ApplicationDiagnostics(
+    string ApplicationName,
+    long ItemCount,
+    long ExactItems,
+    long EstimatedItems,
+    long OpenCount,
+    DateTimeOffset LastSeen);

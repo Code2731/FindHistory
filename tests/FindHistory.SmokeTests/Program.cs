@@ -391,6 +391,16 @@ try
     Assert(appFiltered.Items.Count == 1 &&
            appFiltered.Items[0].DisplayName == "app-tagged.txt",
         "애플리케이션 필터가 지정한 앱의 항목만 반환하지 않았습니다.");
+    var applicationDiagnostics = await database.GetApplicationDiagnosticsAsync();
+    Assert(applicationDiagnostics.Count >= 2 &&
+           applicationDiagnostics.Any(diagnostic =>
+               diagnostic.ApplicationName == "Other App" &&
+               diagnostic.ItemCount == 1) &&
+           applicationDiagnostics.Any(diagnostic =>
+               diagnostic.ApplicationName == "Estimated App" &&
+               diagnostic.ItemCount == 1 &&
+               diagnostic.ExactItems + diagnostic.EstimatedItems == diagnostic.ItemCount),
+        "애플리케이션별 진단 통계가 항목·정확/추정 합계와 일치하지 않습니다.");
     Assert((await database.SearchAsync("Other App", null)).Count == 1,
         "애플리케이션 이름이 FTS 검색에 포함되지 않았습니다.");
     Assert((await database.SearchAsync("Estimated App", null)).Count == 1,

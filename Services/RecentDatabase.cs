@@ -1470,6 +1470,56 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    public async Task<IReadOnlyList<ApplicationDiagnostics>> GetApplicationDiagnosticsAsync(
+        int limit = 30,
+        CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 500)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limit));
+        }
+
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT MIN(application_name),
+                       COUNT(*),
+                       COALESCE(SUM(CASE WHEN confidence = 'exact' THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(CASE WHEN confidence = 'estimated' THEN 1 ELSE 0 END), 0),
+                       COALESCE(SUM(open_count), 0),
+                       MAX(last_seen_utc)
+                FROM recent_items
+                WHERE application_name IS NOT NULL
+                  AND TRIM(application_name) <> ''
+                GROUP BY application_name COLLATE NOCASE
+                ORDER BY SUM(open_count) DESC, MIN(application_name) COLLATE NOCASE
+                LIMIT $limit;
+                """;
+            command.Parameters.AddWithValue("$limit", limit);
+            var results = new List<ApplicationDiagnostics>();
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                results.Add(new ApplicationDiagnostics(
+                    reader.GetString(0),
+                    reader.GetInt64(1),
+                    reader.GetInt64(2),
+                    reader.GetInt64(3),
+                    reader.GetInt64(4),
+                    ParseExportDate(reader.GetString(5))));
+            }
+            return results;
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
     public async Task<IReadOnlyList<string>> GetApplicationNamesAsync(
         CancellationToken cancellationToken = default)
     {

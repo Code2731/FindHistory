@@ -1331,6 +1331,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var monitor = _monitor.GetDiagnosticsSnapshot();
         var database = await _database.GetDiagnosticsAsync(cancellationToken);
         var sources = await _database.GetSourceDiagnosticsAsync(cancellationToken);
+        var applications = await _database.GetApplicationDiagnosticsAsync(
+            cancellationToken: cancellationToken);
         var databaseBytes = TryGetFileSize(DatabasePath);
         var isEnglish = LocalizationManager.Instance.Language == "en";
         string Label(string korean) => LocalizationManager.Instance.Translate(korean);
@@ -1382,6 +1384,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                       $"{source.OpenCount:N0}회 열기 " +
                       $"(정확 {source.ExactOpenCount:N0}, 추정 {source.EstimatedOpenCount:N0}) · " +
                       $"{source.EventCount:N0}개 이벤트 (추정 {source.EstimatedEvents:N0})");
+            }
+        }
+        builder.AppendLine()
+            .AppendLine(isEnglish ? "[Applications] (top 30)" : "[애플리케이션] (상위 30개)");
+        if (applications.Count == 0)
+        {
+            builder.AppendLine(Label("기록 없음"));
+        }
+        else
+        {
+            foreach (var application in applications)
+            {
+                builder.AppendLine(isEnglish
+                    ? $"{application.ApplicationName}: {application.ItemCount:N0} items " +
+                      $"({application.ExactItems:N0} exact, {application.EstimatedItems:N0} estimated) · " +
+                      $"{application.OpenCount:N0} opens · " +
+                      $"{application.LastSeen.ToLocalTime():yyyy-MM-dd HH:mm}"
+                    : $"{application.ApplicationName}: {application.ItemCount:N0}개 항목 " +
+                      $"(정확 {application.ExactItems:N0}, 추정 {application.EstimatedItems:N0}) · " +
+                      $"{application.OpenCount:N0}회 열기 · " +
+                      $"{application.LastSeen.ToLocalTime():yyyy-MM-dd HH:mm}");
             }
         }
         builder.AppendLine()

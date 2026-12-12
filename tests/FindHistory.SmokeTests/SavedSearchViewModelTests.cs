@@ -51,6 +51,9 @@ internal static class SavedSearchViewModelTests
               (diagnosticsReport.Contains("최근 항목", StringComparison.Ordinal) ||
                diagnosticsReport.Contains("Recent items", StringComparison.Ordinal)),
             "진단 보고서에 수집원별 통계가 없습니다.");
+        Check(diagnosticsReport.Contains("[애플리케이션]", StringComparison.Ordinal) &&
+              diagnosticsReport.Contains("Demo App", StringComparison.Ordinal),
+            "진단 보고서에 애플리케이션별 통계가 없습니다.");
         var notifications = new List<string?>();
         Func<bool>? consistent = null;
         var intermediateState = false;

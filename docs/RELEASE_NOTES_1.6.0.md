@@ -41,6 +41,7 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
   - 앱 정보와 링크 경로
 - 기존 CSV·JSON 필드는 제거하지 않음
 - 메인 화면 **상세** 창에서 선택 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로 확인
+- 진단 보고서에 애플리케이션별 항목·정확/추정·열기·최종 기록 통계(상위 30개) 추가
 
 ### 구조화 검색
 
@@ -77,7 +78,6 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
 - Jump List `DestList` 접근 횟수를 대상별 최대값으로 추정 횟수에 반영합니다. 정확 이벤트로 승격되거나 여러 수집원이 겹치면 추정 횟수가 조정될 수 있습니다.
 - Jump List 접근 횟수는 대상별 최대값을 사용하므로 같은 값의 재관측은 추정 횟수를 늘리지 않습니다. 접근 횟수가 실제로 증가한 경우에만 추정 횟수가 늘어납니다.
 - 진단의 수집원별 항목 수는 항목이 여러 수집원에 속할 수 있어 고유 항목 수 합계와 다를 수 있습니다.
-- 수집원별 상세 UI 패널은 아직 제공하지 않습니다. 상세 정보는 내보내기에서 확인할 수 있습니다.
 
 ## 패키징
 
@@ -128,6 +128,7 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
   - application data and link path
 - Existing CSV/JSON fields are not removed.
 - A **Details** window shows per-source counts, first/last observations, application, and link path for the selected item.
+- Diagnostics adds an application section with item, exact/estimated, open, and last-seen statistics (top 30 by opens).
 
 ### Structured search
 
@@ -164,7 +165,6 @@ On 100,000 synthetic items:
 - The Jump List `DestList` access count is applied to the estimated count using the maximum value per target. Promotion to an exact event or overlapping sources can adjust the estimate.
 - DestList access counts use the maximum value per target, so re-observing the same value does not increase the estimate. The estimate grows only when the reported access count grows.
 - Per-source item counts can exceed the unique item total because one item may belong to multiple sources.
-- A per-source detail panel is not provided yet; details are available in exports.
 
 ## Packaging
 
