@@ -40,6 +40,7 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
   - 최초·최종 시각
   - 앱 정보와 링크 경로
 - 기존 CSV·JSON 필드는 제거하지 않음
+- 메인 화면 **상세** 창에서 선택 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로 확인
 
 ### 구조화 검색
 
@@ -126,6 +127,7 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
   - first and last observation times
   - application data and link path
 - Existing CSV/JSON fields are not removed.
+- A **Details** window shows per-source counts, first/last observations, application, and link path for the selected item.
 
 ### Structured search
 

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Runtime.InteropServices;
+using FindHistory.Localization;
 using FindHistory.ViewModels;
 
 namespace FindHistory;
@@ -49,6 +50,32 @@ public partial class MainWindow : Window
 
     private void OnProjectsClick(object sender, RoutedEventArgs e) =>
         new ProjectSettingsWindow(_viewModel) { Owner = this }.ShowDialog();
+
+    private async void OnItemDetailsClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedItem is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var report = await _viewModel.BuildSelectedItemDetailsReportAsync();
+            new ItemDetailsWindow(
+                LocalizationManager.Instance.Translate("항목 상세"), report)
+            {
+                Owner = this
+            }.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(
+                LocalizationManager.Instance.Translate(
+                    $"상세 정보를 불러오지 못했습니다.\n\n{ex.Message}"),
+                LocalizationManager.Instance.Translate("항목 상세"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

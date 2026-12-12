@@ -359,6 +359,22 @@ try
            combinedSourceItem.SourceToolTipText.Contains("Jump List", StringComparison.Ordinal) &&
            combinedSourceItem.SourceToolTipText.Contains("최근 문서", StringComparison.Ordinal),
         "다중 수집원 항목의 대표 출처·전체 출처·툴팁이 올바르지 않습니다.");
+    var combinedSourceDetails = await database.GetItemSourceDetailsAsync(combinedSourceItem.Id);
+    Assert(combinedSourceDetails.Count == 3 &&
+           combinedSourceDetails.Select(detail => detail.Source)
+               .SequenceEqual([CollectionSource.Recent, CollectionSource.RecentDocs, CollectionSource.JumpList]) &&
+           combinedSourceDetails.Single(detail => detail.Source == CollectionSource.Recent) is
+               { OpenCount: 1, ExactOpenCount: 1, EstimatedOpenCount: 0,
+                 Confidence: RecordConfidence.Exact } &&
+           combinedSourceDetails.Single(detail => detail.Source == CollectionSource.RecentDocs) is
+               { OpenCount: 1, ExactOpenCount: 1, EstimatedOpenCount: 0,
+                 Confidence: RecordConfidence.Exact } &&
+           combinedSourceDetails.Single(detail => detail.Source == CollectionSource.JumpList) is
+               { OpenCount: 1, ExactOpenCount: 0, EstimatedOpenCount: 1,
+                 Confidence: RecordConfidence.Estimated } &&
+           combinedSourceDetails.All(detail => detail.FirstSeen <= detail.LastSeen &&
+                                                detail.SourceLinkPath.Length > 0),
+        "수집원별 상세 정보가 항목의 집계와 일치하지 않습니다.");
     var recentFiltered = await database.SearchWithStatsAsync("", null,
         filters: new HistoryFilters(CollectionSource: CollectionSource.Recent));
     Assert(recentFiltered.Items.Count == 7 &&

@@ -74,6 +74,22 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["상태: {0} ×"] = "Status: {0} ×",
             ["출처: {0} ×"] = "Source: {0} ×",
             ["앱: {0} ×"] = "Application: {0} ×",
+            ["앱"] = "Application",
+            ["상세"] = "Details",
+            ["선택한 항목의 수집원별 상세 정보를 확인합니다"] =
+                "View per-source details for the selected item.",
+            ["항목 상세"] = "Item details",
+            ["선택한 항목의 수집원별 관측 정보를 확인합니다."] =
+                "View per-source observations for the selected item.",
+            ["선택한 항목이 없습니다."] = "No item is selected.",
+            ["수집원 상세 정보가 없습니다."] = "No collection source details are available.",
+            ["상세 정보를 클립보드에 복사하지 못했습니다.\n\n"] =
+                "Could not copy details to the clipboard.\n\n",
+            ["상세 정보를 불러오지 못했습니다.\n\n"] =
+                "Could not load item details.\n\n",
+            ["최초 관측"] = "First observed",
+            ["최종 관측"] = "Last observed",
+            ["링크 경로"] = "Link path",
             ["폴더: {0} ×"] = "Folder: {0} ×",
             ["기간: {0} ×"] = "Period: {0} ×",
             ["저장한 검색 조건을 불러옵니다"] = "Load a saved search",

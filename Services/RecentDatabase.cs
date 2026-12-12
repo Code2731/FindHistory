@@ -1501,6 +1501,53 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    public async Task<IReadOnlyList<RecentItemSourceDetail>> GetItemSourceDetailsAsync(
+        long itemId,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT collection_source, open_count, exact_open_count, estimated_open_count,
+                       confidence, first_seen_utc, last_seen_utc,
+                       app_id, application_name, application_source, source_link_path
+                FROM recent_item_sources
+                WHERE recent_item_id = $itemId;
+                """;
+            command.Parameters.AddWithValue("$itemId", itemId);
+            var details = new List<RecentItemSourceDetail>();
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                details.Add(new RecentItemSourceDetail(
+                    HistorySource.ParseCollectionSource(reader.IsDBNull(0) ? null : reader.GetString(0)),
+                    reader.GetInt64(1),
+                    reader.GetInt64(2),
+                    reader.GetInt64(3),
+                    HistorySource.ParseConfidence(reader.IsDBNull(4) ? null : reader.GetString(4)),
+                    ParseExportDate(reader.GetString(5)),
+                    ParseExportDate(reader.GetString(6)),
+                    reader.IsDBNull(7) ? null : reader.GetString(7),
+                    reader.IsDBNull(8) ? null : reader.GetString(8),
+                    reader.IsDBNull(9) ? null : reader.GetString(9),
+                    reader.GetString(10)));
+            }
+
+            return details
+                .OrderByDescending(detail => detail.Source.AuthorityRank())
+                .ThenBy(detail => detail.Source)
+                .ToArray();
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
     public async Task<SearchSnapshot> SearchWithStatsAsync(
         string searchText,
         HistoryDateRange? dateRange,

@@ -37,6 +37,7 @@ public partial class App : System.Windows.Application
                                HasOutputArgument(e.Args, "--screenshot-settings") ||
                                HasOutputArgument(e.Args, "--screenshot-projects") ||
                                HasOutputArgument(e.Args, "--screenshot-diagnostics") ||
+                               HasOutputArgument(e.Args, "--screenshot-item-details") ||
                                HasOutputArgument(e.Args, "--screenshot-inactive-selection"));
         var mutexName = isScreenshotRun
             ? $"FindHistory.Isolated.{Environment.ProcessId}"
@@ -85,6 +86,10 @@ public partial class App : System.Windows.Application
             var diagnosticsScreenshotIndex = screenshotsEnabled
                 ? Array.FindIndex(e.Args,
                     arg => arg.Equals("--screenshot-diagnostics", StringComparison.OrdinalIgnoreCase))
+                : -1;
+            var itemDetailsScreenshotIndex = screenshotsEnabled
+                ? Array.FindIndex(e.Args,
+                    arg => arg.Equals("--screenshot-item-details", StringComparison.OrdinalIgnoreCase))
                 : -1;
             var screenshotIndex = screenshotsEnabled
                 ? Array.FindIndex(e.Args,
@@ -148,6 +153,21 @@ public partial class App : System.Windows.Application
                     () => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 SaveScreenshot(diagnosticsWindow, e.Args[diagnosticsScreenshotIndex + 1]);
                 diagnosticsWindow.Close();
+                await ExitApplicationAsync();
+            }
+            else if (itemDetailsScreenshotIndex >= 0 &&
+                     itemDetailsScreenshotIndex + 1 < e.Args.Length)
+            {
+                _viewModel.SelectedItem = _viewModel.Items.FirstOrDefault();
+                var detailsWindow = new ItemDetailsWindow(
+                    LocalizationManager.Instance.Translate("항목 상세"),
+                    await _viewModel.BuildSelectedItemDetailsReportAsync());
+                detailsWindow.Show();
+                detailsWindow.UpdateLayout();
+                await Dispatcher.InvokeAsync(
+                    () => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                SaveScreenshot(detailsWindow, e.Args[itemDetailsScreenshotIndex + 1]);
+                detailsWindow.Close();
                 await ExitApplicationAsync();
             }
             else if (inactiveSelectionScreenshotIndex >= 0 &&

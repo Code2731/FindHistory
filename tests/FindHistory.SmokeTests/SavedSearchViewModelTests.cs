@@ -196,6 +196,13 @@ internal static class SavedSearchViewModelTests
         Check(vm.SelectedApplication.Value == "Demo App" &&
               vm.FilterChips.Count(chip => chip.Key == "application") == 1,
             "저장 검색의 애플리케이션 조건이 화면 모델에 적용되지 않았습니다.");
+        vm.SelectedItem = vm.Items.Single();
+        var itemDetailsReport = await vm.BuildSelectedItemDetailsReportAsync();
+        Check(itemDetailsReport.Contains("preset-first.txt", StringComparison.Ordinal) &&
+              itemDetailsReport.Contains("[수집원]", StringComparison.Ordinal) &&
+              itemDetailsReport.Contains("Demo App", StringComparison.Ordinal) &&
+              itemDetailsReport.Contains("최초 관측", StringComparison.Ordinal),
+            "선택한 항목의 수집원별 상세 보고서가 올바르지 않습니다.");
         vm.SelectedApplication = new ApplicationFilterOption("Missing App", "Missing App");
         await WaitUntilAsync(() => vm.Items.Count == 0);
         Check(vm.SelectedSavedSearch is null,

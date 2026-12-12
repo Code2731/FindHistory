@@ -1272,6 +1272,59 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public async Task<string> BuildSelectedItemDetailsReportAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (SelectedItem is not { } item)
+        {
+            return LocalizationManager.Instance.Translate("선택한 항목이 없습니다.");
+        }
+
+        var details = await _database.GetItemSourceDetailsAsync(item.Id, cancellationToken);
+        var isEnglish = LocalizationManager.Instance.Language == "en";
+        string Label(string korean) => LocalizationManager.Instance.Translate(korean);
+        var builder = new StringBuilder();
+        builder.AppendLine(isEnglish ? "FindHistory item details" : "FindHistory 항목 상세")
+            .AppendLine($"{Label("파일")}: {item.DisplayName}")
+            .AppendLine($"{Label("경로")}: {item.TargetPath}")
+            .AppendLine($"{Label("종류")}: {item.ItemKindText}")
+            .AppendLine($"{Label("확장자")}: {item.Extension}")
+            .AppendLine($"{Label("상태")}: {(item.Exists ? Label("존재함") : Label("찾을 수 없음"))}")
+            .AppendLine($"{Label("횟수")}: {item.OpenCount:N0}")
+            .AppendLine($"{Label("출처")}: {item.SourceSummaryText}");
+        if (!string.IsNullOrWhiteSpace(item.ApplicationName))
+        {
+            builder.AppendLine($"{Label("앱")}: {item.ApplicationName}");
+        }
+
+        builder.AppendLine()
+            .AppendLine(isEnglish ? "[Collection sources]" : "[수집원]");
+        if (details.Count == 0)
+        {
+            builder.AppendLine(Label("수집원 상세 정보가 없습니다."));
+        }
+        else
+        {
+            foreach (var detail in details)
+            {
+                builder.AppendLine($"{Label("출처")}: {detail.SourceText}")
+                    .AppendLine(LocalizationManager.Instance.Format(
+                        "  열기: {0:N0}회 (정확 {1:N0}, 추정 {2:N0})",
+                        "  Opens: {0:N0} ({1:N0} exact, {2:N0} estimated)",
+                        detail.OpenCount, detail.ExactOpenCount, detail.EstimatedOpenCount))
+                    .AppendLine($"  {Label("최초 관측")}: {detail.FirstSeen.ToLocalTime():yyyy-MM-dd HH:mm}")
+                    .AppendLine($"  {Label("최종 관측")}: {detail.LastSeen.ToLocalTime():yyyy-MM-dd HH:mm}");
+                if (!string.IsNullOrWhiteSpace(detail.ApplicationName))
+                {
+                    builder.AppendLine($"  {Label("앱")}: {detail.ApplicationText}");
+                }
+                builder.AppendLine($"  {Label("링크 경로")}: {detail.SourceLinkPath}");
+            }
+        }
+
+        return builder.ToString().TrimEnd();
+    }
+
     public async Task<string> BuildDiagnosticsReportAsync(
         CancellationToken cancellationToken = default)
     {

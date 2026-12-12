@@ -35,6 +35,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
 - 항목별 수집원(최근 항목·Jump List·최근 문서)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
+- 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
@@ -105,6 +106,17 @@ Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인�
 검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 `recent_item_sources`에 기록된 **수집원별 관측 행**을 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. 필터·목록·진단·내보내기가 모두 같은 수집원 집계를 사용합니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
 
 **앱** 선택은 Jump List에서 식별된 애플리케이션 이름으로 결과를 좁힙니다. 앱 목록은 로컬 DB에 저장된 이름에서 자동으로 구성되며, **앱 없음**을 선택하면 앱 이름이 없는 항목만 표시합니다. 앱 필터도 칩으로 해제하고 저장 검색·내보내기에 포함할 수 있습니다.
+
+### 항목 상세
+
+검색 결과에서 항목을 선택하고 하단의 **상세**를 누르면 수집원별 관측 정보를 확인할 수 있습니다. 파일 경로·종류·확장자·저장된 존재 상태·누적 횟수와 함께 다음을 표시합니다.
+
+- 수집원별 열기 횟수와 정확·추정 횟수
+- 수집원별 최초·최종 관측 시각
+- 수집원별 애플리케이션 이름
+- 수집원별 링크 경로
+
+수집원은 최근 항목 > 최근 문서 > Jump List 우선순위로 정렬됩니다. **정보 복사**로 상세 내용을 클립보드에 복사할 수 있습니다.
 
 ### 파일 존재 상태
 
@@ -295,6 +307,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Saves recording pause and excluded-folder settings across restarts
 - Tracks how often an item reappears and when it was last seen
 - Shows each item's collection source (Recent Items, Jump List, or recent documents) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
+- Shows per-source counts, first/last observations, application, and link path in a details window
 - Shows Jump List application names in the Source column and CSV/JSON exports
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
@@ -366,6 +379,17 @@ Jump List items also store an application name resolved from the file's AppID us
 The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It checks the per-source observation rows in `recent_item_sources`, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. Filters, source lists, diagnostics, and exports all use this same per-source aggregate. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
 
 The **Application** filter narrows results by the application name identified from Jump Lists. The list is built automatically from names stored in the local database; choose **No application** to show only items without an application name. The application filter can also be removed from its chip and saved in searches and exports.
+
+### Item details
+
+Select a result and choose **Details** at the bottom of the window to view per-source observations. Along with the file path, type, extension, last recorded state, and cumulative count, it shows:
+
+- open, exact, and estimated counts per source
+- first and last observation times per source
+- application name per source
+- link path per source
+
+Sources are ordered Recent Items > recent documents > Jump List. **Copy report** copies the details to the clipboard.
 
 ### Project groups
 
