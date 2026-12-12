@@ -135,6 +135,9 @@ public static class SearchQueryParser
             case "recentdocs":
                 source = CollectionSource.RecentDocs;
                 return true;
+            case "opensave":
+                source = CollectionSource.OpenSave;
+                return true;
             default:
                 source = CollectionSource.Recent;
                 return false;

@@ -63,7 +63,9 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         _recentFolder = recentFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.Recent);
         _settings = settings;
         _additionalSourceCollector = additionalSourceCollector ??
-                                     new JumpListSourceCollector(_recentFolder);
+                                     new CompositeHistorySourceCollector(
+                                         new JumpListSourceCollector(_recentFolder),
+                                         new OpenSaveMruSourceCollector());
         _configuration = settings?.GetRecordingConfiguration() ?? new RecordingConfiguration(false, [], null);
     }
 

@@ -3,6 +3,7 @@ using FindHistory.Services;
 using FindHistory.Localization;
 using FindHistory.ViewModels;
 using FindHistory.JumpList;
+using Microsoft.Win32;
 using System.Text.Json;
 
 var testRoot = Path.Combine(Path.GetTempPath(), $"FindHistory-Smoke-{Guid.NewGuid():N}");
@@ -118,6 +119,10 @@ try
            structuredQuery.Sources.SequenceEqual([CollectionSource.JumpList]) &&
            structuredQuery.Exists == false,
         "구조화 검색식의 확장자·앱·수집원·존재 조건을 해석하지 못했습니다.");
+    var openSaveQuery = SearchQueryParser.Parse("source:opensave");
+    Assert(openSaveQuery.Sources.SequenceEqual([CollectionSource.OpenSave]) &&
+           openSaveQuery.TextTokens.Count == 0,
+        "source:opensave 구조화 검색식을 해석하지 못했습니다.");
     var pathQuery = SearchQueryParser.Parse(@"D:\Work https://example.com source:unknown");
     Assert(pathQuery.TextTokens.SequenceEqual([@"D:\Work", "https://example.com", "source:unknown"]) &&
            pathQuery.Extensions.Count == 0 && pathQuery.Applications.Count == 0 &&
@@ -1541,7 +1546,8 @@ try
         "[InternetShortcut]\nURL=https://example.com/initial\n");
     using var monitorDatabase = new RecentDatabase(Path.Combine(testRoot, "monitor", "findhistory.db"));
     await monitorDatabase.InitializeAsync();
-    await using (var monitor = new RecentItemsMonitor(monitorDatabase, new ShortcutResolver(), recentFolder))
+    await using (var monitor = new RecentItemsMonitor(monitorDatabase, new ShortcutResolver(), recentFolder,
+                     additionalSourceCollector: new FixedHistorySourceCollector([])))
     {
         await monitor.StartAsync();
         Assert((await monitorDatabase.SearchAsync("initial-shortcut", null)).Count == 1,
@@ -1625,6 +1631,135 @@ try
     Assert(JumpListSourceCollector.CollectFrom(jumpScan, _ => false).All(item => !item.Exists),
         "Jump List 수집기가 확인된 누락 상태를 무시했습니다.");
 
+    var openSaveRegistryRoot = $@"Software\FindHistory\SmokeTests\{Guid.NewGuid():N}";
+    var openSaveRegistryPath = openSaveRegistryRoot + @"\OpenSavePidlMRU";
+    var openSaveFolder = Path.Combine(testRoot, "opensave");
+    Directory.CreateDirectory(openSaveFolder);
+    var openSaveReport = Path.Combine(openSaveFolder, "report.pdf");
+    var openSaveMissing = Path.Combine(openSaveFolder, "missing.pdf");
+    var openSaveBaseTime = new DateTimeOffset(2026, 11, 30, 8, 0, 0, TimeSpan.Zero);
+    try
+    {
+        using (var openSaveRoot = Registry.CurrentUser.CreateSubKey(openSaveRegistryPath, true))
+        {
+            Assert(openSaveRoot is not null, "OpenSave MRU 테스트 레지스트리 키를 만들지 못했습니다.");
+            using (var pdfBucket = openSaveRoot!.CreateSubKey("pdf"))
+            {
+                pdfBucket!.SetValue("0", new byte[] { 1 }, RegistryValueKind.Binary);
+                pdfBucket.SetValue("1", new byte[] { 2 }, RegistryValueKind.Binary);
+                pdfBucket.SetValue("2", new byte[] { 9 }, RegistryValueKind.Binary);
+                pdfBucket.SetValue("MRUListEx",
+                    new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF },
+                    RegistryValueKind.Binary);
+            }
+
+            using var txtBucket = openSaveRoot.CreateSubKey("txt");
+            txtBucket!.SetValue("0", new byte[] { 1 }, RegistryValueKind.Binary);
+            txtBucket.SetValue("1", new byte[] { 3 }, RegistryValueKind.Binary);
+        }
+
+        Func<byte[], string?> resolveOpenSavePidl = value => value.Length == 0
+            ? null
+            : value[0] switch
+            {
+                1 => openSaveReport,
+                2 => openSaveMissing,
+                3 => Path.GetPathRoot(testRoot),
+                _ => null
+            };
+        var openSaveCollector = new OpenSaveMruSourceCollector(
+            openSaveRegistryPath,
+            path => path == openSaveMissing ? false : null,
+            resolveOpenSavePidl,
+            key => key.Name.EndsWith(@"\txt", StringComparison.OrdinalIgnoreCase)
+                ? openSaveBaseTime.AddHours(2)
+                : openSaveBaseTime);
+        var openSaveCollected = openSaveCollector.Collect();
+        Assert(openSaveCollected.Count == 2,
+            "OpenSave MRU 수집기가 경로 중복·해석 실패·드라이브 루트를 정리하지 못했습니다.");
+        var reportCandidate = openSaveCollected.Single(item => item.TargetPath == openSaveReport);
+        Assert(reportCandidate is
+               {
+                   Source: CollectionSource.OpenSave,
+                   Confidence: RecordConfidence.Estimated,
+                   EstimatedAccessCount: 1,
+                   RecordsOpenEvent: false,
+                   Exists: true,
+                   DisplayName: "report.pdf",
+                   Extension: "PDF",
+                   ItemKind: "파일"
+               } &&
+               reportCandidate.LinkWriteTime == openSaveBaseTime.AddHours(2) &&
+               reportCandidate.SourceLinkPath.EndsWith(@"\txt", StringComparison.OrdinalIgnoreCase),
+            "OpenSave MRU 항목의 수집원·시각·표시 정보가 올바르지 않습니다.");
+        Assert(openSaveCollected.Single(item => item.TargetPath == openSaveMissing) is { Exists: false },
+            "OpenSave MRU 수집기가 확인된 누락 상태를 무시했습니다.");
+    }
+    finally
+    {
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(openSaveRegistryRoot, throwOnMissingSubKey: false);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // A test-only registry key must not mask the assertion result.
+        }
+    }
+
+    var openSaveDatabasePath = Path.Combine(testRoot, "opensave-collector", "findhistory.db");
+    await using (var openSaveDatabase = new RecentDatabase(openSaveDatabasePath))
+    {
+        await openSaveDatabase.InitializeAsync();
+        var openSaveTime = openSaveBaseTime.AddMinutes(5);
+        var openSaveCandidate = new RecentItemCandidate(
+            openSaveReport,
+            "report.pdf",
+            "PDF",
+            "파일",
+            @"HKCU\Software\FindHistory\SmokeTests\OpenSavePidlMRU\pdf",
+            openSaveTime,
+            true,
+            CollectionSource.OpenSave,
+            RecordConfidence.Estimated,
+            EstimatedAccessCount: 3,
+            RecordsOpenEvent: false);
+        await openSaveDatabase.UpsertAsync(openSaveCandidate);
+        await openSaveDatabase.UpsertAsync(openSaveCandidate);
+        var openSaveItem = (await openSaveDatabase.SearchAsync("report", null)).Single();
+        Assert(openSaveItem is
+               {
+                   Source: CollectionSource.OpenSave,
+                   Confidence: RecordConfidence.Estimated,
+                   OpenCount: 3
+               },
+            "OpenSave 수집원의 추정 횟수·중복 스캔 병합이 올바르지 않습니다.");
+        var openSaveFiltered = await openSaveDatabase.SearchWithStatsAsync(
+            string.Empty, null,
+            filters: new HistoryFilters(CollectionSource: CollectionSource.OpenSave));
+        Assert(openSaveFiltered.Items.Count == 1 &&
+               openSaveFiltered.Items[0].Source == CollectionSource.OpenSave,
+            "OpenSave 수집원 필터가 저장된 항목을 찾지 못했습니다.");
+        var openSaveSearch = await openSaveDatabase.SearchAsync("source:opensave", null);
+        Assert(openSaveSearch.Count == 1 &&
+               (await openSaveDatabase.SearchAsync("source:jumplist", null)).Count == 0,
+            "source:opensave 구조화 검색이 저장된 항목과 일치하지 않습니다.");
+        var openSaveDetails = await openSaveDatabase.GetItemSourceDetailsAsync(openSaveItem.Id);
+        Assert(openSaveDetails is
+               [{ Source: CollectionSource.OpenSave, OpenCount: 3, EstimatedOpenCount: 3,
+                  Confidence: RecordConfidence.Estimated }],
+            "OpenSave 수집원별 상세 집계가 올바르지 않습니다.");
+        var openSaveActivity = await openSaveDatabase.GetDailyActivityAsync(
+            new HistoryDateRange(openSaveTime.AddDays(-1), openSaveTime.AddDays(1), "opensave"));
+        Assert(openSaveActivity.Sum(day => day.OpenCount) == 0,
+            "항목별 시각이 없는 OpenSave 관측이 날짜별 열기 이벤트로 기록되었습니다.");
+        var openSaveCsvPath = Path.Combine(testRoot, "opensave-export.csv");
+        await openSaveDatabase.ExportToAsync(openSaveCsvPath, "csv");
+        var openSaveCsv = await File.ReadAllTextAsync(openSaveCsvPath);
+        Assert(openSaveCsv.Contains("\"opensave\",\"estimated\"", StringComparison.Ordinal),
+            "OpenSave 수집원이 CSV 내보내기에 기록되지 않았습니다.");
+    }
+
     var jumpCollectorDatabasePath = Path.Combine(testRoot, "jump-collector", "findhistory.db");
     await using (var jumpCollectorDatabase = new RecentDatabase(jumpCollectorDatabasePath))
     {
@@ -1704,7 +1839,8 @@ try
     {
         await privacyDatabase.InitializeAsync();
         await using (var privacyMonitor = new RecentItemsMonitor(privacyDatabase, new ShortcutResolver(),
-                         privacyRecent, logger, recordingSettings))
+                         privacyRecent, logger, recordingSettings,
+                         additionalSourceCollector: new FixedHistorySourceCollector([])))
         {
             await privacyMonitor.StartAsync();
             Assert((await privacyDatabase.GetStatsAsync()).UniqueItems == 1,
@@ -1733,7 +1869,8 @@ try
         Assert(restartedRecordingSettings.RecordingPaused && restartedRecordingSettings.ExcludedFolders.Count == 1,
             "일시정지·제외 폴더 설정이 재시작 후 유지되지 않았습니다.");
         await using (var resumedMonitor = new RecentItemsMonitor(privacyDatabase, new ShortcutResolver(),
-                         privacyRecent, logger, restartedRecordingSettings))
+                         privacyRecent, logger, restartedRecordingSettings,
+                         additionalSourceCollector: new FixedHistorySourceCollector([])))
         {
             await resumedMonitor.StartAsync();
             Assert(resumedMonitor.IsRecordingPaused && (await privacyDatabase.GetStatsAsync()).UniqueItems == 1,
@@ -1767,7 +1904,8 @@ try
             await resumedMonitor.StopAsync();
         }
         await using (var afterResumeRestart = new RecentItemsMonitor(privacyDatabase, new ShortcutResolver(),
-                         privacyRecent, logger, new AppSettingsService(recordingSettingsPath)))
+                         privacyRecent, logger, new AppSettingsService(recordingSettingsPath),
+                         additionalSourceCollector: new FixedHistorySourceCollector([])))
         {
             await afterResumeRestart.StartAsync();
             Assert((await privacyDatabase.SearchAsync("paused.txt", null)).Count == 0,

@@ -46,9 +46,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 THEN excluded.last_link_write_utc ELSE recent_items.last_link_write_utc END,
             collection_source = CASE
                 WHEN (CASE excluded.collection_source
-                          WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END) >=
+                          WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END) >=
                      (CASE recent_items.collection_source
-                          WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END)
+                          WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END)
                 THEN excluded.collection_source ELSE recent_items.collection_source END,
             confidence = CASE
                 WHEN recent_items.confidence = 'exact' OR excluded.confidence = 'exact'
@@ -576,7 +576,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                         SELECT s.collection_source FROM recent_item_sources AS s
                         WHERE s.recent_item_id = r.id
                         ORDER BY CASE s.collection_source
-                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                     WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                                  s.last_seen_utc DESC, s.collection_source
                         LIMIT 1), r.collection_source),
                     confidence = CASE
@@ -588,7 +588,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                         SELECT s.source_link_path FROM recent_item_sources AS s
                         WHERE s.recent_item_id = r.id
                         ORDER BY CASE s.collection_source
-                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                     WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                                  s.last_seen_utc DESC, s.collection_source
                         LIMIT 1), r.source_link_path),
                     app_id = COALESCE((
@@ -596,14 +596,14 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                         WHERE s.recent_item_id = r.id
                         ORDER BY s.last_seen_utc DESC,
                                  CASE s.collection_source
-                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                     WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                                  s.collection_source LIMIT 1), r.app_id),
                     application_name = COALESCE((
                         SELECT s.application_name FROM recent_item_sources AS s
                         WHERE s.recent_item_id = r.id
                         ORDER BY s.last_seen_utc DESC,
                                  CASE s.collection_source
-                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                     WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                                  s.collection_source LIMIT 1),
                         r.application_name),
                     application_source = COALESCE((
@@ -611,7 +611,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                         WHERE s.recent_item_id = r.id
                         ORDER BY s.last_seen_utc DESC,
                                  CASE s.collection_source
-                                     WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                     WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                                  s.collection_source LIMIT 1),
                         r.application_source)
                 WHERE EXISTS (
@@ -738,8 +738,12 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             await using var itemRecompute = CreateItemRecomputeCommand(connection, sqliteTransaction);
             BindUpsertParameters(command, item);
             var itemId = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
-            var existingEvent = await ReadOpenEventAsync(eventLookup, itemId, item, cancellationToken);
-            await InsertOpenEventAsync(eventCommand, itemId, item, cancellationToken);
+            ExistingOpenEvent? existingEvent = null;
+            if (item.RecordsOpenEvent)
+            {
+                existingEvent = await ReadOpenEventAsync(eventLookup, itemId, item, cancellationToken);
+                await InsertOpenEventAsync(eventCommand, itemId, item, cancellationToken);
+            }
             await ApplySourceObservationAsync(sourceSeed, sourceObservation, sourceAdjustment,
                 itemId, item, existingEvent, cancellationToken);
             await RecomputeItemFromSourcesAsync(itemRecompute, itemId, cancellationToken);
@@ -777,8 +781,12 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             {
                 BindUpsertParameters(command, item);
                 var itemId = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
-                var existingEvent = await ReadOpenEventAsync(eventLookup, itemId, item, cancellationToken);
-                await InsertOpenEventAsync(eventCommand, itemId, item, cancellationToken);
+                ExistingOpenEvent? existingEvent = null;
+                if (item.RecordsOpenEvent)
+                {
+                    existingEvent = await ReadOpenEventAsync(eventLookup, itemId, item, cancellationToken);
+                    await InsertOpenEventAsync(eventCommand, itemId, item, cancellationToken);
+                }
                 await ApplySourceObservationAsync(sourceSeed, sourceObservation, sourceAdjustment,
                     itemId, item, existingEvent, cancellationToken);
                 await RecomputeItemFromSourcesAsync(itemRecompute, itemId, cancellationToken);
@@ -1023,8 +1031,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                                    FROM recent_item_sources
                                    WHERE recent_item_id = r.id
                                    ORDER BY CASE collection_source
-                                                WHEN 'recent' THEN 3
-                                                WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                                WHEN 'recent' THEN 4
+                                                WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                                             collection_source
                                )
                            ), r.collection_source) AS item_sources,
@@ -1045,8 +1053,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                                    FROM recent_item_sources
                                    WHERE recent_item_id = r.id
                                    ORDER BY CASE collection_source
-                                                WHEN 'recent' THEN 3
-                                                WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                                WHEN 'recent' THEN 4
+                                                WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                                             collection_source
                                )
                            ), '[]') AS item_source_details
@@ -1446,6 +1454,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             }
 
             return Enum.GetValues<CollectionSource>()
+                .OrderByDescending(source => source.AuthorityRank())
+                .ThenBy(source => source)
                 .Select(source =>
                 {
                     var items = itemStats.GetValueOrDefault(source);
@@ -2698,7 +2708,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     SELECT s.collection_source FROM recent_item_sources AS s
                     WHERE s.recent_item_id = r.id
                     ORDER BY CASE s.collection_source
-                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                              s.last_seen_utc DESC, s.collection_source
                     LIMIT 1), r.collection_source),
                 confidence = CASE
@@ -2710,7 +2720,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     SELECT s.source_link_path FROM recent_item_sources AS s
                     WHERE s.recent_item_id = r.id
                     ORDER BY CASE s.collection_source
-                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                              s.last_seen_utc DESC, s.collection_source
                     LIMIT 1), r.source_link_path),
                 app_id = COALESCE((
@@ -2718,14 +2728,14 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     WHERE s.recent_item_id = r.id
                     ORDER BY s.last_seen_utc DESC,
                              CASE s.collection_source
-                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                              s.collection_source LIMIT 1), r.app_id),
                 application_name = COALESCE((
                     SELECT s.application_name FROM recent_item_sources AS s
                     WHERE s.recent_item_id = r.id
                     ORDER BY s.last_seen_utc DESC,
                              CASE s.collection_source
-                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                              s.collection_source LIMIT 1),
                     r.application_name),
                 application_source = COALESCE((
@@ -2733,7 +2743,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     WHERE s.recent_item_id = r.id
                     ORDER BY s.last_seen_utc DESC,
                              CASE s.collection_source
-                                 WHEN 'recent' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
+                                 WHEN 'recent' THEN 4 WHEN 'opensave' THEN 3 WHEN 'recentdocs' THEN 2 ELSE 1 END DESC,
                              s.collection_source LIMIT 1),
                     r.application_source)
             WHERE r.id = $itemId

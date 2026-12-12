@@ -371,7 +371,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### 구조화 검색식 — 2026-12-11
 
-- [x] `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false` 지원
+- [x] `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `exists:true`, `exists:false` 지원
 - [x] `after:2026-09-01`·`before:2026-09-02` 날짜 토큰 — 전체 기간 마지막 기록 기준, 로컬 날짜
 - [x] 날짜 형식 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 지원
 - [x] 같은 종류의 값은 OR, 다른 조건·일반 검색어는 AND로 결합
@@ -387,11 +387,30 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.7 — 추가 수집원
 
-- [ ] Shell MRU(`ComDlg32\OpenSavePidlMRU`, `LastVisitedPidlMRU`) PIDL 파싱
+현재 상태: **2026-12-13 Open/Save MRU 1단계 구현 완료 — v1.7 개발 중**
+
+구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md)
+
+- [x] Shell MRU `OpenSavePidlMRU` PIDL 파싱·수집 — 수집원 `opensave`, 추정 1회, 버킷 마지막 쓰기 시각
+- [ ] `LastVisitedPidlMRU` 앱별 마지막 폴더 수집
+- [ ] Shell MRU 레지스트리 변경 실시간 감시
 - [ ] Office·VS Code·Adobe 등 앱별 MRU
 - [ ] RecentDocs 순위·표시 이름 보조 활용
 - [ ] URI 기록을 파일 기록과 분리한 별도 표시
 - [ ] AppID 카탈로그 보강
+
+### Open/Save MRU — 2026-12-13
+
+- [x] `ComDlg32\OpenSavePidlMRU` 하위 키 40개·값 242개 조사 — 항목별 시각·횟수 없음 확인
+- [x] 항목 PIDL을 `SHGetPathFromIDListW`로 해석 — 상대 PIDL 포함 전부 파일 경로 확인
+- [x] `OpenSaveMruSourceCollector`·`CompositeHistorySourceCollector` 추가 — Jump List와 함께 수집
+- [x] 버킷 마지막 쓰기 시각을 추정 최종 관측으로 사용, 재스캔 시 횟수 증가 없음
+- [x] 항목별 시각을 확정할 수 없어 개별 열기 이벤트·날짜별 활동에서 제외
+- [x] 같은 경로 중복 제거, 최신 버킷 우선, 드라이브 루트·폴더·해석 실패 제외
+- [x] 수집원 필터·`source:opensave`·상세·CSV 내보내기·한국어/영어 표시 지원
+- [x] 임시 레지스트리 키 기반 회귀 테스트와 실제 HKCU 비의존 감시 테스트
+- [x] 로컬 표본 218개 고유 후보(존재 149·누락 69) 확인, 경로 비노출
+
 
 ### v1.8 — 데이터 관리·보안
 

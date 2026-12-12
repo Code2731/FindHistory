@@ -175,6 +175,8 @@ internal static class SavedSearchViewModelTests
         await WaitUntilAsync(() => vm.Items.Count == 4);
         Check(vm.SelectedSource.Source is null && vm.FilterChips.All(chip => chip.Key != "source"),
             "수집원 필터 칩 해제가 전체 출처로 복구되지 않았습니다.");
+        Check(vm.SourceOptions.Any(option => option.Source == CollectionSource.OpenSave),
+            "출처 필터 목록에 열기/저장 MRU 수집원이 없습니다.");
 
         Check(vm.ApplicationOptions.Any(option => option.Value == "Demo App"),
             "애플리케이션 필터 목록에 저장된 앱 이름이 없습니다.");

@@ -30,11 +30,12 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 메인 화면에서 한국어/영어 UI를 선택하고 설정에 저장
 - 앱 시작 시 기존 Windows 최근 항목 가져오기
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상도 추정 기록으로 수집
+- 시작 시와 수동 새로고침 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
 - Jump List DestList 접근 횟수를 대상별 최대값으로 추정 횟수에 반영
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
-- 항목별 수집원(최근 항목·Jump List·최근 문서)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
+- 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
 - 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
@@ -70,11 +71,12 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 | `Sample Player` | 해당 애플리케이션에서 열린 항목 |
 | `ext:pdf app:"Sample Player"` | PDF이면서 해당 앱에서 열린 항목 |
 | `source:jumplist` | Jump List에서 관측된 항목 |
+| `source:opensave` | 파일 열기/저장 대화상자 MRU에서 관측된 항목 |
 | `exists:false` | 저장된 존재 상태가 없는 항목 |
 | `after:2026-09-01` | 마지막 기록이 2026-09-01 이후인 항목 |
 | `before:2026-09-02` | 마지막 기록이 2026-09-02 이전인 항목 |
 
-구조화 검색식도 지원합니다. `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false`, `after:2026-09-01`, `before:2026-09-02`를 사용할 수 있습니다. 같은 종류의 값을 여러 개 쓰면 OR로 묶이고, 다른 조건과 일반 검색어는 AND로 결합됩니다. `after:`·`before:`는 전체 기간의 마지막 기록 시각을 로컬 날짜로 비교하며 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 형식을 지원합니다. `C:\path`나 `https://...`처럼 알려지지 않은 접두사는 일반 검색어로 처리합니다.
+구조화 검색식도 지원합니다. `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `exists:true`, `exists:false`, `after:2026-09-01`, `before:2026-09-02`를 사용할 수 있습니다. 같은 종류의 값을 여러 개 쓰면 OR로 묶이고, 다른 조건과 일반 검색어는 AND로 결합됩니다. `after:`·`before:`는 전체 기간의 마지막 기록 시각을 로컬 날짜로 비교하며 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 형식을 지원합니다. `C:\path`나 `https://...`처럼 알려지지 않은 접두사는 일반 검색어로 처리합니다.
 
 와일드카드에서 `*`는 0개 이상의 문자, `?`는 정확히 한 문자를 뜻합니다. 여러 검색어는 **AND 조건**으로 적용됩니다.
 
@@ -93,7 +95,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 ### 수집원과 신뢰도
 
-각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List), `recentdocs`(최근 문서 MRU)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 최근 문서 > Jump List).
+각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List), `recentdocs`(최근 문서 MRU), `opensave`(파일 열기/저장 대화상자 MRU)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 열기/저장 MRU > 최근 문서 > Jump List).
 
 신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. v1.6부터 수집원별 관측을 `recent_item_sources`에 따로 집계하며, 항목의 누적 횟수는 수집원별 횟수의 합계와 일치합니다. 기존 DB는 처음 열 때 스키마 버전 6으로 자동 이관되고, 기존 항목의 누적 열기 횟수는 대표 수집원의 추정 횟수로 차액을 배분해 보존합니다.
 
@@ -101,9 +103,11 @@ Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경
 
 최근 문서(RecentDocs) 레지스트리 값은 최근 항목 폴더의 바로가기 이름과 표시 이름만 담고 절대 파일 경로는 담지 않습니다. 로컬 표본에서도 모든 값이 이미 존재하는 최근 항목 바로가기와 일치했습니다. 따라서 RecentDocs를 별도 경로 수집원으로 사용하지 않으며, 기존 최근 항목 스캔 결과와 중복됩니다.
 
+Open/Save MRU는 `ComDlg32\OpenSavePidlMRU`의 확장자별 PIDL을 파일 경로로 해석해 수집합니다. 항목별 사용 시각과 횟수는 Windows가 저장하지 않으므로, 확장자 버킷의 마지막 쓰기 시각을 추정 최종 관측으로 사용하고 항목당 추정 1회만 기록합니다. 개별 열기 시각을 확정할 수 없어 날짜별 열기 이벤트와 날짜별 활동량에는 포함하지 않습니다. 같은 경로가 여러 버킷에 있으면 최신 버킷만 사용하며, 재스캔해도 횟수는 늘지 않습니다. 레지스트리 변경은 아직 실시간 감시하지 않으므로 앱 시작·수동 새로고침·설정 변경 시 반영됩니다.
+
 Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인덱스(Appx AUMID, 시작 메뉴 바로가기, App Paths, Explorer 사용 기록)로 해석해 애플리케이션 이름을 함께 저장합니다. 앱 이름은 **출처** 열의 둘째 줄에 표시되고, 툴팁에는 식별 방법(내장 카탈로그·레지스트리·Appx 패키지·실행 파일)이 나옵니다. 앱 정보는 CSV·JSON의 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`와 이벤트별 `EventAppId`, `EventApplicationName`, `EventApplicationSource`로도 내보냅니다. 로컬 인덱스는 메모리에서만 사용하며 경로를 외부로 보내지 않습니다.
 
-검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, Jump List, 최근 문서를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 `recent_item_sources`에 기록된 **수집원별 관측 행**을 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. 필터·목록·진단·내보내기가 모두 같은 수집원 집계를 사용합니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
+검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, 열기/저장 MRU, 최근 문서, Jump List를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 `recent_item_sources`에 기록된 **수집원별 관측 행**을 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. 필터·목록·진단·내보내기가 모두 같은 수집원 집계를 사용합니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
 
 **앱** 선택은 Jump List에서 식별된 애플리케이션 이름으로 결과를 좁힙니다. 앱 목록은 로컬 DB에 저장된 이름에서 자동으로 구성되며, **앱 없음**을 선택하면 앱 이름이 없는 항목만 표시합니다. 앱 필터도 칩으로 해제하고 저장 검색·내보내기에 포함할 수 있습니다.
 
@@ -116,7 +120,7 @@ Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인�
 - 수집원별 애플리케이션 이름
 - 수집원별 링크 경로
 
-수집원은 최근 항목 > 최근 문서 > Jump List 우선순위로 정렬됩니다. **정보 복사**로 상세 내용을 클립보드에 복사할 수 있습니다.
+수집원은 최근 항목 > 열기/저장 MRU > 최근 문서 > Jump List 우선순위로 정렬됩니다. **정보 복사**로 상세 내용을 클립보드에 복사할 수 있습니다.
 
 ### 파일 존재 상태
 
@@ -302,11 +306,12 @@ Your history is not sent to an external server. It remains in the database file 
 - Switch the interface between Korean and English from the main window. The choice is saved locally.
 - Imports existing Windows Recent Items at startup
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes
+- Collects Windows Open/Save dialog MRU entries as estimated records at startup and on manual refresh
 - Applies the maximum DestList access count per target to the estimated open count
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
 - Saves recording pause and excluded-folder settings across restarts
 - Tracks how often an item reappears and when it was last seen
-- Shows each item's collection source (Recent Items, Jump List, or recent documents) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
+- Shows each item's collection source (Recent Items, Jump List, recent documents, or Open/Save MRU) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
 - Shows per-source counts, first/last observations, application, and link path in a details window
 - Shows Jump List application names in the Source column and CSV/JSON exports
 - Preserves individual open events and filters them by an exact calendar date
@@ -343,11 +348,12 @@ The search box matches file names, full paths, and application names. Press `Ctr
 | `Sample Player` | Items opened by that application |
 | `ext:pdf app:"Sample Player"` | PDFs opened by that application |
 | `source:jumplist` | Items observed in a Jump List |
+| `source:opensave` | Items observed in the Open/Save dialog MRU |
 | `exists:false` | Items whose last recorded state is missing |
 | `after:2026-09-01` | Items last recorded on or after September 1, 2026 |
 | `before:2026-09-02` | Items last recorded before September 2, 2026 |
 
-Structured search terms are supported: `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `exists:true`, `exists:false`, `after:2026-09-01`, and `before:2026-09-02`. Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed. `after:` and `before:` compare the lifetime last-seen time as a local date and accept `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, and `yyyyMMdd`. Unknown prefixes such as `C:\path` or `https://...` remain ordinary search text.
+Structured search terms are supported: `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `exists:true`, `exists:false`, `after:2026-09-01`, and `before:2026-09-02`. Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed. `after:` and `before:` compare the lifetime last-seen time as a local date and accept `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, and `yyyyMMdd`. Unknown prefixes such as `C:\path` or `https://...` remain ordinary search text.
 
 In wildcard expressions, `*` matches zero or more characters and `?` matches exactly one character. Multiple terms are combined with **AND semantics**.
 
@@ -366,7 +372,7 @@ For the most accurate date history, enable **background startup at Windows sign-
 
 ### Collection source and confidence
 
-Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), and `recentdocs` (the recent-documents MRU). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > recent documents > Jump List).
+Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), `recentdocs` (the recent-documents MRU), and `opensave` (the Open/Save dialog MRU). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > Open/Save MRU > recent documents > Jump List).
 
 Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Since v1.6, per-source observations are aggregated in `recent_item_sources`, and each item's cumulative open count equals the sum of its source counts. Existing databases migrate to schema version 6 automatically; the migration assigns any legacy count difference to the representative source's estimated count so the total is preserved.
 
@@ -374,9 +380,11 @@ Jump Lists are read at startup, on manual refresh, and when a Jump List file cha
 
 The RecentDocs registry values contain only shortcut names and display names under the Recent Items folder, not absolute file paths. Every value in the local sample matched a Recent Items shortcut that already existed, so RecentDocs is not used as a separate path collector; it would duplicate the Recent Items scan.
 
+The Open/Save MRU collector resolves the per-extension PIDLs under `ComDlg32\OpenSavePidlMRU` to file paths. Windows stores neither a per-item timestamp nor an access count, so the extension bucket's last write time becomes the estimated last observation and each item gets one estimated open. Because an individual open time cannot be proven, these observations do not create per-open events and are not included in daily activity or date-specific filters. If the same path appears in several buckets, only the newest bucket is used, and rescanning does not inflate the count. Registry changes are not watched yet; updates appear at startup, on manual refresh, or after a settings change.
+
 Jump List items also store an application name resolved from the file's AppID using the bundled catalog and a local index (Appx AUMIDs, Start Menu shortcuts, App Paths, and Explorer usage). The name appears on the second line of the **Source** column, and its tooltip shows the identification method (built-in catalog, registry, Appx package, or executable). Application data is exported as `ItemAppId`, `ItemApplicationName`, and `ItemApplicationSource`, with matching `Event*` fields per event. The local index stays in memory and never sends paths off the machine.
 
-The **Source** filter in the search bar selects all sources, Recent Items, Jump List, or recent documents. It checks the per-source observation rows in `recent_item_sources`, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. Filters, source lists, diagnostics, and exports all use this same per-source aggregate. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
+The **Source** filter in the search bar selects all sources, Recent Items, Open/Save MRU, recent documents, or Jump List. It checks the per-source observation rows in `recent_item_sources`, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. Filters, source lists, diagnostics, and exports all use this same per-source aggregate. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
 
 The **Application** filter narrows results by the application name identified from Jump Lists. The list is built automatically from names stored in the local database; choose **No application** to show only items without an application name. The application filter can also be removed from its chip and saved in searches and exports.
 
@@ -389,7 +397,7 @@ Select a result and choose **Details** at the bottom of the window to view per-s
 - application name per source
 - link path per source
 
-Sources are ordered Recent Items > recent documents > Jump List. **Copy report** copies the details to the clipboard.
+Sources are ordered Recent Items > Open/Save MRU > recent documents > Jump List. **Copy report** copies the details to the clipboard.
 
 ### Project groups
 

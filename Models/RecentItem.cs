@@ -16,7 +16,8 @@ public sealed record RecentItemCandidate(
     string? AppId = null,
     string? ApplicationName = null,
     string? ApplicationSource = null,
-    int? EstimatedAccessCount = null);
+    int? EstimatedAccessCount = null,
+    bool RecordsOpenEvent = true);
 
 public sealed record RecentItem(
     long Id,
