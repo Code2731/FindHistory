@@ -15,7 +15,8 @@ public sealed record RecentItemCandidate(
     RecordConfidence Confidence = RecordConfidence.Exact,
     string? AppId = null,
     string? ApplicationName = null,
-    string? ApplicationSource = null);
+    string? ApplicationSource = null,
+    int? EstimatedAccessCount = null);
 
 public sealed record RecentItem(
     long Id,

@@ -94,6 +94,7 @@ public sealed class JumpListSourceCollector : IHistorySourceCollector
                 }
 
                 var isDirectory = !Path.HasExtension(targetPath) && Directory.Exists(targetPath);
+                var accessCount = Math.Max(1, entry.AccessCount ?? 1);
                 var candidate = new RecentItemCandidate(
                     targetPath,
                     GetDisplayName(targetPath, isDirectory),
@@ -106,12 +107,31 @@ public sealed class JumpListSourceCollector : IHistorySourceCollector
                     RecordConfidence.Estimated,
                     file.AppId,
                     file.ApplicationName,
-                    file.ApplicationSource);
+                    file.ApplicationSource,
+                    accessCount);
 
-                if (!candidates.TryGetValue(targetPath, out var current) ||
-                    candidate.LinkWriteTime > current.LinkWriteTime)
+                if (!candidates.TryGetValue(targetPath, out var current))
                 {
                     candidates[targetPath] = candidate;
+                    continue;
+                }
+
+                var maxAccessCount = Math.Max(
+                    candidate.EstimatedAccessCount ?? 0,
+                    current.EstimatedAccessCount ?? 0);
+                if (candidate.LinkWriteTime > current.LinkWriteTime)
+                {
+                    candidates[targetPath] = candidate with
+                    {
+                        EstimatedAccessCount = maxAccessCount
+                    };
+                }
+                else if (maxAccessCount > (current.EstimatedAccessCount ?? 0))
+                {
+                    candidates[targetPath] = current with
+                    {
+                        EstimatedAccessCount = maxAccessCount
+                    };
                 }
             }
         }

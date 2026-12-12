@@ -2519,8 +2519,14 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 last_seen_utc = CASE
                     WHEN $seenUtc > last_seen_utc THEN $seenUtc ELSE last_seen_utc END,
                 exact_open_count = exact_open_count + $exactDelta,
-                estimated_open_count = estimated_open_count + $estimatedDelta,
-                open_count = exact_open_count + $exactDelta + estimated_open_count + $estimatedDelta,
+                estimated_open_count = CASE
+                    WHEN $reportedAccessCount > 0
+                    THEN MAX(estimated_open_count, $reportedAccessCount)
+                    ELSE estimated_open_count + $estimatedDelta END,
+                open_count = exact_open_count + $exactDelta + CASE
+                    WHEN $reportedAccessCount > 0
+                    THEN MAX(estimated_open_count, $reportedAccessCount)
+                    ELSE estimated_open_count + $estimatedDelta END,
                 confidence = CASE
                     WHEN exact_open_count + $exactDelta > 0 THEN 'exact' ELSE 'estimated' END,
                 app_id = CASE
@@ -2540,6 +2546,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.Parameters.Add("$seenUtc", SqliteType.Text);
         command.Parameters.Add("$exactDelta", SqliteType.Integer);
         command.Parameters.Add("$estimatedDelta", SqliteType.Integer);
+        command.Parameters.Add("$reportedAccessCount", SqliteType.Integer);
         command.Parameters.Add("$appId", SqliteType.Text);
         command.Parameters.Add("$applicationName", SqliteType.Text);
         command.Parameters.Add("$applicationSource", SqliteType.Text);
@@ -2667,16 +2674,15 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var finalSource = existingEvent is null || !candidateEstimated || existingEvent.Value.IsEstimated
             ? item.Source
             : existingEvent.Value.Source;
+        var reportedAccessCount = finalEstimated
+            ? Math.Max(1, item.EstimatedAccessCount ?? 1)
+            : 0;
 
         long exactDelta = 0;
         long estimatedDelta = 0;
         if (existingEvent is null)
         {
-            if (finalEstimated)
-            {
-                estimatedDelta = 1;
-            }
-            else
+            if (!finalEstimated)
             {
                 exactDelta = 1;
             }
@@ -2689,11 +2695,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 exactDelta: existingEvent.Value.IsEstimated ? 0 : -1,
                 estimatedDelta: existingEvent.Value.IsEstimated ? -1 : 0,
                 cancellationToken);
-            if (finalEstimated)
-            {
-                estimatedDelta = 1;
-            }
-            else
+            if (!finalEstimated)
             {
                 exactDelta = 1;
             }
@@ -2704,6 +2706,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         observationCommand.Parameters["$seenUtc"].Value = seenUtc;
         observationCommand.Parameters["$exactDelta"].Value = exactDelta;
         observationCommand.Parameters["$estimatedDelta"].Value = estimatedDelta;
+        observationCommand.Parameters["$reportedAccessCount"].Value = reportedAccessCount;
         observationCommand.Parameters["$appId"].Value = (object?)item.AppId ?? DBNull.Value;
         observationCommand.Parameters["$applicationName"].Value = (object?)item.ApplicationName ?? DBNull.Value;
         observationCommand.Parameters["$applicationSource"].Value = (object?)item.ApplicationSource ?? DBNull.Value;

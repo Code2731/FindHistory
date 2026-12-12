@@ -309,7 +309,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.6 — 수집 정확도 모델
 
-현재 상태: **2026-12-11 구현 완료 — v1.6.0 릴리즈 후보**. DestList 접근 횟수는 필드 검증을 완료했고, 집계 반영과 수집원별 상세 UI 패널은 후속입니다.
+현재 상태: **2026-12-11 구현 완료 — v1.6.0 릴리즈 후보**. DestList 접근 횟수 반영까지 완료했고, 수집원별 상세 UI 패널은 후속입니다.
 
 구현 지시서: [V1.6_IMPLEMENTATION_PLAN.md](V1.6_IMPLEMENTATION_PLAN.md)
 릴리즈 노트: [RELEASE_NOTES_1.6.0.md](RELEASE_NOTES_1.6.0.md)
@@ -322,7 +322,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] CSV `ItemCollectionSourceDetails`·JSON `collectionSourceDetails` 추가(기존 필드 유지)
 - [x] DB 스키마 v6 이관과 v0~v5 회귀 테스트, 기존 열기 횟수 보존
 - [x] 10만 건 검색·UI 스냅샷·JSON 내보내기 재측정
-- [ ] DestList 접근 횟수를 수집원 추정 횟수에 반영 — 승격·중복 집계 규칙 확정 후
+- [x] DestList 접근 횟수를 수집원 추정 횟수에 반영 — 대상별 최대값, 재스캔 중복 없음
 - [ ] 수집원별 상세 UI 패널
 
 ### DestList 접근 횟수 검증 — 2026-12-12
@@ -332,7 +332,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] 로컬 표본 4,813개 항목 중 4,520개 접근 횟수 확인 — 1이 3,408개, 최대 2,734
 - [x] `DestListEntryInfo`·`JumpListEntry`·프로토타입 JSON/텍스트에 score·recent rank·access count 분리
 - [x] 합성 DestList와 자체 테스트 96개 통과
-- [ ] 접근 횟수를 수집원 추정 횟수에 반영 — 정확 승격·중복 집계 규칙 확정 후
+- [x] 접근 횟수를 수집원 추정 횟수에 반영 — 대상별 최대값, 같은 시각·재스캔 중복 없음
 
 ### v1.6.0 릴리즈 준비 — 2026-12-11
 

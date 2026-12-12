@@ -300,6 +300,42 @@ try
                { OpenCount: 0, Exact: 0, Estimated: 0, Confidence: "estimated" },
         "추정 이벤트가 같은 시각의 정확 이벤트로 승격될 때 수집원 횟수가 조정되지 않았습니다.");
 
+    await using (var accessDatabase = new RecentDatabase(
+                     Path.Combine(testRoot, "access-count", "findhistory.db")))
+    {
+        await accessDatabase.InitializeAsync();
+        var accessTarget = Path.Combine(testRoot, "access-count", "access-count.txt");
+        var accessTime = new DateTimeOffset(2026, 9, 6, 10, 0, 0, TimeSpan.Zero);
+        await accessDatabase.UpsertAsync(new RecentItemCandidate(
+            accessTarget, "access-count.txt", "TXT", "파일", "access-count.lnk", accessTime, true,
+            CollectionSource.JumpList, RecordConfidence.Estimated,
+            EstimatedAccessCount: 5));
+        var accessItem = (await accessDatabase.SearchAsync("access-count", null)).Single();
+        var accessRows = await ReadAllSourceRowsAsync(accessDatabase.DatabasePath, accessTarget);
+        Assert(accessItem.OpenCount == 5 &&
+               accessRows.Single(row => row.Source == "jumplist") is
+                   { OpenCount: 5, Exact: 0, Estimated: 5, Confidence: "estimated" },
+            "DestList 접근 횟수가 새 Jump List 수집원 추정 횟수에 반영되지 않았습니다.");
+        await accessDatabase.UpsertAsync(new RecentItemCandidate(
+            accessTarget, "access-count.txt", "TXT", "파일", "access-count.lnk", accessTime, true,
+            CollectionSource.JumpList, RecordConfidence.Estimated,
+            EstimatedAccessCount: 7));
+        accessRows = await ReadAllSourceRowsAsync(accessDatabase.DatabasePath, accessTarget);
+        Assert(accessRows.Single(row => row.Source == "jumplist") is
+                   { OpenCount: 7, Estimated: 7 },
+            "같은 시각의 더 큰 DestList 접근 횟수가 최대값으로 반영되지 않았습니다.");
+        await accessDatabase.UpsertAsync(new RecentItemCandidate(
+            accessTarget, "access-count.txt", "TXT", "파일", "access-count.lnk",
+            accessTime.AddHours(1), true, CollectionSource.JumpList, RecordConfidence.Estimated,
+            EstimatedAccessCount: 3));
+        accessItem = (await accessDatabase.SearchAsync("access-count", null)).Single();
+        accessRows = await ReadAllSourceRowsAsync(accessDatabase.DatabasePath, accessTarget);
+        Assert(accessItem.OpenCount == 7 &&
+               accessRows.Single(row => row.Source == "jumplist") is
+                   { OpenCount: 7, Estimated: 7 },
+            "더 작은 DestList 접근 횟수가 기존 최대 추정 횟수를 감소시켰습니다.");
+    }
+
     var estimatedExportTarget = Path.Combine(testRoot, "sources", "estimated-jump.txt");
     await database.UpsertAsync(new RecentItemCandidate(
         estimatedExportTarget, "estimated-jump.txt", "TXT", "파일", "estimated-jump.lnk",
@@ -396,7 +432,7 @@ try
     Assert((await database.SearchAsync("updated_label", null)).Count == 1,
         "수정된 항목이 FTS 인덱스에 반영되지 않았습니다.");
     var updatedStats = await database.GetStatsAsync();
-    Assert(updatedStats.UniqueItems == 34 && updatedStats.TotalOpenCount == 42,
+    Assert(updatedStats.UniqueItems == 34 && updatedStats.TotalOpenCount == 40,
         "누적 통계 트리거가 추가/갱신 횟수를 정확히 반영하지 못했습니다.");
 
     var eventTarget = Path.Combine(testRoot, "timeline", "daily-notes.md");
@@ -1523,8 +1559,9 @@ try
             "0123456789abcdef.automaticDestinations-ms",
             JumpListSource.Automatic,
             [
-                JumpEntry(jumpFileTarget, lastModified: olderJumpTime),
-                JumpEntry(jumpFileTarget, lastModified: newerJumpTime),
+                JumpEntry(jumpFileTarget, lastModified: olderJumpTime, accessCount: 9),
+                JumpEntry(jumpFileTarget, lastModified: newerJumpTime, accessCount: 3),
+                JumpEntry(jumpFileTarget, lastModified: newerJumpTime, accessCount: 7),
                 JumpEntry("https://example.com/not-a-file", targetSource: "idlist-uri",
                     uri: "https://example.com/not-a-file"),
                 JumpEntry(Path.Combine("Documents", "relative.txt"), targetSource: "idlist-relative"),
@@ -1551,6 +1588,7 @@ try
            collectedJumpFile.AppId == "0123456789abcdef" &&
            collectedJumpFile.ApplicationName == "Fixture App" &&
            collectedJumpFile.ApplicationSource == "catalog" &&
+           collectedJumpFile.EstimatedAccessCount == 9 &&
            collectedJumpFile.Exists,
         "Jump List 파일 항목의 수집원·신뢰도·최신 시각·앱 정보가 올바르지 않습니다.");
     Assert(jumpCollected.Single(item => item.TargetPath == jumpEnvTarget).TargetPath == jumpEnvTarget,
@@ -2349,6 +2387,7 @@ static JumpListEntry JumpEntry(
     string? env = null,
     DateTimeOffset? lastModified = null,
     DateTimeOffset? linkWrite = null,
+    int? accessCount = null,
     string? idListKind = null) =>
     new(
         JumpListSource.Automatic,
@@ -2360,7 +2399,7 @@ static JumpListEntry JumpEntry(
         null,
         lastModified,
         null,
-        null,
+        accessCount,
         target,
         null,
         null,

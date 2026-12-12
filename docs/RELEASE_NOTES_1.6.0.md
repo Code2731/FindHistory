@@ -17,7 +17,7 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
   - 수집원별 마지막 링크 경로
 - 항목의 누적 열기 횟수는 수집원별 횟수의 합계와 일치
 - 정확 이벤트는 새 timestamp에만 1회 증가, 같은 timestamp 재삽입은 증가하지 않음
-- 추정 이벤트는 새 관측 시각마다 1회 증가하며, Jump List DestList 접근 횟수는 아직 사용하지 않음
+- 추정 이벤트는 새 관측 시각마다 1회 증가하며, Jump List DestList 접근 횟수는 대상별 최대값을 추정 횟수에 반영합니다.
 - 정확 관측으로 승격될 때 추정 횟수를 정확 횟수로 이동
 - 여러 앱에서 같은 파일을 연 경우 수집원별·이벤트별 앱 정보를 구분
 
@@ -73,8 +73,8 @@ v1.6은 수집원별 관측을 별도 테이블로 집계해 필터·진단·내
 
 ## 알려진 제한
 
-- Jump List `DestList` 접근 횟수 필드는 오프셋 116(int)으로 검증했지만, 승격·중복 집계 규칙 확정 전까지 누적 횟수에 반영하지 않습니다.
-- 추정 이벤트는 새 관측 시각마다 1회 증가하므로, Jump List가 같은 파일의 마지막 시각을 자주 갱신하면 추정 횟수가 늘 수 있습니다.
+- Jump List `DestList` 접근 횟수를 대상별 최대값으로 추정 횟수에 반영합니다. 정확 이벤트로 승격되거나 여러 수집원이 겹치면 추정 횟수가 조정될 수 있습니다.
+- Jump List 접근 횟수는 대상별 최대값을 사용하므로 같은 값의 재관측은 추정 횟수를 늘리지 않습니다. 접근 횟수가 실제로 증가한 경우에만 추정 횟수가 늘어납니다.
 - 진단의 수집원별 항목 수는 항목이 여러 수집원에 속할 수 있어 고유 항목 수 합계와 다를 수 있습니다.
 - 수집원별 상세 UI 패널은 아직 제공하지 않습니다. 상세 정보는 내보내기에서 확인할 수 있습니다.
 
@@ -95,8 +95,7 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
 
 ### Per-source observation aggregate
 
-- Adds a `recent_item_sources` table:
-  - first and last observation time per source
+- Adds a `recent_item_sources` table:  - first and last observation time per source
   - open count per source
   - exact and estimated open counts
   - confidence per source
@@ -104,7 +103,7 @@ v1.6 aggregates per-source observations in a dedicated table to improve the accu
   - last link path per source
 - Each item's cumulative open count equals the sum of its source counts.
 - Exact events increment only for a new timestamp; reinserting the same timestamp does not increment.
-- Estimated events increment once per new observation time. Jump List DestList access counts are still not used.
+- Estimated events increment once per new observation time. DestList access counts are applied to the estimated count using the maximum value per target.
 - Promotion from estimated to exact moves the count from estimated to exact.
 - Per-source and per-event application identity is kept when several applications open the same file.
 
@@ -160,8 +159,8 @@ On 100,000 synthetic items:
 
 ## Known limitations
 
-- The Jump List `DestList` access-count field is verified at offset 116 (int), but it is not used in cumulative counts until promotion and overlap rules are finalized.
-- Estimated events increment once per new observation time, so frequent Jump List timestamp updates can increase the estimated count.
+- The Jump List `DestList` access count is applied to the estimated count using the maximum value per target. Promotion to an exact event or overlapping sources can adjust the estimate.
+- DestList access counts use the maximum value per target, so re-observing the same value does not increase the estimate. The estimate grows only when the reported access count grows.
 - Per-source item counts can exceed the unique item total because one item may belong to multiple sources.
 - A per-source detail panel is not provided yet; details are available in exports.
 
