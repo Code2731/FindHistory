@@ -348,7 +348,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 - [x] 프로젝트 버전 `1.6.0`으로 갱신
 - [x] 한국어·영어 릴리즈 노트 작성 — [RELEASE_NOTES_1.6.0.md](RELEASE_NOTES_1.6.0.md)
-- [x] Release ZIP·SHA-256 생성 — `FindHistory-v1.6.0-win-x64.zip`, 480개 엔트리, 74.4 MB, SHA-256 `a273a0fb0a18dbf20cd155c8fa324314094dab671413c3d9ab10c536aa2c61df`
+- [x] Release ZIP·SHA-256 생성 — `FindHistory-v1.6.0-win-x64.zip`, 480개 엔트리, 74.4 MB, SHA-256 `a335efaa67c67d5d00f07c2dc4a8c94bee9cb9cb4e32dac615f8d4320ada5079`
 - [ ] `publish` 폴더 갱신 — 실행 중인 `publish\FindHistory.exe`를 종료한 뒤 `scripts/Publish-Release.ps1` 실행
 - [ ] GitHub 릴리즈 게시 — 별도 사용자 요청이 있을 때만
 
