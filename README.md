@@ -32,12 +32,13 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상도 추정 기록으로 수집
 - 시작 시, 수동 새로고침, 레지스트리 변경 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
 - 시작 시, 수동 새로고침, 레지스트리 변경 시 파일 대화상자의 앱별 마지막 폴더(LastVisited)를 추정 기록으로 수집
+- 시작 시와 다시 스캔할 때 VS Code 계열 편집기(Cursor·VSCodium 포함)의 최근 파일·폴더를 추정 기록으로 수집
 - `ComDlg32` 레지스트리 변경을 실시간 감시하고 1.5초 디바운스 후 자동 재스캔
 - Jump List DestList 접근 횟수를 대상별 최대값으로 추정 횟수에 반영
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
-- 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU·앱 마지막 폴더)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
+- 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU·편집기 최근 항목·앱 마지막 폴더)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
 - 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
@@ -74,12 +75,13 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 | `ext:pdf app:"Sample Player"` | PDF이면서 해당 앱에서 열린 항목 |
 | `source:jumplist` | Jump List에서 관측된 항목 |
 | `source:opensave` | 파일 열기/저장 대화상자 MRU에서 관측된 항목 |
+| `source:editor` | VS Code 계열 편집기의 최근 파일·폴더 |
 | `source:lastvisited` | 파일 대화상자에서 앱별로 마지막에 방문한 폴더 |
 | `exists:false` | 저장된 존재 상태가 없는 항목 |
 | `after:2026-09-01` | 마지막 기록이 2026-09-01 이후인 항목 |
 | `before:2026-09-02` | 마지막 기록이 2026-09-02 이전인 항목 |
 
-구조화 검색식도 지원합니다. `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `source:lastvisited`, `exists:true`, `exists:false`, `after:2026-09-01`, `before:2026-09-02`를 사용할 수 있습니다. 같은 종류의 값을 여러 개 쓰면 OR로 묶이고, 다른 조건과 일반 검색어는 AND로 결합됩니다. `after:`·`before:`는 전체 기간의 마지막 기록 시각을 로컬 날짜로 비교하며 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 형식을 지원합니다. `C:\path`나 `https://...`처럼 알려지지 않은 접두사는 일반 검색어로 처리합니다.
+구조화 검색식도 지원합니다. `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `source:editor`, `source:lastvisited`, `exists:true`, `exists:false`, `after:2026-09-01`, `before:2026-09-02`를 사용할 수 있습니다. 같은 종류의 값을 여러 개 쓰면 OR로 묶이고, 다른 조건과 일반 검색어는 AND로 결합됩니다. `after:`·`before:`는 전체 기간의 마지막 기록 시각을 로컬 날짜로 비교하며 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 형식을 지원합니다. `C:\path`나 `https://...`처럼 알려지지 않은 접두사는 일반 검색어로 처리합니다.
 
 와일드카드에서 `*`는 0개 이상의 문자, `?`는 정확히 한 문자를 뜻합니다. 여러 검색어는 **AND 조건**으로 적용됩니다.
 
@@ -98,7 +100,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 ### 수집원과 신뢰도
 
-각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List), `recentdocs`(최근 문서 MRU), `opensave`(파일 열기/저장 대화상자 MRU), `lastvisited`(앱별 마지막 방문 폴더)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 열기/저장 MRU > 앱 마지막 폴더 > 최근 문서 > Jump List).
+각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List), `recentdocs`(최근 문서 MRU), `opensave`(파일 열기/저장 대화상자 MRU), `editor`(VS Code 계열 편집기 최근 항목), `lastvisited`(앱별 마지막 방문 폴더)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 열기/저장 MRU > 편집기 최근 항목 > 앱 마지막 폴더 > 최근 문서 > Jump List).
 
 신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. v1.6부터 수집원별 관측을 `recent_item_sources`에 따로 집계하며, 항목의 누적 횟수는 수집원별 횟수의 합계와 일치합니다. 기존 DB는 처음 열 때 스키마 버전 6으로 자동 이관되고, 기존 항목의 누적 열기 횟수는 대표 수집원의 추정 횟수로 차액을 배분해 보존합니다.
 
@@ -110,9 +112,11 @@ Open/Save MRU는 `ComDlg32\OpenSavePidlMRU`의 확장자별 PIDL을 파일 경�
 
 앱 마지막 폴더(LastVisited)는 `ComDlg32\LastVisitedPidlMRU`의 실행 파일 이름과 폴더 PIDL을 분리해 수집합니다. 폴더 항목으로 저장하고 실행 파일 이름에서 확장자를 뺀 값을 애플리케이션 이름으로 사용합니다. 항목별 방문 시각·횟수가 없어 키 마지막 쓰기 시각을 추정 최종 관측으로 쓰며, 폴더당 추정 1회만 기록합니다. 같은 폴더를 여러 앱이 마지막 폴더로 가지고 있으면 MRU 순서에서 가장 앞선 앱 하나로 합칩니다. Open/Save와 마찬가지로 개별 열기 이벤트·날짜별 활동량에는 포함하지 않으며, 레지스트리 변경은 같은 실시간 감시 경로로 자동 반영됩니다.
 
+편집기 최근 항목(Editor)은 VS Code·Code Insiders·Cursor·VSCodium의 `state.vscdb`에 있는 `history.recentlyOpenedPathsList`에서 최근 파일·폴더·저장된 작업 영역을 읽습니다. `file:` URI만 대상으로 하고 원격 작업 영역·URL·상대 경로는 제외하며, VS Code가 쓰는 `file:///c%3A/...` 형식도 정규화합니다. 항목별 열기 시각·횟수가 없어 상태 DB의 마지막 쓰기 시각을 추정 최종 관측으로 쓰고 항목당 추정 1회만 기록합니다. Open/Save·LastVisited와 마찬가지로 개별 열기 이벤트·날짜별 활동량에는 포함하지 않습니다. 편집기 상태 DB 자체의 변경은 감시하지 않으므로 새 항목은 다음 스캔에서 반영됩니다.
+
 Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인덱스(Appx AUMID, 시작 메뉴 바로가기, App Paths, Explorer 사용 기록)로 해석해 애플리케이션 이름을 함께 저장합니다. 앱 이름은 **출처** 열의 둘째 줄에 표시되고, 툴팁에는 식별 방법(내장 카탈로그·레지스트리·Appx 패키지·실행 파일)이 나옵니다. 앱 정보는 CSV·JSON의 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`와 이벤트별 `EventAppId`, `EventApplicationName`, `EventApplicationSource`로도 내보냅니다. 로컬 인덱스는 메모리에서만 사용하며 경로를 외부로 보내지 않습니다.
 
-검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, 열기/저장 MRU, 최근 문서, 앱 마지막 폴더, Jump List를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 `recent_item_sources`에 기록된 **수집원별 관측 행**을 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. 필터·목록·진단·내보내기가 모두 같은 수집원 집계를 사용합니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
+검색 조건의 **출처** 선택으로 전체 출처, 최근 항목, 열기/저장 MRU, 편집기 최근 항목, 최근 문서, 앱 마지막 폴더, Jump List를 구분해 조회할 수 있습니다. 출처 필터는 항목의 대표 수집원뿐 아니라 `recent_item_sources`에 기록된 **수집원별 관측 행**을 확인하므로, 최근 항목으로 저장된 파일이 Jump List에도 나타났다면 Jump List 필터에서도 찾을 수 있습니다. 필터·목록·진단·내보내기가 모두 같은 수집원 집계를 사용합니다. **출처** 열은 대표 수집원을 표시하고, 둘 이상이면 `+N`을 붙입니다. 툴팁에는 관측된 모든 수집원이 나옵니다. 필터 칩으로 개별 해제할 수 있고, 저장 검색과 내보내기에도 같은 조건이 적용됩니다.
 
 **앱** 선택은 Jump List에서 식별된 애플리케이션 이름으로 결과를 좁힙니다. 앱 목록은 로컬 DB에 저장된 이름에서 자동으로 구성되며, **앱 없음**을 선택하면 앱 이름이 없는 항목만 표시합니다. 앱 필터도 칩으로 해제하고 저장 검색·내보내기에 포함할 수 있습니다.
 
@@ -125,7 +129,7 @@ Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인�
 - 수집원별 애플리케이션 이름
 - 수집원별 링크 경로
 
-수집원은 최근 항목 > 열기/저장 MRU > 앱 마지막 폴더 > 최근 문서 > Jump List 우선순위로 정렬됩니다. **정보 복사**로 상세 내용을 클립보드에 복사할 수 있습니다.
+수집원은 최근 항목 > 열기/저장 MRU > 편집기 최근 항목 > 앱 마지막 폴더 > 최근 문서 > Jump List 우선순위로 정렬됩니다. **정보 복사**로 상세 내용을 클립보드에 복사할 수 있습니다.
 
 ### 파일 존재 상태
 
@@ -313,12 +317,13 @@ Your history is not sent to an external server. It remains in the database file 
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes
 - Collects Windows Open/Save dialog MRU entries as estimated records at startup, on manual refresh, and when the registry changes
 - Collects each application's last visited dialog folder from LastVisited MRU as estimated records at startup, on manual refresh, and when the registry changes
+- Collects recent files and folders from VS Code-family editors (including Cursor and VSCodium) as estimated records at startup and on rescans
 - Watches `ComDlg32` registry changes in real time and rescans after a 1.5-second debounce
 - Applies the maximum DestList access count per target to the estimated open count
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
 - Saves recording pause and excluded-folder settings across restarts
 - Tracks how often an item reappears and when it was last seen
-- Shows each item's collection source (Recent Items, Jump List, recent documents, Open/Save MRU, or last visited folder) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
+- Shows each item's collection source (Recent Items, Jump List, recent documents, Open/Save MRU, editor recent items, or last visited folder) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
 - Shows per-source counts, first/last observations, application, and link path in a details window
 - Shows Jump List application names in the Source column and CSV/JSON exports
 - Preserves individual open events and filters them by an exact calendar date
@@ -356,12 +361,13 @@ The search box matches file names, full paths, and application names. Press `Ctr
 | `ext:pdf app:"Sample Player"` | PDFs opened by that application |
 | `source:jumplist` | Items observed in a Jump List |
 | `source:opensave` | Items observed in the Open/Save dialog MRU |
+| `source:editor` | Recent files and folders from VS Code-family editors |
 | `source:lastvisited` | The last dialog folder visited by each application |
 | `exists:false` | Items whose last recorded state is missing |
 | `after:2026-09-01` | Items last recorded on or after September 1, 2026 |
 | `before:2026-09-02` | Items last recorded before September 2, 2026 |
 
-Structured search terms are supported: `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `source:lastvisited`, `exists:true`, `exists:false`, `after:2026-09-01`, and `before:2026-09-02`. Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed. `after:` and `before:` compare the lifetime last-seen time as a local date and accept `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, and `yyyyMMdd`. Unknown prefixes such as `C:\path` or `https://...` remain ordinary search text.
+Structured search terms are supported: `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `source:editor`, `source:lastvisited`, `exists:true`, `exists:false`, `after:2026-09-01`, and `before:2026-09-02`. Multiple values of the same kind are ORed; different conditions and free-text terms are ANDed. `after:` and `before:` compare the lifetime last-seen time as a local date and accept `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, and `yyyyMMdd`. Unknown prefixes such as `C:\path` or `https://...` remain ordinary search text.
 
 In wildcard expressions, `*` matches zero or more characters and `?` matches exactly one character. Multiple terms are combined with **AND semantics**.
 
@@ -380,7 +386,7 @@ For the most accurate date history, enable **background startup at Windows sign-
 
 ### Collection source and confidence
 
-Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), `recentdocs` (the recent-documents MRU), `opensave` (the Open/Save dialog MRU), and `lastvisited` (the last dialog folder per application). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > Open/Save MRU > last visited folder > recent documents > Jump List).
+Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), `recentdocs` (the recent-documents MRU), `opensave` (the Open/Save dialog MRU), `editor` (recent items from VS Code-family editors), and `lastvisited` (the last dialog folder per application). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > Open/Save MRU > editor recent items > last visited folder > recent documents > Jump List).
 
 Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Since v1.6, per-source observations are aggregated in `recent_item_sources`, and each item's cumulative open count equals the sum of its source counts. Existing databases migrate to schema version 6 automatically; the migration assigns any legacy count difference to the representative source's estimated count so the total is preserved.
 
@@ -392,9 +398,11 @@ The Open/Save MRU collector resolves the per-extension PIDLs under `ComDlg32\Ope
 
 The last visited folder collector splits each `ComDlg32\LastVisitedPidlMRU` value into an executable name and a folder PIDL. It stores folders with the executable name (without `.exe`) as the application name. Windows stores no per-folder timestamp or count, so the key's last write time is the estimated last observation and each folder gets one estimated open. If several applications share a folder, the application that appears first in MRU order is kept. Like Open/Save observations, these entries do not create per-open events and are not included in daily activity. Registry changes are reflected through the same live watch.
 
+The editor recent-items collector reads `history.recentlyOpenedPathsList` from the `state.vscdb` files of VS Code, Code Insiders, Cursor, and VSCodium. It accepts recent files, folders, and saved workspaces only through `file:` URIs, normalizes the `file:///c%3A/...` form used by VS Code, and excludes remote workspaces, URLs, and relative paths. Windows and the editors store no per-item open time or count, so the state database's last write time becomes the estimated last observation and each item gets one estimated open. Like Open/Save and LastVisited observations, these entries do not create per-open events and are not included in daily activity. The editor state databases themselves are not watched, so new items appear on the next scan.
+
 Jump List items also store an application name resolved from the file's AppID using the bundled catalog and a local index (Appx AUMIDs, Start Menu shortcuts, App Paths, and Explorer usage). The name appears on the second line of the **Source** column, and its tooltip shows the identification method (built-in catalog, registry, Appx package, or executable). Application data is exported as `ItemAppId`, `ItemApplicationName`, and `ItemApplicationSource`, with matching `Event*` fields per event. The local index stays in memory and never sends paths off the machine.
 
-The **Source** filter in the search bar selects all sources, Recent Items, Open/Save MRU, recent documents, last visited folder, or Jump List. It checks the per-source observation rows in `recent_item_sources`, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. Filters, source lists, diagnostics, and exports all use this same per-source aggregate. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
+The **Source** filter in the search bar selects all sources, Recent Items, Open/Save MRU, editor recent items, recent documents, last visited folder, or Jump List. It checks the per-source observation rows in `recent_item_sources`, so a file stored as Recent can still appear under the Jump List filter if Jump List also observed it. Filters, source lists, diagnostics, and exports all use this same per-source aggregate. The **Source** column shows the representative source and appends `+N` when more sources were observed; its tooltip lists them all. The filter can be removed from its chip, and saved searches and exports keep the same condition.
 
 The **Application** filter narrows results by the application name identified from Jump Lists. The list is built automatically from names stored in the local database; choose **No application** to show only items without an application name. The application filter can also be removed from its chip and saved in searches and exports.
 
@@ -407,7 +415,7 @@ Select a result and choose **Details** at the bottom of the window to view per-s
 - application name per source
 - link path per source
 
-Sources are ordered Recent Items > Open/Save MRU > last visited folder > recent documents > Jump List. **Copy report** copies the details to the clipboard.
+Sources are ordered Recent Items > Open/Save MRU > editor recent items > last visited folder > recent documents > Jump List. **Copy report** copies the details to the clipboard.
 
 ### Project groups
 

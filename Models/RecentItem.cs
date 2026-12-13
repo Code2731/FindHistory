@@ -87,6 +87,7 @@ public sealed record RecentItem(
         "registry" => LocalizationManager.Instance.Translate("레지스트리"),
         "aumid" => LocalizationManager.Instance.Translate("Appx 패키지"),
         "executable" => LocalizationManager.Instance.Translate("실행 파일"),
+        "editor" => LocalizationManager.Instance.Translate("편집기"),
         _ => source
     };
 }

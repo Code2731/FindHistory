@@ -70,6 +70,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                                      new CompositeHistorySourceCollector(
                                          new JumpListSourceCollector(_recentFolder),
                                          new OpenSaveMruSourceCollector(),
+                                         new EditorRecentSourceCollector(),
                                          new LastVisitedMruSourceCollector());
         _shellMruWatcher = shellMruWatcher ??
                            new RegistryChangeWatcher(

@@ -3,6 +3,7 @@ using FindHistory.Services;
 using FindHistory.Localization;
 using FindHistory.ViewModels;
 using FindHistory.JumpList;
+using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using System.Text;
 using System.Text.Json;
@@ -128,6 +129,10 @@ try
     Assert(lastVisitedQuery.Sources.SequenceEqual([CollectionSource.LastVisited]) &&
            lastVisitedQuery.TextTokens.Count == 0,
         "source:lastvisited 구조화 검색식을 해석하지 못했습니다.");
+    var editorQuery = SearchQueryParser.Parse("source:editor");
+    Assert(editorQuery.Sources.SequenceEqual([CollectionSource.Editor]) &&
+           editorQuery.TextTokens.Count == 0,
+        "source:editor 구조화 검색식을 해석하지 못했습니다.");
     var pathQuery = SearchQueryParser.Parse(@"D:\Work https://example.com source:unknown");
     Assert(pathQuery.TextTokens.SequenceEqual([@"D:\Work", "https://example.com", "source:unknown"]) &&
            pathQuery.Extensions.Count == 0 && pathQuery.Applications.Count == 0 &&
@@ -1787,6 +1792,99 @@ try
         }
     }
 
+    var editorRoot = Path.Combine(testRoot, "editor-recent");
+    Directory.CreateDirectory(editorRoot);
+    var editorFolder = Path.Combine(editorRoot, "Project A");
+    Directory.CreateDirectory(editorFolder);
+    var editorMissing = Path.Combine(editorRoot, "Missing Folder");
+    var editorNotes = Path.Combine(editorRoot, "notes.md");
+    await File.WriteAllTextAsync(editorNotes, "sample");
+    var editorWorkspace = Path.Combine(editorRoot, "team.code-workspace");
+    await File.WriteAllTextAsync(editorWorkspace, "{}");
+    var editorOther = Path.Combine(editorRoot, "Other Project");
+    Directory.CreateDirectory(editorOther);
+    var editorDatabase = Path.Combine(editorRoot, "Cursor", "state.vscdb");
+    var editorNewerDatabase = Path.Combine(editorRoot, "Code", "state.vscdb");
+    var editorBrokenDatabase = Path.Combine(editorRoot, "Broken", "state.vscdb");
+    var editorBaseTime = new DateTimeOffset(2026, 12, 10, 7, 0, 0, TimeSpan.Zero);
+    CreateEditorStateDatabase(editorDatabase, JsonSerializer.Serialize(new
+    {
+        entries = new object[]
+        {
+            new { folderUri = ToEditorFileUri(editorFolder) },
+            new { fileUri = ToEditorFileUri(editorNotes) },
+            new { folderUri = ToEditorFileUri(editorMissing) },
+            new { folderUri = "vscode-remote://ssh-remote+host/home/project" },
+            new { fileUri = "https://example.com/not-a-file" },
+            new { folderUri = ToEditorFileUri(editorFolder) },
+            new { workspace = new { id = "workspace-id", configPath = ToEditorFileUri(editorWorkspace) } },
+            new { folderUri = ToEditorFileUri(editorFolder), remoteAuthority = "ssh-remote+host" },
+            new { folderUri = 42 }
+        }
+    }));
+    CreateEditorStateDatabase(editorNewerDatabase, JsonSerializer.Serialize(new
+    {
+        entries = new object[]
+        {
+            new { folderUri = ToEditorFileUri(editorFolder) },
+            new { folderUri = ToVsCodeFileUri(editorOther) }
+        }
+    }));
+    CreateEditorStateDatabase(editorBrokenDatabase, "not-json");
+    var editorCollector = new EditorRecentSourceCollector(
+    [
+        new EditorRecentProduct(editorDatabase, "Cursor"),
+        new EditorRecentProduct(editorNewerDatabase, "Visual Studio Code")
+    ],
+        path => path == editorMissing ? false : null,
+        path => path == editorDatabase ? editorBaseTime : editorBaseTime.AddMinutes(5));
+    var editorCollected = editorCollector.Collect();
+    Assert(editorCollected.Count == 5,
+        "편집기 최근 항목 수집기가 중복·원격·비파일 값을 정리하지 못했습니다.");
+    var editorFolderCandidate = editorCollected.Single(item => item.TargetPath == editorFolder);
+    Assert(editorFolderCandidate is
+           {
+               Source: CollectionSource.Editor,
+               Confidence: RecordConfidence.Estimated,
+               EstimatedAccessCount: 1,
+               RecordsOpenEvent: false,
+               Exists: true,
+               ApplicationName: "Visual Studio Code",
+               ApplicationSource: "editor",
+               ItemKind: "폴더",
+               Extension: "",
+               DisplayName: "Project A"
+           } &&
+           editorFolderCandidate.LinkWriteTime == editorBaseTime.AddMinutes(5) &&
+           editorFolderCandidate.SourceLinkPath == editorNewerDatabase,
+        "편집기 폴더의 수집원·앱·시각·표시 정보가 올바르지 않습니다.");
+    Assert(editorCollected.Single(item => item.TargetPath == editorNotes) is
+           {
+               ApplicationName: "Cursor",
+               ItemKind: "파일",
+               Extension: "MD"
+           } editorNotesCandidate &&
+           editorNotesCandidate.LinkWriteTime == editorBaseTime,
+        "편집기 파일 항목의 앱·종류·확장자가 올바르지 않습니다.");
+    Assert(editorCollected.Single(item => item.TargetPath == editorMissing) is
+           { Exists: false, ApplicationName: "Cursor" },
+        "편집기 최근 항목의 누락 상태가 올바르지 않습니다.");
+    Assert(editorCollected.Single(item => item.TargetPath == editorWorkspace) is
+           { ItemKind: "파일", Extension: "CODE-WORKSPACE" },
+        "편집기 작업 영역 파일을 일반 파일 항목으로 수집하지 못했습니다.");
+    Assert(editorCollected.Single(item => item.TargetPath == editorOther).ApplicationName ==
+           "Visual Studio Code" &&
+           editorCollected.All(item =>
+               !item.TargetPath.Contains("ssh-remote", StringComparison.OrdinalIgnoreCase) &&
+               !item.TargetPath.Contains("example.com", StringComparison.OrdinalIgnoreCase)),
+        "편집기 원격·URL 항목이 파일 기록으로 포함되었습니다.");
+    var brokenEditorCollector = new EditorRecentSourceCollector(
+        [new EditorRecentProduct(editorBrokenDatabase, "Broken Editor")],
+        _ => null,
+        _ => editorBaseTime);
+    Assert(brokenEditorCollector.Collect().Count == 0,
+        "손상된 편집기 상태 DB가 예외 대신 빈 결과로 처리되지 않았습니다.");
+
     var registryWatchRoot = $@"Software\FindHistory\SmokeTests\{Guid.NewGuid():N}";
     try
     {
@@ -1944,6 +2042,80 @@ try
                 "lastvisited"));
         Assert(lastVisitedActivity.Sum(day => day.OpenCount) == 0,
             "항목별 시각이 없는 LastVisited 관측이 날짜별 열기 이벤트로 기록되었습니다.");
+    }
+
+    var editorSourceDatabasePath = Path.Combine(testRoot, "editor-source", "findhistory.db");
+    await using (var editorSourceDatabase = new RecentDatabase(editorSourceDatabasePath))
+    {
+        await editorSourceDatabase.InitializeAsync();
+        var editorObservedAt = editorBaseTime.AddHours(2);
+        var editorTarget = Path.Combine(testRoot, "editor-source", "Projects", "Alpha");
+        var editorCandidate = new RecentItemCandidate(
+            editorTarget,
+            "Alpha",
+            string.Empty,
+            "폴더",
+            editorNewerDatabase,
+            editorObservedAt,
+            true,
+            CollectionSource.Editor,
+            RecordConfidence.Estimated,
+            ApplicationName: "Visual Studio Code",
+            ApplicationSource: "editor",
+            EstimatedAccessCount: 1,
+            RecordsOpenEvent: false);
+        await editorSourceDatabase.UpsertAsync(editorCandidate);
+        await editorSourceDatabase.UpsertAsync(editorCandidate);
+        var storedEditorItem = (await editorSourceDatabase.SearchAsync("Alpha", null)).Single();
+        Assert(storedEditorItem is
+               {
+                   Source: CollectionSource.Editor,
+                   Confidence: RecordConfidence.Estimated,
+                   ItemKind: "폴더",
+                   OpenCount: 1,
+                   ApplicationName: "Visual Studio Code"
+               },
+            "편집기 최근 항목의 수집원·신뢰도·횟수가 올바르지 않습니다.");
+        var lastVisitedCandidate = editorCandidate with
+        {
+            Source = CollectionSource.LastVisited,
+            LinkWriteTime = editorObservedAt.AddHours(1),
+            ApplicationName = "word",
+            ApplicationSource = "executable"
+        };
+        await editorSourceDatabase.UpsertAsync(lastVisitedCandidate);
+        var mergedEditorItem = (await editorSourceDatabase.SearchAsync("Alpha", null)).Single();
+        Assert(mergedEditorItem.Source == CollectionSource.Editor && mergedEditorItem.OpenCount == 2,
+            "더 직접적인 편집기 수집원이 앱 마지막 폴더 관측에 덮어씌워졌습니다.");
+        Assert((await editorSourceDatabase.SearchAsync("source:editor", null)).Count == 1 &&
+               (await editorSourceDatabase.SearchAsync("source:lastvisited", null)).Count == 1,
+            "source:editor 구조화 검색이 편집기 관측과 일치하지 않습니다.");
+        var editorFiltered = await editorSourceDatabase.SearchWithStatsAsync(
+            string.Empty, null,
+            filters: new HistoryFilters(CollectionSource: CollectionSource.Editor));
+        Assert(editorFiltered.Items.Count == 1 &&
+               editorFiltered.Items[0].Source == CollectionSource.Editor,
+            "편집기 수집원 필터가 저장된 항목을 찾지 못했습니다.");
+        var editorDetails = await editorSourceDatabase.GetItemSourceDetailsAsync(
+            mergedEditorItem.Id);
+        Assert(editorDetails is
+               [
+                   { Source: CollectionSource.Editor, OpenCount: 1, EstimatedOpenCount: 1,
+                     ApplicationName: "Visual Studio Code" },
+                   { Source: CollectionSource.LastVisited, OpenCount: 1, EstimatedOpenCount: 1,
+                     ApplicationName: "word" }
+               ],
+            "편집기 수집원별 상세 집계 또는 우선순위가 올바르지 않습니다.");
+        var editorActivity = await editorSourceDatabase.GetDailyActivityAsync(
+            new HistoryDateRange(editorObservedAt.AddDays(-1), editorObservedAt.AddDays(1),
+                "editor"));
+        Assert(editorActivity.Sum(day => day.OpenCount) == 0,
+            "편집기 최근 항목 관측이 날짜별 열기 이벤트로 기록되었습니다.");
+        var editorCsvPath = Path.Combine(testRoot, "editor-export.csv");
+        await editorSourceDatabase.ExportToAsync(editorCsvPath, "csv");
+        var editorCsv = await File.ReadAllTextAsync(editorCsvPath);
+        Assert(editorCsv.Contains("\"editor\",\"estimated\"", StringComparison.Ordinal),
+            "편집기 수집원이 CSV 내보내기에 기록되지 않았습니다.");
     }
 
     var jumpCollectorDatabasePath = Path.Combine(testRoot, "jump-collector", "findhistory.db");
@@ -2902,6 +3074,37 @@ static async Task<(string Source, long OpenCount, long Exact, long Estimated, st
     }
 
     return rows.ToArray();
+}
+
+static void CreateEditorStateDatabase(string databasePath, string json)
+{
+    Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
+    using var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+        $"Data Source={databasePath};Pooling=False");
+    connection.Open();
+    using (var command = connection.CreateCommand())
+    {
+        command.CommandText = "CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT);";
+        command.ExecuteNonQuery();
+    }
+
+    using (var command = connection.CreateCommand())
+    {
+        command.CommandText = "INSERT INTO ItemTable (key, value) VALUES ($key, $value);";
+        command.Parameters.AddWithValue("$key", "history.recentlyOpenedPathsList");
+        command.Parameters.AddWithValue("$value", json);
+        command.ExecuteNonQuery();
+    }
+}
+
+static string ToEditorFileUri(string path) => new Uri(path).AbsoluteUri;
+
+static string ToVsCodeFileUri(string path)
+{
+    var segments = path.Split('\\');
+    var drive = segments[0].ToLowerInvariant().Replace(":", "%3A", StringComparison.Ordinal);
+    return "file:///" + drive + "/" +
+           string.Join("/", segments.Skip(1).Select(Uri.EscapeDataString));
 }
 
 sealed class FixedHistorySourceCollector(IReadOnlyList<RecentItemCandidate> items) : IHistorySourceCollector
