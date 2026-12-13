@@ -387,13 +387,13 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.7 — 추가 수집원
 
-현재 상태: **2026-12-13 Open/Save MRU·LastVisited MRU 구현 완료 — v1.7 개발 중**
+현재 상태: **2026-12-13 Open/Save MRU·LastVisited MRU·실시간 감시 구현 완료 — v1.7 개발 중**
 
-구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md), [V1.7_LASTVISITED_MRU.md](V1.7_LASTVISITED_MRU.md)
+구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md), [V1.7_LASTVISITED_MRU.md](V1.7_LASTVISITED_MRU.md), [V1.7_SHELL_MRU_WATCH.md](V1.7_SHELL_MRU_WATCH.md)
 
 - [x] Shell MRU `OpenSavePidlMRU` PIDL 파싱·수집 — 수집원 `opensave`, 추정 1회, 버킷 마지막 쓰기 시각
 - [x] Shell MRU `LastVisitedPidlMRU` 앱별 마지막 폴더 수집 — 수집원 `lastvisited`, 실행 파일 이름, 추정 1회
-- [ ] Shell MRU 레지스트리 변경 실시간 감시
+- [x] Shell MRU 레지스트리 변경 실시간 감시 — `ComDlg32` 하위 트리, 1.5초 디바운스
 - [ ] Office·VS Code·Adobe 등 앱별 MRU
 - [ ] RecentDocs 순위·표시 이름 보조 활용
 - [ ] URI 기록을 파일 기록과 분리한 별도 표시
@@ -422,6 +422,18 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] 임시 레지스트리 키 기반 회귀 테스트 — 실제 HKCU 비의존
 - [x] 로컬 표본 고유 폴더 20개(존재 18·누락 2), 앱 이름 20개 확인, 경로 비노출
 
+### Shell MRU 실시간 감시 — 2026-12-13
+
+- [x] `ComDlg32` 하위 트리를 `RegNotifyChangeKeyValue` 비동기 알림으로 감시 — 폴링 없음
+- [x] 알림 한 번마다 감시를 다시 등록하고, 1.5초 디바운스 후 전체 스캔
+- [x] Jump List 파일 변경과 같은 디바운스 경로를 공유해 연속 변경을 한 번의 스캔으로 처리
+- [x] 기록 일시정지 중 알림 무시, 재개 시 설정 갱신 스캔으로 반영
+- [x] 키 없음·등록 실패 시 15초 간격 재시도, 오류는 감시기당 한 번 기록
+- [x] Shell MRU 감시 실패가 최근 항목 폴더 감시를 중단시키지 않음
+- [x] 진단 보고서에 `Shell MRU 실시간 감시: 사용/사용 안 함` 표시
+- [x] 임시 레지스트리 키 알림·재등록, 가짜 감시기 기반 스캔 트리거·진단·종료 정리 회귀 테스트
+- [x] 실제 사용자 `ComDlg32` 값은 테스트에서 변경하지 않음
+
 
 ### v1.8 — 데이터 관리·보안
 
@@ -444,6 +456,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [ ] 파일 존재 상태 갱신, 기록 일시정지·재개와 제외 폴더 (v1.1)
 - [ ] 날짜·검색 조건 내보내기, 자동 백업, 저장 공간 정리 (v1.2)
 - [ ] 수집원 필터·앱 이름·앱별 보기·진단 창 (v1.5)
+- [ ] Shell MRU 레지스트리 변경 후 자동 갱신과 진단 표시 (v1.7)
 - [ ] 다른 사용자 표본으로 DestList 항목 번호 매핑 추가 확인
 
 ## 기술 원칙

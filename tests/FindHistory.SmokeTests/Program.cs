@@ -1787,6 +1787,48 @@ try
         }
     }
 
+    var registryWatchRoot = $@"Software\FindHistory\SmokeTests\{Guid.NewGuid():N}";
+    try
+    {
+        using (var seed = Registry.CurrentUser.CreateSubKey(registryWatchRoot, true))
+        {
+            Assert(seed is not null, "레지스트리 감시 테스트 키를 만들지 못했습니다.");
+            seed!.SetValue("initial", 0, RegistryValueKind.DWord);
+        }
+
+        var registryChanged = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        using (var registryWatcher = new RegistryChangeWatcher(registryWatchRoot))
+        {
+            registryWatcher.Changed += (_, _) => registryChanged.TrySetResult();
+            registryWatcher.Start();
+            await WaitUntilAsync(() => Task.FromResult(registryWatcher.IsActive),
+                TimeSpan.FromSeconds(5));
+            using (var key = Registry.CurrentUser.OpenSubKey(registryWatchRoot, writable: true))
+            {
+                Assert(key is not null,
+                    "레지스트리 감시 테스트 키를 다시 열지 못했습니다.");
+                key!.SetValue("probe", DateTime.UtcNow.Ticks, RegistryValueKind.QWord);
+            }
+
+            await registryChanged.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert(registryWatcher.IsActive,
+                "레지스트리 변경을 받은 감시기가 다시 대기 상태로 돌아가지 않았습니다.");
+        }
+    }
+    finally
+    {
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(registryWatchRoot,
+                throwOnMissingSubKey: false);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // A test-only registry key must not mask the assertion result.
+        }
+    }
+
     var openSaveDatabasePath = Path.Combine(testRoot, "opensave-collector", "findhistory.db");
     await using (var openSaveDatabase = new RecentDatabase(openSaveDatabasePath))
     {
@@ -1958,6 +2000,43 @@ try
                 TimeSpan.FromSeconds(5));
             Assert(countingCollector.Count > initialCollectCount,
                 "Jump List 디렉터리 변경이 추가 전체 스캔을 트리거하지 않았습니다.");
+        }
+    }
+
+    var liveShellRecent = Path.Combine(testRoot, "live-shell-recent");
+    Directory.CreateDirectory(liveShellRecent);
+    await using (var liveShellDatabase = new RecentDatabase(
+                     Path.Combine(testRoot, "live-shell-collector", "findhistory.db")))
+    {
+        await liveShellDatabase.InitializeAsync();
+        var fakeShellWatcher = new FakeRegistryChangeWatcher();
+        var shellCollector = new CountingHistorySourceCollector();
+        await using (var shellMonitor = new RecentItemsMonitor(
+                         liveShellDatabase,
+                         new ShortcutResolver(),
+                         liveShellRecent,
+                         additionalSourceCollector: shellCollector,
+                         shellMruWatcher: fakeShellWatcher))
+        {
+            await shellMonitor.StartAsync();
+            var initialShellCollectCount = shellCollector.Count;
+            var baselineShellScan = shellMonitor.GetDiagnosticsSnapshot();
+            Assert(fakeShellWatcher.IsStarted && fakeShellWatcher.IsActive &&
+                   baselineShellScan.IsShellMruWatcherActive,
+                "Shell MRU 감시기의 시작 상태가 진단 정보에 반영되지 않았습니다.");
+            fakeShellWatcher.RaiseChanged();
+            await WaitUntilAsync(
+                () => Task.FromResult(
+                    shellCollector.Count > initialShellCollectCount &&
+                    shellMonitor.GetDiagnosticsSnapshot().LastScanCompletedUtc >
+                    baselineShellScan.LastScanCompletedUtc),
+                TimeSpan.FromSeconds(6));
+            Assert(shellCollector.Count > initialShellCollectCount,
+                "Shell MRU 변경이 추가 전체 스캔을 트리거하지 않았습니다.");
+            await shellMonitor.StopAsync();
+            Assert(fakeShellWatcher.IsDisposed && !fakeShellWatcher.IsActive &&
+                   !shellMonitor.GetDiagnosticsSnapshot().IsShellMruWatcherActive,
+                "Shell MRU 감시기가 종료 시 정리되지 않았습니다.");
         }
     }
 
@@ -2845,5 +2924,29 @@ sealed class CountingHistorySourceCollector : IHistorySourceCollector
         cancellationToken.ThrowIfCancellationRequested();
         Interlocked.Increment(ref _count);
         return [];
+    }
+}
+
+sealed class FakeRegistryChangeWatcher : IRegistryChangeWatcher
+{
+    public event EventHandler? Changed;
+
+    public bool IsStarted { get; private set; }
+    public bool IsActive { get; private set; }
+    public bool IsDisposed { get; private set; }
+
+    public void Start()
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        IsStarted = true;
+        IsActive = true;
+    }
+
+    public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        IsActive = false;
     }
 }

@@ -133,6 +133,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["로그 폴더"] = "Log folder",
             ["사용"] = "Enabled",
             ["사용 안 함"] = "Disabled",
+            ["Shell MRU 실시간 감시"] = "Shell MRU live watch",
             ["없음"] = "None",
             ["기록 없음"] = "Not recorded",
             ["확인 불가"] = "Unavailable",

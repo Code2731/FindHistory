@@ -8,12 +8,15 @@ namespace FindHistory.Services;
 public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
 {
     private const int WatcherBufferSize = 64 * 1024;
+    private const string ShellMruWatchRegistryPath =
+        @"Software\Microsoft\Windows\CurrentVersion\Explorer\ComDlg32";
     private readonly RecentDatabase _database;
     private readonly ShortcutResolver _resolver;
     private readonly AppLogService? _log;
     private readonly string _recentFolder;
     private readonly AppSettingsService? _settings;
     private readonly IHistorySourceCollector? _additionalSourceCollector;
+    private readonly IRegistryChangeWatcher _shellMruWatcher;
     private readonly SemaphoreSlim _recordingGate = new(1, 1);
     private volatile RecordingConfiguration _configuration;
     private readonly SemaphoreSlim _scanGate = new(1, 1);
@@ -24,7 +27,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private readonly object _watcherLock = new();
     private readonly object _jumpListWatcherLock = new();
     private readonly List<FileSystemWatcher> _jumpListWatchers = [];
-    private CancellationTokenSource? _jumpListScanDebounce;
+    private CancellationTokenSource? _sourceChangeScanDebounce;
     private readonly object _stopLock = new();
     private readonly object _diagnosticsLock = new();
     private FileSystemWatcher? _watcher;
@@ -55,7 +58,8 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         string? recentFolder = null,
         AppLogService? log = null,
         AppSettingsService? settings = null,
-        IHistorySourceCollector? additionalSourceCollector = null)
+        IHistorySourceCollector? additionalSourceCollector = null,
+        IRegistryChangeWatcher? shellMruWatcher = null)
     {
         _database = database;
         _resolver = resolver;
@@ -67,6 +71,11 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                                          new JumpListSourceCollector(_recentFolder),
                                          new OpenSaveMruSourceCollector(),
                                          new LastVisitedMruSourceCollector());
+        _shellMruWatcher = shellMruWatcher ??
+                           new RegistryChangeWatcher(
+                               ShellMruWatchRegistryPath,
+                               ex => RecordError("Shell MRU registry watcher failed.", ex));
+        _shellMruWatcher.Changed += OnShellMruChanged;
         _configuration = settings?.GetRecordingConfiguration() ?? new RecordingConfiguration(false, [], null);
     }
 
@@ -81,7 +90,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
             _lifetimeCancellation.Token.ThrowIfCancellationRequested();
             _configuration = _settings?.GetRecordingConfiguration() ?? _configuration;
             foreach (var pending in _pendingCaptures.Values) CancelSilently(pending);
-            if (IsRecordingPaused) CancelJumpListScanDebounce();
+            if (IsRecordingPaused) CancelSourceScanDebounce();
             lock (_watcherLock)
             {
                 if (_watcher is not null)
@@ -226,6 +235,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
 
     private void StartWatcherIfAvailable()
     {
+        StartShellMruWatcher();
         if (!Directory.Exists(_recentFolder) || Volatile.Read(ref _stopping) != 0)
         {
             return;
@@ -261,6 +271,23 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         }
         StartJumpListWatchers();
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void StartShellMruWatcher()
+    {
+        if (Volatile.Read(ref _stopping) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _shellMruWatcher.Start();
+        }
+        catch (Exception ex)
+        {
+            RecordError("Shell MRU registry watcher could not start.", ex);
+        }
     }
 
     private void StartJumpListWatchers()
@@ -344,10 +371,20 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
             return;
         }
 
-        ScheduleJumpListScan();
+        ScheduleSourceScan();
     }
 
-    private void ScheduleJumpListScan()
+    private void OnShellMruChanged(object? sender, EventArgs e)
+    {
+        if (Volatile.Read(ref _stopping) != 0 || IsRecordingPaused)
+        {
+            return;
+        }
+
+        ScheduleSourceScan();
+    }
+
+    private void ScheduleSourceScan()
     {
         if (Volatile.Read(ref _stopping) != 0)
         {
@@ -357,50 +394,50 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         CancellationTokenSource cancellation;
         lock (_jumpListWatcherLock)
         {
-            _jumpListScanDebounce?.Cancel();
+            _sourceChangeScanDebounce?.Cancel();
             cancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCancellation.Token);
-            _jumpListScanDebounce = cancellation;
+            _sourceChangeScanDebounce = cancellation;
         }
-        Track(ScanJumpListAfterDelayAsync(cancellation));
+        Track(ScanAfterSourceChangeAsync(cancellation));
     }
 
-    private async Task ScanJumpListAfterDelayAsync(CancellationTokenSource cancellation)
+    private async Task ScanAfterSourceChangeAsync(CancellationTokenSource cancellation)
     {
         try
         {
-            // Jump List files are written in bursts while an application closes.
+            // Jump List files and registry MRU values are written in bursts.
             await Task.Delay(1500, cancellation.Token);
             await ScanAsync(cancellation.Token);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            // A newer Jump List change superseded this scan or the app is stopping.
+            // A newer source change superseded this scan or the app is stopping.
         }
         catch (Exception ex)
         {
-            RecordError("Jump List change scan failed.", ex);
+            RecordError("Additional source change scan failed.", ex);
             MonitorError?.Invoke(this, ex.Message);
         }
         finally
         {
             lock (_jumpListWatcherLock)
             {
-                if (ReferenceEquals(_jumpListScanDebounce, cancellation))
+                if (ReferenceEquals(_sourceChangeScanDebounce, cancellation))
                 {
-                    _jumpListScanDebounce = null;
+                    _sourceChangeScanDebounce = null;
                 }
             }
             cancellation.Dispose();
         }
     }
 
-    private void CancelJumpListScanDebounce()
+    private void CancelSourceScanDebounce()
     {
         CancellationTokenSource? cancellation;
         lock (_jumpListWatcherLock)
         {
-            cancellation = _jumpListScanDebounce;
-            _jumpListScanDebounce = null;
+            cancellation = _sourceChangeScanDebounce;
+            _sourceChangeScanDebounce = null;
         }
         if (cancellation is not null)
         {
@@ -574,6 +611,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
 
         _lifetimeCancellation.Cancel();
         DisposeWatcher();
+        _shellMruWatcher.Dispose();
         foreach (var pending in _pendingCaptures.Values)
         {
             CancelSilently(pending);
@@ -608,7 +646,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
 
     private void DisposeWatcher()
     {
-        CancelJumpListScanDebounce();
+        CancelSourceScanDebounce();
         lock (_watcherLock)
         {
             if (_watcher is null)
@@ -667,7 +705,8 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                 _lastErrorUtc,
                 _lastErrorMessage,
                 _inFlightTasks.Count,
-                IsRecordingPaused);
+                IsRecordingPaused,
+                _shellMruWatcher.IsActive);
         }
     }
 

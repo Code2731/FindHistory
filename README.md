@@ -30,8 +30,9 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 메인 화면에서 한국어/영어 UI를 선택하고 설정에 저장
 - 앱 시작 시 기존 Windows 최근 항목 가져오기
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상도 추정 기록으로 수집
-- 시작 시와 수동 새로고침 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
-- 시작 시와 수동 새로고침 시 파일 대화상자의 앱별 마지막 폴더(LastVisited)를 추정 기록으로 수집
+- 시작 시, 수동 새로고침, 레지스트리 변경 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
+- 시작 시, 수동 새로고침, 레지스트리 변경 시 파일 대화상자의 앱별 마지막 폴더(LastVisited)를 추정 기록으로 수집
+- `ComDlg32` 레지스트리 변경을 실시간 감시하고 1.5초 디바운스 후 자동 재스캔
 - Jump List DestList 접근 횟수를 대상별 최대값으로 추정 횟수에 반영
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
@@ -105,9 +106,9 @@ Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경
 
 최근 문서(RecentDocs) 레지스트리 값은 최근 항목 폴더의 바로가기 이름과 표시 이름만 담고 절대 파일 경로는 담지 않습니다. 로컬 표본에서도 모든 값이 이미 존재하는 최근 항목 바로가기와 일치했습니다. 따라서 RecentDocs를 별도 경로 수집원으로 사용하지 않으며, 기존 최근 항목 스캔 결과와 중복됩니다.
 
-Open/Save MRU는 `ComDlg32\OpenSavePidlMRU`의 확장자별 PIDL을 파일 경로로 해석해 수집합니다. 항목별 사용 시각과 횟수는 Windows가 저장하지 않으므로, 확장자 버킷의 마지막 쓰기 시각을 추정 최종 관측으로 사용하고 항목당 추정 1회만 기록합니다. 개별 열기 시각을 확정할 수 없어 날짜별 열기 이벤트와 날짜별 활동량에는 포함하지 않습니다. 같은 경로가 여러 버킷에 있으면 최신 버킷만 사용하며, 재스캔해도 횟수는 늘지 않습니다. 레지스트리 변경은 아직 실시간 감시하지 않으므로 앱 시작·수동 새로고침·설정 변경 시 반영됩니다.
+Open/Save MRU는 `ComDlg32\OpenSavePidlMRU`의 확장자별 PIDL을 파일 경로로 해석해 수집합니다. 항목별 사용 시각과 횟수는 Windows가 저장하지 않으므로, 확장자 버킷의 마지막 쓰기 시각을 추정 최종 관측으로 사용하고 항목당 추정 1회만 기록합니다. 개별 열기 시각을 확정할 수 없어 날짜별 열기 이벤트와 날짜별 활동량에는 포함하지 않습니다. 같은 경로가 여러 버킷에 있으면 최신 버킷만 사용하며, 재스캔해도 횟수는 늘지 않습니다. `ComDlg32` 레지스트리 변경을 실시간으로 감시하고, 변경이 잠잠해진 뒤 1.5초 후 전체 재스캔해 자동 반영합니다.
 
-앱 마지막 폴더(LastVisited)는 `ComDlg32\LastVisitedPidlMRU`의 실행 파일 이름과 폴더 PIDL을 분리해 수집합니다. 폴더 항목으로 저장하고 실행 파일 이름에서 확장자를 뺀 값을 애플리케이션 이름으로 사용합니다. 항목별 방문 시각·횟수가 없어 키 마지막 쓰기 시각을 추정 최종 관측으로 쓰며, 폴더당 추정 1회만 기록합니다. 같은 폴더를 여러 앱이 마지막 폴더로 가지고 있으면 MRU 순서에서 가장 앞선 앱 하나로 합칩니다. Open/Save와 마찬가지로 개별 열기 이벤트·날짜별 활동량에는 포함하지 않습니다.
+앱 마지막 폴더(LastVisited)는 `ComDlg32\LastVisitedPidlMRU`의 실행 파일 이름과 폴더 PIDL을 분리해 수집합니다. 폴더 항목으로 저장하고 실행 파일 이름에서 확장자를 뺀 값을 애플리케이션 이름으로 사용합니다. 항목별 방문 시각·횟수가 없어 키 마지막 쓰기 시각을 추정 최종 관측으로 쓰며, 폴더당 추정 1회만 기록합니다. 같은 폴더를 여러 앱이 마지막 폴더로 가지고 있으면 MRU 순서에서 가장 앞선 앱 하나로 합칩니다. Open/Save와 마찬가지로 개별 열기 이벤트·날짜별 활동량에는 포함하지 않으며, 레지스트리 변경은 같은 실시간 감시 경로로 자동 반영됩니다.
 
 Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인덱스(Appx AUMID, 시작 메뉴 바로가기, App Paths, Explorer 사용 기록)로 해석해 애플리케이션 이름을 함께 저장합니다. 앱 이름은 **출처** 열의 둘째 줄에 표시되고, 툴팁에는 식별 방법(내장 카탈로그·레지스트리·Appx 패키지·실행 파일)이 나옵니다. 앱 정보는 CSV·JSON의 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`와 이벤트별 `EventAppId`, `EventApplicationName`, `EventApplicationSource`로도 내보냅니다. 로컬 인덱스는 메모리에서만 사용하며 경로를 외부로 보내지 않습니다.
 
@@ -310,8 +311,9 @@ Your history is not sent to an external server. It remains in the database file 
 - Switch the interface between Korean and English from the main window. The choice is saved locally.
 - Imports existing Windows Recent Items at startup
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes
-- Collects Windows Open/Save dialog MRU entries as estimated records at startup and on manual refresh
-- Collects each application's last visited dialog folder from LastVisited MRU as estimated records at startup and on manual refresh
+- Collects Windows Open/Save dialog MRU entries as estimated records at startup, on manual refresh, and when the registry changes
+- Collects each application's last visited dialog folder from LastVisited MRU as estimated records at startup, on manual refresh, and when the registry changes
+- Watches `ComDlg32` registry changes in real time and rescans after a 1.5-second debounce
 - Applies the maximum DestList access count per target to the estimated open count
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
 - Saves recording pause and excluded-folder settings across restarts
@@ -386,9 +388,9 @@ Jump Lists are read at startup, on manual refresh, and when a Jump List file cha
 
 The RecentDocs registry values contain only shortcut names and display names under the Recent Items folder, not absolute file paths. Every value in the local sample matched a Recent Items shortcut that already existed, so RecentDocs is not used as a separate path collector; it would duplicate the Recent Items scan.
 
-The Open/Save MRU collector resolves the per-extension PIDLs under `ComDlg32\OpenSavePidlMRU` to file paths. Windows stores neither a per-item timestamp nor an access count, so the extension bucket's last write time becomes the estimated last observation and each item gets one estimated open. Because an individual open time cannot be proven, these observations do not create per-open events and are not included in daily activity or date-specific filters. If the same path appears in several buckets, only the newest bucket is used, and rescanning does not inflate the count. Registry changes are not watched yet; updates appear at startup, on manual refresh, or after a settings change.
+The Open/Save MRU collector resolves the per-extension PIDLs under `ComDlg32\OpenSavePidlMRU` to file paths. Windows stores neither a per-item timestamp nor an access count, so the extension bucket's last write time becomes the estimated last observation and each item gets one estimated open. Because an individual open time cannot be proven, these observations do not create per-open events and are not included in daily activity or date-specific filters. If the same path appears in several buckets, only the newest bucket is used, and rescanning does not inflate the count. `ComDlg32` registry changes are watched in real time, and a full rescan runs 1.5 seconds after changes settle.
 
-The last visited folder collector splits each `ComDlg32\LastVisitedPidlMRU` value into an executable name and a folder PIDL. It stores folders with the executable name (without `.exe`) as the application name. Windows stores no per-folder timestamp or count, so the key's last write time is the estimated last observation and each folder gets one estimated open. If several applications share a folder, the application that appears first in MRU order is kept. Like Open/Save observations, these entries do not create per-open events and are not included in daily activity.
+The last visited folder collector splits each `ComDlg32\LastVisitedPidlMRU` value into an executable name and a folder PIDL. It stores folders with the executable name (without `.exe`) as the application name. Windows stores no per-folder timestamp or count, so the key's last write time is the estimated last observation and each folder gets one estimated open. If several applications share a folder, the application that appears first in MRU order is kept. Like Open/Save observations, these entries do not create per-open events and are not included in daily activity. Registry changes are reflected through the same live watch.
 
 Jump List items also store an application name resolved from the file's AppID using the bundled catalog and a local index (Appx AUMIDs, Start Menu shortcuts, App Paths, and Explorer usage). The name appears on the second line of the **Source** column, and its tooltip shows the identification method (built-in catalog, registry, Appx package, or executable). Application data is exported as `ItemAppId`, `ItemApplicationName`, and `ItemApplicationSource`, with matching `Event*` fields per event. The local index stays in memory and never sends paths off the machine.
 

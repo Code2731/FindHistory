@@ -15,7 +15,8 @@ public sealed record MonitorDiagnostics(
     DateTimeOffset? LastErrorUtc,
     string? LastErrorMessage,
     int PendingTaskCount,
-    bool IsRecordingPaused = false);
+    bool IsRecordingPaused = false,
+    bool IsShellMruWatcherActive = false);
 
 public sealed record DatabaseDiagnostics(
     long UniqueItems,
