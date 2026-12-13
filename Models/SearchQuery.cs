@@ -138,6 +138,9 @@ public static class SearchQueryParser
             case "opensave":
                 source = CollectionSource.OpenSave;
                 return true;
+            case "lastvisited":
+                source = CollectionSource.LastVisited;
+                return true;
             default:
                 source = CollectionSource.Recent;
                 return false;

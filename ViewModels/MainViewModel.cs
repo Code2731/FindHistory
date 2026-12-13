@@ -540,6 +540,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         new(LocalizationManager.Instance.Translate("전체 출처"), null),
         new(CollectionSource.Recent.DisplayName(), CollectionSource.Recent),
         new(CollectionSource.OpenSave.DisplayName(), CollectionSource.OpenSave),
+        new(CollectionSource.LastVisited.DisplayName(), CollectionSource.LastVisited),
         new(CollectionSource.RecentDocs.DisplayName(), CollectionSource.RecentDocs),
         new(CollectionSource.JumpList.DisplayName(), CollectionSource.JumpList)
     ];

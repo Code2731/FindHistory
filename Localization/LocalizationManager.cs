@@ -144,6 +144,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["횟수"] = "Opens", ["상태"] = "Status",
             ["출처"] = "Source", ["최근 항목"] = "Recent items",
             ["최근 문서"] = "Recent documents", ["열기/저장 MRU"] = "Open/Save MRU",
+            ["앱 마지막 폴더"] = "App last folder",
             ["정확"] = "Exact", ["추정"] = "Estimated",
             ["내장 카탈로그"] = "Built-in catalog", ["레지스트리"] = "Registry",
             ["Appx 패키지"] = "Appx package", ["실행 파일"] = "Executable",

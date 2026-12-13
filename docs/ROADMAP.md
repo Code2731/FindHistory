@@ -371,7 +371,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### 구조화 검색식 — 2026-12-11
 
-- [x] `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `exists:true`, `exists:false` 지원
+- [x] `ext:pdf`, `ext:pdf,txt`, `app:"Sample Player"`, `source:recent`, `source:jumplist`, `source:recentdocs`, `source:opensave`, `source:lastvisited`, `exists:true`, `exists:false` 지원
 - [x] `after:2026-09-01`·`before:2026-09-02` 날짜 토큰 — 전체 기간 마지막 기록 기준, 로컬 날짜
 - [x] 날짜 형식 `yyyy-MM-dd`, `yyyy.MM.dd`, `yyyy/MM/dd`, `yyyyMMdd` 지원
 - [x] 같은 종류의 값은 OR, 다른 조건·일반 검색어는 AND로 결합
@@ -387,12 +387,12 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.7 — 추가 수집원
 
-현재 상태: **2026-12-13 Open/Save MRU 1단계 구현 완료 — v1.7 개발 중**
+현재 상태: **2026-12-13 Open/Save MRU·LastVisited MRU 구현 완료 — v1.7 개발 중**
 
-구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md)
+구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md), [V1.7_LASTVISITED_MRU.md](V1.7_LASTVISITED_MRU.md)
 
 - [x] Shell MRU `OpenSavePidlMRU` PIDL 파싱·수집 — 수집원 `opensave`, 추정 1회, 버킷 마지막 쓰기 시각
-- [ ] `LastVisitedPidlMRU` 앱별 마지막 폴더 수집
+- [x] Shell MRU `LastVisitedPidlMRU` 앱별 마지막 폴더 수집 — 수집원 `lastvisited`, 실행 파일 이름, 추정 1회
 - [ ] Shell MRU 레지스트리 변경 실시간 감시
 - [ ] Office·VS Code·Adobe 등 앱별 MRU
 - [ ] RecentDocs 순위·표시 이름 보조 활용
@@ -410,6 +410,17 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] 수집원 필터·`source:opensave`·상세·CSV 내보내기·한국어/영어 표시 지원
 - [x] 임시 레지스트리 키 기반 회귀 테스트와 실제 HKCU 비의존 감시 테스트
 - [x] 로컬 표본 218개 고유 후보(존재 149·누락 69) 확인, 경로 비노출
+
+### LastVisited MRU — 2026-12-13
+
+- [x] `ComDlg32\LastVisitedPidlMRU` 값 25개 조사 — 실행 파일 이름 + NUL + 폴더 PIDL, 항목별 시각·횟수 없음
+- [x] `LastVisitedMruSourceCollector` 추가 — 폴더 종류, 실행 파일 이름 기반 앱 이름, `executable` 식별
+- [x] 키 마지막 쓰기 시각을 추정 최종 관측으로 사용, 폴더당 추정 1회
+- [x] MRU 순서 기반 중복 폴더 병합, 드라이브 루트·해석 실패·잘못된 값 제외
+- [x] 항목별 시각을 확정할 수 없어 개별 열기 이벤트·날짜별 활동에서 제외
+- [x] 수집원 필터·`source:lastvisited`·상세·한국어/영어 표시 지원
+- [x] 임시 레지스트리 키 기반 회귀 테스트 — 실제 HKCU 비의존
+- [x] 로컬 표본 고유 폴더 20개(존재 18·누락 2), 앱 이름 20개 확인, 경로 비노출
 
 
 ### v1.8 — 데이터 관리·보안

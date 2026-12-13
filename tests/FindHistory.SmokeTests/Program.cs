@@ -4,6 +4,7 @@ using FindHistory.Localization;
 using FindHistory.ViewModels;
 using FindHistory.JumpList;
 using Microsoft.Win32;
+using System.Text;
 using System.Text.Json;
 
 var testRoot = Path.Combine(Path.GetTempPath(), $"FindHistory-Smoke-{Guid.NewGuid():N}");
@@ -123,6 +124,10 @@ try
     Assert(openSaveQuery.Sources.SequenceEqual([CollectionSource.OpenSave]) &&
            openSaveQuery.TextTokens.Count == 0,
         "source:opensave 구조화 검색식을 해석하지 못했습니다.");
+    var lastVisitedQuery = SearchQueryParser.Parse("source:lastvisited");
+    Assert(lastVisitedQuery.Sources.SequenceEqual([CollectionSource.LastVisited]) &&
+           lastVisitedQuery.TextTokens.Count == 0,
+        "source:lastvisited 구조화 검색식을 해석하지 못했습니다.");
     var pathQuery = SearchQueryParser.Parse(@"D:\Work https://example.com source:unknown");
     Assert(pathQuery.TextTokens.SequenceEqual([@"D:\Work", "https://example.com", "source:unknown"]) &&
            pathQuery.Extensions.Count == 0 && pathQuery.Applications.Count == 0 &&
@@ -1707,6 +1712,81 @@ try
         }
     }
 
+    var lastVisitedRegistryRoot = $@"Software\FindHistory\SmokeTests\{Guid.NewGuid():N}";
+    var lastVisitedRegistryPath = lastVisitedRegistryRoot + @"\LastVisitedPidlMRU";
+    var lastVisitedBaseTime = new DateTimeOffset(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
+    var lastVisitedFolderA = Path.Combine(testRoot, "lastvisited", "Folder A");
+    var lastVisitedFolderB = Path.Combine(testRoot, "lastvisited", "Folder B");
+    static byte[] LastVisitedValue(string executableName, byte marker) =>
+        Encoding.Unicode.GetBytes(executableName + "\0").Concat(new[] { marker }).ToArray();
+    try
+    {
+        using (var lastVisitedRoot = Registry.CurrentUser.CreateSubKey(lastVisitedRegistryPath, true))
+        {
+            Assert(lastVisitedRoot is not null,
+                "LastVisited MRU 테스트 레지스트리 키를 만들지 못했습니다.");
+            lastVisitedRoot!.SetValue("0", LastVisitedValue("app one.exe", 5),
+                RegistryValueKind.Binary);
+            lastVisitedRoot.SetValue("1", LastVisitedValue("apptwo.exe", 6),
+                RegistryValueKind.Binary);
+            lastVisitedRoot.SetValue("2", LastVisitedValue("third.exe", 5),
+                RegistryValueKind.Binary);
+            lastVisitedRoot.SetValue("3", Encoding.Unicode.GetBytes("broken-without-null"),
+                RegistryValueKind.Binary);
+            lastVisitedRoot.SetValue("MRUListEx",
+                new byte[] { 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF },
+                RegistryValueKind.Binary);
+        }
+
+        Func<byte[], string?> resolveLastVisitedPidl = value => value.Length == 0
+            ? null
+            : value[0] switch
+            {
+                5 => lastVisitedFolderA,
+                6 => lastVisitedFolderB,
+                _ => null
+            };
+        var lastVisitedCollector = new LastVisitedMruSourceCollector(
+            lastVisitedRegistryPath,
+            path => path == lastVisitedFolderB ? false : null,
+            resolveLastVisitedPidl,
+            _ => lastVisitedBaseTime);
+        var lastVisitedCollected = lastVisitedCollector.Collect();
+        Assert(lastVisitedCollected.Count == 2,
+            "LastVisited MRU 수집기가 중복 폴더·잘못된 값을 정리하지 못했습니다.");
+        var folderACandidate = lastVisitedCollected.Single(item => item.TargetPath == lastVisitedFolderA);
+        Assert(folderACandidate is
+               {
+                   Source: CollectionSource.LastVisited,
+                   Confidence: RecordConfidence.Estimated,
+                   EstimatedAccessCount: 1,
+                   RecordsOpenEvent: false,
+                   Exists: true,
+                   ApplicationName: "app one",
+                   ApplicationSource: "executable",
+                   ItemKind: "폴더",
+                   Extension: ""
+               } &&
+               folderACandidate.LinkWriteTime == lastVisitedBaseTime &&
+               folderACandidate.DisplayName == "Folder A",
+            "LastVisited MRU 폴더의 수집원·앱·시각·표시 정보가 올바르지 않습니다.");
+        Assert(lastVisitedCollected.Single(item => item.TargetPath == lastVisitedFolderB) is
+               { Exists: false, ApplicationName: "apptwo" },
+            "LastVisited MRU 누락 상태 또는 앱 이름이 올바르지 않습니다.");
+    }
+    finally
+    {
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(lastVisitedRegistryRoot,
+                throwOnMissingSubKey: false);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // A test-only registry key must not mask the assertion result.
+        }
+    }
+
     var openSaveDatabasePath = Path.Combine(testRoot, "opensave-collector", "findhistory.db");
     await using (var openSaveDatabase = new RecentDatabase(openSaveDatabasePath))
     {
@@ -1768,6 +1848,60 @@ try
                    EventCount: 0
                },
             "OpenSave 수집원 진단 통계가 개별 이벤트 없이 집계되지 않았습니다.");
+    }
+
+    var lastVisitedDatabasePath = Path.Combine(testRoot, "lastvisited-collector", "findhistory.db");
+    await using (var lastVisitedDatabase = new RecentDatabase(lastVisitedDatabasePath))
+    {
+        await lastVisitedDatabase.InitializeAsync();
+        var lastVisitedTime = lastVisitedBaseTime.AddMinutes(5);
+        var lastVisitedTarget = Path.Combine(testRoot, "lastvisited-db", "Final Folder");
+        var lastVisitedCandidate = new RecentItemCandidate(
+            lastVisitedTarget,
+            "Final Folder",
+            string.Empty,
+            "폴더",
+            @"HKCU\Software\FindHistory\SmokeTests\LastVisitedPidlMRU",
+            lastVisitedTime,
+            false,
+            CollectionSource.LastVisited,
+            RecordConfidence.Estimated,
+            ApplicationName: "appone",
+            ApplicationSource: "executable",
+            EstimatedAccessCount: 1,
+            RecordsOpenEvent: false);
+        await lastVisitedDatabase.UpsertAsync(lastVisitedCandidate);
+        await lastVisitedDatabase.UpsertAsync(lastVisitedCandidate);
+        var lastVisitedItem = (await lastVisitedDatabase.SearchAsync("Final Folder", null)).Single();
+        Assert(lastVisitedItem is
+               {
+                   Source: CollectionSource.LastVisited,
+                   Confidence: RecordConfidence.Estimated,
+                   ItemKind: "폴더",
+                   OpenCount: 1,
+                   ApplicationName: "appone"
+               },
+            "LastVisited 폴더의 수집원·신뢰도·앱·횟수가 올바르지 않습니다.");
+        var lastVisitedFiltered = await lastVisitedDatabase.SearchWithStatsAsync(
+            string.Empty, null,
+            filters: new HistoryFilters(CollectionSource: CollectionSource.LastVisited));
+        Assert(lastVisitedFiltered.Items.Count == 1 &&
+               lastVisitedFiltered.Items[0].Source == CollectionSource.LastVisited,
+            "LastVisited 수집원 필터가 저장된 폴더를 찾지 못했습니다.");
+        Assert((await lastVisitedDatabase.SearchAsync("source:lastvisited", null)).Count == 1 &&
+               (await lastVisitedDatabase.SearchAsync("source:opensave", null)).Count == 0,
+            "source:lastvisited 구조화 검색이 저장된 폴더와 일치하지 않습니다.");
+        var lastVisitedDetails = await lastVisitedDatabase.GetItemSourceDetailsAsync(
+            lastVisitedItem.Id);
+        Assert(lastVisitedDetails is
+               [{ Source: CollectionSource.LastVisited, OpenCount: 1, EstimatedOpenCount: 1,
+                  ApplicationName: "appone", ApplicationSource: "executable" }],
+            "LastVisited 수집원별 상세 집계가 올바르지 않습니다.");
+        var lastVisitedActivity = await lastVisitedDatabase.GetDailyActivityAsync(
+            new HistoryDateRange(lastVisitedTime.AddDays(-1), lastVisitedTime.AddDays(1),
+                "lastvisited"));
+        Assert(lastVisitedActivity.Sum(day => day.OpenCount) == 0,
+            "항목별 시각이 없는 LastVisited 관측이 날짜별 열기 이벤트로 기록되었습니다.");
     }
 
     var jumpCollectorDatabasePath = Path.Combine(testRoot, "jump-collector", "findhistory.db");

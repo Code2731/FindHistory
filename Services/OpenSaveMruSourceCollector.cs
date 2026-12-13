@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using FindHistory.JumpList;
 using FindHistory.Models;
 using Microsoft.Win32;
@@ -91,13 +90,13 @@ public sealed class OpenSaveMruSourceCollector : IHistorySourceCollector
                 continue;
             }
 
-            var values = ReadValues(bucket);
+            var values = RegistryMruReader.ReadByteValues(bucket, MaxValuesPerBucket);
             if (values.Count == 0)
             {
                 continue;
             }
 
-            foreach (var valueName in GetMruOrder(bucket, values.Keys))
+            foreach (var valueName in RegistryMruReader.GetOrder(bucket, values.Keys))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!values.TryGetValue(valueName, out var bytes))
@@ -194,88 +193,6 @@ public sealed class OpenSaveMruSourceCollector : IHistorySourceCollector
         }
     }
 
-    private static Dictionary<string, byte[]> ReadValues(RegistryKey bucket)
-    {
-        var values = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        try
-        {
-            var count = 0;
-            foreach (var name in bucket.GetValueNames())
-            {
-                if (!IsValueName(name) || count++ >= MaxValuesPerBucket)
-                {
-                    continue;
-                }
-
-                if (bucket.GetValue(name) is byte[] bytes && bytes.Length > 0)
-                {
-                    values[name] = bytes;
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
-                                       System.Security.SecurityException)
-        {
-            return values;
-        }
-
-        return values;
-    }
-
-    private static IReadOnlyList<string> GetMruOrder(
-        RegistryKey bucket,
-        IReadOnlyCollection<string> available)
-    {
-        var ordered = new List<string>(available.Count);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        if (SafeGetValue(bucket, "MRUListEx") is byte[] mru)
-        {
-            for (var offset = 0; offset + 4 <= mru.Length; offset += 4)
-            {
-                var index = BitConverter.ToInt32(mru, offset);
-                if (index == -1)
-                {
-                    break;
-                }
-
-                var name = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                if (available.Contains(name) && seen.Add(name))
-                {
-                    ordered.Add(name);
-                }
-            }
-        }
-
-        foreach (var name in available.Where(name => !seen.Contains(name))
-                     .OrderBy(name => ParseValueIndex(name)))
-        {
-            ordered.Add(name);
-        }
-
-        return ordered;
-    }
-
-    private static object? SafeGetValue(RegistryKey key, string name)
-    {
-        try
-        {
-            return key.GetValue(name);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
-                                       System.Security.SecurityException)
-        {
-            return null;
-        }
-    }
-
-    private static bool IsValueName(string name) =>
-        name.Length > 0 && int.TryParse(name, System.Globalization.NumberStyles.None,
-            System.Globalization.CultureInfo.InvariantCulture, out var index) && index >= 0;
-
-    private static long ParseValueIndex(string name) =>
-        long.TryParse(name, System.Globalization.NumberStyles.None,
-            System.Globalization.CultureInfo.InvariantCulture, out var index) ? index : long.MaxValue;
-
     private static bool TryNormalizePath(string? rawPath, out string targetPath)
     {
         targetPath = string.Empty;
@@ -331,52 +248,4 @@ public sealed class OpenSaveMruSourceCollector : IHistorySourceCollector
 
     private static string? ResolvePidl(byte[] bytes) =>
         ShellPidlPathResolver.TryGetPath(bytes, out var path) ? path : null;
-
-    private static class RegistryKeyTimestamp
-    {
-        public static DateTimeOffset? TryGetLastWriteTime(RegistryKey key)
-        {
-            try
-            {
-                var result = RegQueryInfoKeyW(
-                    key.Handle.DangerousGetHandle(), null, IntPtr.Zero, IntPtr.Zero,
-                    out _, out _, out _, out _, out _, out _, out _, out var fileTime);
-                if (result != 0)
-                {
-                    return null;
-                }
-
-                var ticks = ((long)fileTime.HighDateTime << 32) | fileTime.LowDateTime;
-                return ticks <= 0 ? null : new DateTimeOffset(DateTime.FromFileTimeUtc(ticks));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
-                                           System.Security.SecurityException or ObjectDisposedException or
-                                           DllNotFoundException or EntryPointNotFoundException)
-            {
-                return null;
-            }
-        }
-
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
-        private static extern int RegQueryInfoKeyW(
-            IntPtr hKey,
-            char[]? lpClass,
-            IntPtr lpcchClass,
-            IntPtr lpReserved,
-            out int lpcSubKeys,
-            out int lpcbMaxSubKeyLen,
-            out int lpcbMaxClassLen,
-            out int lpcValues,
-            out int lpcbMaxValueNameLen,
-            out int lpcbMaxValueLen,
-            out int lpcbSecurityDescriptor,
-            out FileTime lpftLastWriteTime);
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct FileTime
-        {
-            public uint LowDateTime;
-            public uint HighDateTime;
-        }
-    }
 }

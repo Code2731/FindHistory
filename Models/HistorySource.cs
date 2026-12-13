@@ -10,7 +10,8 @@ public enum CollectionSource
     Recent,
     JumpList,
     RecentDocs,
-    OpenSave
+    OpenSave,
+    LastVisited
 }
 
 /// <summary>
@@ -30,6 +31,7 @@ public static class HistorySource
         CollectionSource.JumpList => "jumplist",
         CollectionSource.RecentDocs => "recentdocs",
         CollectionSource.OpenSave => "opensave",
+        CollectionSource.LastVisited => "lastvisited",
         _ => "recent"
     };
 
@@ -39,6 +41,7 @@ public static class HistorySource
             "jumplist" => CollectionSource.JumpList,
             "recentdocs" => CollectionSource.RecentDocs,
             "opensave" => CollectionSource.OpenSave,
+            "lastvisited" => CollectionSource.LastVisited,
             _ => CollectionSource.Recent
         };
 
@@ -56,6 +59,7 @@ public static class HistorySource
             CollectionSource.JumpList => "Jump List",
             CollectionSource.RecentDocs => "최근 문서",
             CollectionSource.OpenSave => "열기/저장 MRU",
+            CollectionSource.LastVisited => "앱 마지막 폴더",
             _ => "최근 항목"
         });
 
@@ -69,8 +73,9 @@ public static class HistorySource
     /// </summary>
     public static int AuthorityRank(this CollectionSource source) => source switch
     {
-        CollectionSource.Recent => 4,
-        CollectionSource.OpenSave => 3,
+        CollectionSource.Recent => 5,
+        CollectionSource.OpenSave => 4,
+        CollectionSource.LastVisited => 3,
         CollectionSource.RecentDocs => 2,
         _ => 1
     };
