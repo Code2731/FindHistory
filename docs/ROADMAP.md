@@ -387,7 +387,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.7 — 추가 수집원
 
-현재 상태: **2026-12-13 Open/Save MRU·LastVisited MRU·편집기 최근 항목·실시간 감시 구현 완료 — v1.7 개발 중**
+현재 상태: **2026-12-14 Open/Save MRU·LastVisited MRU·편집기 최근 항목·실시간 감시 구현 완료 — v1.7 개발 중**
 
 구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md), [V1.7_LASTVISITED_MRU.md](V1.7_LASTVISITED_MRU.md), [V1.7_EDITOR_RECENT.md](V1.7_EDITOR_RECENT.md), [V1.7_SHELL_MRU_WATCH.md](V1.7_SHELL_MRU_WATCH.md)
 
@@ -395,6 +395,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] Shell MRU `LastVisitedPidlMRU` 앱별 마지막 폴더 수집 — 수집원 `lastvisited`, 실행 파일 이름, 추정 1회
 - [x] VS Code 계열 편집기 최근 파일·폴더 수집 — 수집원 `editor`, 상태 DB 시각, 추정 1회
 - [x] Shell MRU 레지스트리 변경 실시간 감시 — `ComDlg32` 하위 트리, 1.5초 디바운스
+- [x] 편집기 상태 DB 변경 실시간 감시 — `state.vscdb`·`-wal`, 1.5초 디바운스
 - [ ] Office·Adobe 등 나머지 앱별 MRU
 - [ ] RecentDocs 순위·표시 이름 보조 활용
 - [ ] URI 기록을 파일 기록과 분리한 별도 표시
@@ -435,7 +436,19 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] 수집원 필터·`source:editor`·상세·CSV 내보내기·한국어/영어 표시 지원
 - [x] 임시 SQLite 상태 DB 기반 회귀 테스트 — 실제 편집기 데이터 비의존
 - [x] 로컬 표본 20개(폴더 19·작업 영역 1), 존재 16·누락 4 확인, 경로 비노출
-- [ ] 편집기 상태 DB 변경 실시간 감시 여부 검토
+- [x] 편집기 상태 DB 변경 실시간 감시 — 아래 "편집기 상태 DB 실시간 감시" 참조
+
+### 편집기 상태 DB 실시간 감시 — 2026-12-14
+
+- [x] Code·Code Insiders·Cursor·VSCodium의 `globalStorage` 디렉터리를 `FileSystemWatcher`로 감시
+- [x] `state.vscdb`·`state.vscdb-wal` 변경만 반영하고 읽기 중 자주 바뀌는 `-shm`·`-journal` 무시
+- [x] `globalStorage`가 없으면 상위 `User` 디렉터리를 재귀 감시해 생성 시점 감지
+- [x] Jump List·Shell MRU와 1.5초 디바운스 공유 — 연속 저장을 한 번의 전체 스캔으로 처리
+- [x] 기록 일시정지 중 변경 무시, 재개 시 설정 갱신 스캔으로 반영
+- [x] 감시 오류 시 전체 스캔 후 최대 8개 제품의 감시기 재생성
+- [x] 진단 보고서에 `편집기 최근 항목 실시간 감시: 사용/사용 안 함` 표시
+- [x] 임시 상태 DB 변경·`-wal` 생성 기반 스캔 트리거·진단·종료 정리 회귀 테스트
+- [x] 실제 편집기 데이터 비의존, DB 스키마 변경 없음
 
 ### Shell MRU 실시간 감시 — 2026-12-13
 
@@ -472,6 +485,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [ ] 날짜·검색 조건 내보내기, 자동 백업, 저장 공간 정리 (v1.2)
 - [ ] 수집원 필터·앱 이름·앱별 보기·진단 창 (v1.5)
 - [ ] Shell MRU 레지스트리 변경 후 자동 갱신과 진단 표시 (v1.7)
+- [ ] 편집기 상태 DB 변경 후 자동 갱신과 진단 표시 (v1.7)
 - [ ] 편집기 최근 항목 수집원·필터·상세 표시 (v1.7)
 - [ ] 다른 사용자 표본으로 DestList 항목 번호 매핑 추가 확인
 

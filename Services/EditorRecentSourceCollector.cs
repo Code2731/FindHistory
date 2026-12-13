@@ -11,6 +11,8 @@ public sealed record EditorRecentProduct(string DatabasePath, string Application
 /// Reads the recently opened file and folder list that VS Code and its compatible
 /// editors keep in state.vscdb. Entries carry no per-item timestamp, so the newest
 /// state database timestamp is an estimated observation and no open event is recorded.
+/// The monitor watches existing state directories so a running editor is rescanned after
+/// the database or its write-ahead log changes.
 /// </summary>
 public sealed class EditorRecentSourceCollector : IHistorySourceCollector
 {
@@ -357,7 +359,7 @@ public sealed class EditorRecentSourceCollector : IHistorySourceCollector
         }
     }
 
-    private static IReadOnlyList<EditorRecentProduct> DefaultProducts()
+    public static IReadOnlyList<EditorRecentProduct> DefaultProducts()
     {
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         return

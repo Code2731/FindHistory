@@ -1357,6 +1357,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             .AppendLine($"{Label("세션 실시간 기록")}: {monitor.SessionCaptureCount:N0} {(isEnglish ? "captures" : "개")}")
             .AppendLine($"{Label("감시 복구 횟수")}: {monitor.WatcherRecoveryCount:N0} {(isEnglish ? "times" : "회")}")
             .AppendLine($"{Label("Shell MRU 실시간 감시")}: {Label(monitor.IsShellMruWatcherActive ? "사용" : "사용 안 함")}")
+            .AppendLine($"{Label("편집기 최근 항목 실시간 감시")}: {Label(monitor.IsEditorRecentWatcherActive ? "사용" : "사용 안 함")}")
             .AppendLine($"{Label("진행 중 작업")}: {monitor.PendingTaskCount:N0}")
             .AppendLine($"{Label("마지막 오류")}: {FormatError(monitor)}")
             .AppendLine()

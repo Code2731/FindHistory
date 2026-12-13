@@ -2212,6 +2212,98 @@ try
         }
     }
 
+    var liveEditorRoot = Path.Combine(testRoot, "live-editor");
+    var liveEditorDatabase = Path.Combine(liveEditorRoot, "state.vscdb");
+    var liveEditorFirst = Path.Combine(liveEditorRoot, "First Folder");
+    var liveEditorSecond = Path.Combine(liveEditorRoot, "Second Folder");
+    Directory.CreateDirectory(liveEditorFirst);
+    Directory.CreateDirectory(liveEditorSecond);
+    CreateEditorStateDatabase(liveEditorDatabase, JsonSerializer.Serialize(new
+    {
+        entries = new object[] { new { folderUri = ToEditorFileUri(liveEditorFirst) } }
+    }));
+    var liveEditorProduct = new EditorRecentProduct(liveEditorDatabase, "Live Editor");
+    var liveEditorCollector = new EditorRecentSourceCollector(
+        [liveEditorProduct],
+        FileExistenceProbe.Check,
+        path => new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero));
+    var liveEditorRecent = Path.Combine(testRoot, "live-editor-recent");
+    var liveEditorSettings = new AppSettingsService(Path.Combine(testRoot, "live-editor-settings.json"));
+    Directory.CreateDirectory(liveEditorRecent);
+    await using (var liveEditorDatabaseHandle = new RecentDatabase(
+                     Path.Combine(testRoot, "live-editor-collector", "findhistory.db")))
+    {
+        await liveEditorDatabaseHandle.InitializeAsync();
+        await using (var liveEditorMonitor = new RecentItemsMonitor(
+                         liveEditorDatabaseHandle,
+                         new ShortcutResolver(),
+                         liveEditorRecent,
+                         settings: liveEditorSettings,
+                         additionalSourceCollector: liveEditorCollector,
+                         editorRecentProducts: [liveEditorProduct]))
+        {
+            await liveEditorMonitor.StartAsync();
+            var liveEditorBaseline = liveEditorMonitor.GetDiagnosticsSnapshot();
+            Assert(liveEditorBaseline.IsEditorRecentWatcherActive &&
+                   (await liveEditorDatabaseHandle.SearchAsync("First Folder", null)).Count == 1,
+                "편집기 상태 DB 실시간 감시 시작 상태가 진단·초기 스캔에 반영되지 않았습니다.");
+            liveEditorSettings.SetRecordingPaused(true);
+            await liveEditorMonitor.RefreshConfigurationAsync();
+            Assert(!liveEditorMonitor.GetDiagnosticsSnapshot().IsEditorRecentWatcherActive,
+                "기록 일시정지 후 편집기 상태 DB 감시기가 비활성화되지 않았습니다.");
+            liveEditorSettings.SetRecordingPaused(false);
+            await liveEditorMonitor.RefreshConfigurationAsync();
+            Assert(liveEditorMonitor.GetDiagnosticsSnapshot().IsEditorRecentWatcherActive,
+                "기록 재개 후 편집기 상태 DB 감시기가 다시 활성화되지 않았습니다.");
+            SetEditorStateDatabaseValue(liveEditorDatabase, JsonSerializer.Serialize(new
+            {
+                entries = new object[]
+                {
+                    new { folderUri = ToEditorFileUri(liveEditorFirst) },
+                    new { folderUri = ToEditorFileUri(liveEditorSecond) }
+                }
+            }));
+            await WaitUntilAsync(
+                async () => (await liveEditorDatabaseHandle.SearchAsync("Second Folder", null)).Count == 1 &&
+                            liveEditorMonitor.GetDiagnosticsSnapshot().LastScanCompletedUtc >
+                            liveEditorBaseline.LastScanCompletedUtc,
+                TimeSpan.FromSeconds(6));
+            Assert((await liveEditorDatabaseHandle.SearchAsync("Second Folder", null)).Count == 1,
+                "편집기 상태 DB 변경이 추가 전체 스캔을 트리거하지 않았습니다.");
+            await liveEditorMonitor.StopAsync();
+            Assert(!liveEditorMonitor.GetDiagnosticsSnapshot().IsEditorRecentWatcherActive,
+                "편집기 상태 DB 감시기가 종료 시 정리되지 않았습니다.");
+        }
+    }
+
+    var liveEditorWalRoot = Path.Combine(testRoot, "live-editor-wal");
+    Directory.CreateDirectory(liveEditorWalRoot);
+    var liveEditorWalProduct = new EditorRecentProduct(
+        Path.Combine(liveEditorWalRoot, "state.vscdb"), "WAL Editor");
+    var liveEditorWalCollector = new CountingHistorySourceCollector();
+    await using (var liveEditorWalDatabase = new RecentDatabase(
+                     Path.Combine(testRoot, "live-editor-wal-collector", "findhistory.db")))
+    {
+        await liveEditorWalDatabase.InitializeAsync();
+        await using (var liveEditorWalMonitor = new RecentItemsMonitor(
+                         liveEditorWalDatabase,
+                         new ShortcutResolver(),
+                         liveEditorRecent,
+                         additionalSourceCollector: liveEditorWalCollector,
+                         editorRecentProducts: [liveEditorWalProduct]))
+        {
+            await liveEditorWalMonitor.StartAsync();
+            var initialEditorWalCollectCount = liveEditorWalCollector.Count;
+            await File.WriteAllBytesAsync(
+                Path.Combine(liveEditorWalRoot, "state.vscdb-wal"), [0]);
+            await WaitUntilAsync(
+                () => Task.FromResult(liveEditorWalCollector.Count > initialEditorWalCollectCount),
+                TimeSpan.FromSeconds(6));
+            Assert(liveEditorWalCollector.Count > initialEditorWalCollectCount,
+                "편집기 상태 DB의 WAL 변경이 추가 전체 스캔을 트리거하지 않았습니다.");
+        }
+    }
+
     var privacyRecent = Path.Combine(testRoot, "privacy-recent");
     Directory.CreateDirectory(privacyRecent);
     var privateFolder = Path.Combine(testRoot, "private");
@@ -2888,7 +2980,7 @@ try
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시, 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {
@@ -3095,6 +3187,18 @@ static void CreateEditorStateDatabase(string databasePath, string json)
         command.Parameters.AddWithValue("$value", json);
         command.ExecuteNonQuery();
     }
+}
+
+static void SetEditorStateDatabaseValue(string databasePath, string json)
+{
+    using var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+        $"Data Source={databasePath};Pooling=False");
+    connection.Open();
+    using var command = connection.CreateCommand();
+    command.CommandText = "UPDATE ItemTable SET value = $value WHERE key = $key;";
+    command.Parameters.AddWithValue("$key", "history.recentlyOpenedPathsList");
+    command.Parameters.AddWithValue("$value", json);
+    command.ExecuteNonQuery();
 }
 
 static string ToEditorFileUri(string path) => new Uri(path).AbsoluteUri;

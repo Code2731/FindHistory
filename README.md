@@ -32,8 +32,8 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상도 추정 기록으로 수집
 - 시작 시, 수동 새로고침, 레지스트리 변경 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
 - 시작 시, 수동 새로고침, 레지스트리 변경 시 파일 대화상자의 앱별 마지막 폴더(LastVisited)를 추정 기록으로 수집
-- 시작 시와 다시 스캔할 때 VS Code 계열 편집기(Cursor·VSCodium 포함)의 최근 파일·폴더를 추정 기록으로 수집
-- `ComDlg32` 레지스트리 변경을 실시간 감시하고 1.5초 디바운스 후 자동 재스캔
+- 시작 시, 수동 새로고침, 상태 DB 변경 시 VS Code 계열 편집기(Cursor·VSCodium 포함)의 최근 파일·폴더를 추정 기록으로 수집
+- `ComDlg32` 레지스트리와 편집기 상태 DB 변경을 실시간 감시하고 1.5초 디바운스 후 자동 재스캔
 - Jump List DestList 접근 횟수를 대상별 최대값으로 추정 횟수에 반영
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
 - 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
@@ -112,7 +112,7 @@ Open/Save MRU는 `ComDlg32\OpenSavePidlMRU`의 확장자별 PIDL을 파일 경�
 
 앱 마지막 폴더(LastVisited)는 `ComDlg32\LastVisitedPidlMRU`의 실행 파일 이름과 폴더 PIDL을 분리해 수집합니다. 폴더 항목으로 저장하고 실행 파일 이름에서 확장자를 뺀 값을 애플리케이션 이름으로 사용합니다. 항목별 방문 시각·횟수가 없어 키 마지막 쓰기 시각을 추정 최종 관측으로 쓰며, 폴더당 추정 1회만 기록합니다. 같은 폴더를 여러 앱이 마지막 폴더로 가지고 있으면 MRU 순서에서 가장 앞선 앱 하나로 합칩니다. Open/Save와 마찬가지로 개별 열기 이벤트·날짜별 활동량에는 포함하지 않으며, 레지스트리 변경은 같은 실시간 감시 경로로 자동 반영됩니다.
 
-편집기 최근 항목(Editor)은 VS Code·Code Insiders·Cursor·VSCodium의 `state.vscdb`에 있는 `history.recentlyOpenedPathsList`에서 최근 파일·폴더·저장된 작업 영역을 읽습니다. `file:` URI만 대상으로 하고 원격 작업 영역·URL·상대 경로는 제외하며, VS Code가 쓰는 `file:///c%3A/...` 형식도 정규화합니다. 항목별 열기 시각·횟수가 없어 상태 DB의 마지막 쓰기 시각을 추정 최종 관측으로 쓰고 항목당 추정 1회만 기록합니다. Open/Save·LastVisited와 마찬가지로 개별 열기 이벤트·날짜별 활동량에는 포함하지 않습니다. 편집기 상태 DB 자체의 변경은 감시하지 않으므로 새 항목은 다음 스캔에서 반영됩니다.
+편집기 최근 항목(Editor)은 VS Code·Code Insiders·Cursor·VSCodium의 `state.vscdb`에 있는 `history.recentlyOpenedPathsList`에서 최근 파일·폴더·저장된 작업 영역을 읽습니다. `file:` URI만 대상으로 하고 원격 작업 영역·URL·상대 경로는 제외하며, VS Code가 쓰는 `file:///c%3A/...` 형식도 정규화합니다. 항목별 열기 시각·횟수가 없어 상태 DB의 마지막 쓰기 시각을 추정 최종 관측으로 쓰고 항목당 추정 1회만 기록합니다. Open/Save·LastVisited와 마찬가지로 개별 열기 이벤트·날짜별 활동량에는 포함하지 않습니다. 편집기 상태 DB와 `-wal` 변경을 실시간 감시하고, 변경이 잠잠해진 뒤 1.5초 후 전체 재스캔해 자동 반영합니다. 감시 디렉터리가 아직 없는 편집기는 다음 스캔에서 반영됩니다.
 
 Jump List 항목은 파일 이름의 AppID를 내장 카탈로그와 로컬 인덱스(Appx AUMID, 시작 메뉴 바로가기, App Paths, Explorer 사용 기록)로 해석해 애플리케이션 이름을 함께 저장합니다. 앱 이름은 **출처** 열의 둘째 줄에 표시되고, 툴팁에는 식별 방법(내장 카탈로그·레지스트리·Appx 패키지·실행 파일)이 나옵니다. 앱 정보는 CSV·JSON의 `ItemAppId`, `ItemApplicationName`, `ItemApplicationSource`와 이벤트별 `EventAppId`, `EventApplicationName`, `EventApplicationSource`로도 내보냅니다. 로컬 인덱스는 메모리에서만 사용하며 경로를 외부로 보내지 않습니다.
 
@@ -317,8 +317,8 @@ Your history is not sent to an external server. It remains in the database file 
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes
 - Collects Windows Open/Save dialog MRU entries as estimated records at startup, on manual refresh, and when the registry changes
 - Collects each application's last visited dialog folder from LastVisited MRU as estimated records at startup, on manual refresh, and when the registry changes
-- Collects recent files and folders from VS Code-family editors (including Cursor and VSCodium) as estimated records at startup and on rescans
-- Watches `ComDlg32` registry changes in real time and rescans after a 1.5-second debounce
+- Collects recent files and folders from VS Code-family editors (including Cursor and VSCodium) as estimated records at startup, on rescans, and when the state database changes
+- Watches `ComDlg32` registry and editor state-database changes in real time and rescans after a 1.5-second debounce
 - Applies the maximum DestList access count per target to the estimated open count
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
 - Saves recording pause and excluded-folder settings across restarts
@@ -398,7 +398,7 @@ The Open/Save MRU collector resolves the per-extension PIDLs under `ComDlg32\Ope
 
 The last visited folder collector splits each `ComDlg32\LastVisitedPidlMRU` value into an executable name and a folder PIDL. It stores folders with the executable name (without `.exe`) as the application name. Windows stores no per-folder timestamp or count, so the key's last write time is the estimated last observation and each folder gets one estimated open. If several applications share a folder, the application that appears first in MRU order is kept. Like Open/Save observations, these entries do not create per-open events and are not included in daily activity. Registry changes are reflected through the same live watch.
 
-The editor recent-items collector reads `history.recentlyOpenedPathsList` from the `state.vscdb` files of VS Code, Code Insiders, Cursor, and VSCodium. It accepts recent files, folders, and saved workspaces only through `file:` URIs, normalizes the `file:///c%3A/...` form used by VS Code, and excludes remote workspaces, URLs, and relative paths. Windows and the editors store no per-item open time or count, so the state database's last write time becomes the estimated last observation and each item gets one estimated open. Like Open/Save and LastVisited observations, these entries do not create per-open events and are not included in daily activity. The editor state databases themselves are not watched, so new items appear on the next scan.
+The editor recent-items collector reads `history.recentlyOpenedPathsList` from the `state.vscdb` files of VS Code, Code Insiders, Cursor, and VSCodium. It accepts recent files, folders, and saved workspaces only through `file:` URIs, normalizes the `file:///c%3A/...` form used by VS Code, and excludes remote workspaces, URLs, and relative paths. Windows and the editors store no per-item open time or count, so the state database's last write time becomes the estimated last observation and each item gets one estimated open. Like Open/Save and LastVisited observations, these entries do not create per-open events and are not included in daily activity. The monitor watches existing state databases and their write-ahead logs, then rescans after a 1.5-second debounce. An editor whose state directory does not exist yet is picked up on the next scan.
 
 Jump List items also store an application name resolved from the file's AppID using the bundled catalog and a local index (Appx AUMIDs, Start Menu shortcuts, App Paths, and Explorer usage). The name appears on the second line of the **Source** column, and its tooltip shows the identification method (built-in catalog, registry, Appx package, or executable). Application data is exported as `ItemAppId`, `ItemApplicationName`, and `ItemApplicationSource`, with matching `Event*` fields per event. The local index stays in memory and never sends paths off the machine.
 

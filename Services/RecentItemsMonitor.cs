@@ -8,6 +8,7 @@ namespace FindHistory.Services;
 public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
 {
     private const int WatcherBufferSize = 64 * 1024;
+    private const int MaxEditorWatchers = 8;
     private const string ShellMruWatchRegistryPath =
         @"Software\Microsoft\Windows\CurrentVersion\Explorer\ComDlg32";
     private readonly RecentDatabase _database;
@@ -16,6 +17,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private readonly string _recentFolder;
     private readonly AppSettingsService? _settings;
     private readonly IHistorySourceCollector? _additionalSourceCollector;
+    private readonly IReadOnlyList<EditorRecentProduct> _editorRecentProducts;
     private readonly IRegistryChangeWatcher _shellMruWatcher;
     private readonly SemaphoreSlim _recordingGate = new(1, 1);
     private volatile RecordingConfiguration _configuration;
@@ -27,6 +29,8 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private readonly object _watcherLock = new();
     private readonly object _jumpListWatcherLock = new();
     private readonly List<FileSystemWatcher> _jumpListWatchers = [];
+    private readonly object _editorWatcherLock = new();
+    private readonly List<FileSystemWatcher> _editorWatchers = [];
     private CancellationTokenSource? _sourceChangeScanDebounce;
     private readonly object _stopLock = new();
     private readonly object _diagnosticsLock = new();
@@ -37,6 +41,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private int _recoveryScheduled;
     private int _stopping;
     private int _watcherActive;
+    private int _editorWatcherActive;
     private bool _resourcesDisposed;
     private DateTimeOffset? _startedUtc;
     private DateTimeOffset? _lastScanCompletedUtc;
@@ -59,13 +64,18 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         AppLogService? log = null,
         AppSettingsService? settings = null,
         IHistorySourceCollector? additionalSourceCollector = null,
-        IRegistryChangeWatcher? shellMruWatcher = null)
+        IRegistryChangeWatcher? shellMruWatcher = null,
+        IReadOnlyList<EditorRecentProduct>? editorRecentProducts = null)
     {
         _database = database;
         _resolver = resolver;
         _log = log;
         _recentFolder = recentFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.Recent);
         _settings = settings;
+        _editorRecentProducts = editorRecentProducts ??
+                                (additionalSourceCollector is null
+                                    ? EditorRecentSourceCollector.DefaultProducts()
+                                    : []);
         _additionalSourceCollector = additionalSourceCollector ??
                                      new CompositeHistorySourceCollector(
                                          new JumpListSourceCollector(_recentFolder),
@@ -110,6 +120,17 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                 {
                     watcher.EnableRaisingEvents = enabled;
                 }
+            }
+            lock (_editorWatcherLock)
+            {
+                var enabled = !IsRecordingPaused &&
+                              Volatile.Read(ref _stopping) == 0 &&
+                              _editorWatchers.Count > 0;
+                foreach (var watcher in _editorWatchers)
+                {
+                    watcher.EnableRaisingEvents = enabled;
+                }
+                Volatile.Write(ref _editorWatcherActive, enabled ? 1 : 0);
             }
         }
         finally { _recordingGate.Release(); }
@@ -237,6 +258,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private void StartWatcherIfAvailable()
     {
         StartShellMruWatcher();
+        StartEditorRecentWatchers();
         if (!Directory.Exists(_recentFolder) || Volatile.Read(ref _stopping) != 0)
         {
             return;
@@ -365,6 +387,106 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         }
     }
 
+    private void StartEditorRecentWatchers()
+    {
+        DisposeEditorRecentWatchers();
+        if (Volatile.Read(ref _stopping) != 0 || _editorRecentProducts.Count == 0)
+        {
+            return;
+        }
+
+        var created = new List<FileSystemWatcher>();
+        var seenDatabases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var product in _editorRecentProducts.Take(MaxEditorWatchers))
+        {
+            var databasePath = product.DatabasePath;
+            if (string.IsNullOrWhiteSpace(databasePath) || !seenDatabases.Add(databasePath))
+            {
+                continue;
+            }
+
+            var databaseDirectory = Path.GetDirectoryName(databasePath);
+            if (databaseDirectory is null)
+            {
+                continue;
+            }
+
+            var watchDirectory = databaseDirectory;
+            var searchSubdirectories = false;
+            if (!Directory.Exists(watchDirectory))
+            {
+                // The editor may create globalStorage after FindHistory starts.
+                var parent = Path.GetDirectoryName(watchDirectory);
+                if (parent is null || !Directory.Exists(parent))
+                {
+                    continue;
+                }
+
+                watchDirectory = parent;
+                searchSubdirectories = true;
+            }
+
+            TryCreateEditorRecentWatcher(
+                watchDirectory,
+                Path.GetFileName(databasePath),
+                searchSubdirectories,
+                created);
+        }
+
+        if (created.Count == 0)
+        {
+            return;
+        }
+
+        lock (_editorWatcherLock)
+        {
+            if (Volatile.Read(ref _stopping) != 0)
+            {
+                foreach (var watcher in created)
+                {
+                    watcher.Dispose();
+                }
+                return;
+            }
+
+            _editorWatchers.AddRange(created);
+            var enabled = !IsRecordingPaused;
+            foreach (var watcher in created)
+            {
+                watcher.EnableRaisingEvents = enabled;
+            }
+            Volatile.Write(ref _editorWatcherActive, enabled ? 1 : 0);
+        }
+    }
+
+    private void TryCreateEditorRecentWatcher(
+        string directory,
+        string databaseFileName,
+        bool includeSubdirectories,
+        List<FileSystemWatcher> created)
+    {
+        try
+        {
+            var watcher = new FileSystemWatcher(directory)
+            {
+                Filter = databaseFileName + "*",
+                InternalBufferSize = WatcherBufferSize,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite |
+                               NotifyFilters.CreationTime | NotifyFilters.Size,
+                IncludeSubdirectories = includeSubdirectories
+            };
+            watcher.Created += OnEditorRecentChanged;
+            watcher.Changed += OnEditorRecentChanged;
+            watcher.Renamed += OnEditorRecentChanged;
+            watcher.Error += OnWatcherError;
+            created.Add(watcher);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            RecordError("Editor recent watcher could not be created.", ex);
+        }
+    }
+
     private void OnJumpListChanged(object sender, FileSystemEventArgs e)
     {
         if (Volatile.Read(ref _stopping) != 0 || IsRecordingPaused)
@@ -379,6 +501,24 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     {
         if (Volatile.Read(ref _stopping) != 0 || IsRecordingPaused)
         {
+            return;
+        }
+
+        ScheduleSourceScan();
+    }
+
+    private void OnEditorRecentChanged(object sender, FileSystemEventArgs e)
+    {
+        if (Volatile.Read(ref _stopping) != 0 || IsRecordingPaused)
+        {
+            return;
+        }
+
+        var fileName = Path.GetFileName(e.FullPath);
+        if (!fileName.Equals("state.vscdb", StringComparison.OrdinalIgnoreCase) &&
+            !fileName.Equals("state.vscdb-wal", StringComparison.OrdinalIgnoreCase))
+        {
+            // The filter also matches -shm and -journal files, which change during reads.
             return;
         }
 
@@ -648,6 +788,7 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private void DisposeWatcher()
     {
         CancelSourceScanDebounce();
+        DisposeEditorRecentWatchers();
         lock (_watcherLock)
         {
             if (_watcher is null)
@@ -687,6 +828,30 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         }
     }
 
+    private void DisposeEditorRecentWatchers()
+    {
+        FileSystemWatcher[] watchers;
+        lock (_editorWatcherLock)
+        {
+            watchers = _editorWatchers.ToArray();
+            _editorWatchers.Clear();
+            Volatile.Write(ref _editorWatcherActive, 0);
+        }
+
+        foreach (var watcher in watchers)
+        {
+            try
+            {
+                watcher.EnableRaisingEvents = false;
+                watcher.Dispose();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Another teardown already disposed this watcher.
+            }
+        }
+    }
+
     public MonitorDiagnostics GetDiagnosticsSnapshot()
     {
         lock (_diagnosticsLock)
@@ -707,7 +872,8 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                 _lastErrorMessage,
                 _inFlightTasks.Count,
                 IsRecordingPaused,
-                _shellMruWatcher.IsActive);
+                _shellMruWatcher.IsActive,
+                Volatile.Read(ref _editorWatcherActive) != 0);
         }
     }
 

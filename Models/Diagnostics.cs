@@ -16,7 +16,8 @@ public sealed record MonitorDiagnostics(
     string? LastErrorMessage,
     int PendingTaskCount,
     bool IsRecordingPaused = false,
-    bool IsShellMruWatcherActive = false);
+    bool IsShellMruWatcherActive = false,
+    bool IsEditorRecentWatcherActive = false);
 
 public sealed record DatabaseDiagnostics(
     long UniqueItems,
