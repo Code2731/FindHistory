@@ -177,8 +177,9 @@ internal static class SavedSearchViewModelTests
             "수집원 필터 칩 해제가 전체 출처로 복구되지 않았습니다.");
         Check(vm.SourceOptions.Any(option => option.Source == CollectionSource.OpenSave) &&
               vm.SourceOptions.Any(option => option.Source == CollectionSource.Editor) &&
-              vm.SourceOptions.Any(option => option.Source == CollectionSource.LastVisited),
-            "출처 필터 목록에 Open/Save·편집기 또는 LastVisited 수집원이 없습니다.");
+              vm.SourceOptions.Any(option => option.Source == CollectionSource.LastVisited) &&
+              vm.SourceOptions.Any(option => option.Source == CollectionSource.Uri),
+            "출처 필터 목록에 Open/Save·편집기·LastVisited 또는 URI 수집원이 없습니다.");
 
         Check(vm.ApplicationOptions.Any(option => option.Value == "Demo App"),
             "애플리케이션 필터 목록에 저장된 앱 이름이 없습니다.");

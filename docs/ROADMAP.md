@@ -387,18 +387,18 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v1.7 — 추가 수집원
 
-현재 상태: **2026-12-14 Open/Save MRU·LastVisited MRU·편집기 최근 항목·실시간 감시 구현 완료 — v1.7 개발 중**
+현재 상태: **2026-12-14 Open/Save MRU·LastVisited MRU·편집기 최근 항목·Jump List URI·실시간 감시 구현 완료 — v1.7 개발 중**
 
-구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md), [V1.7_LASTVISITED_MRU.md](V1.7_LASTVISITED_MRU.md), [V1.7_EDITOR_RECENT.md](V1.7_EDITOR_RECENT.md), [V1.7_SHELL_MRU_WATCH.md](V1.7_SHELL_MRU_WATCH.md)
+구현 기록: [V1.7_OPENSAVE_MRU.md](V1.7_OPENSAVE_MRU.md), [V1.7_LASTVISITED_MRU.md](V1.7_LASTVISITED_MRU.md), [V1.7_EDITOR_RECENT.md](V1.7_EDITOR_RECENT.md), [V1.7_SHELL_MRU_WATCH.md](V1.7_SHELL_MRU_WATCH.md), [V1.7_URI_RECORDS.md](V1.7_URI_RECORDS.md)
 
 - [x] Shell MRU `OpenSavePidlMRU` PIDL 파싱·수집 — 수집원 `opensave`, 추정 1회, 버킷 마지막 쓰기 시각
 - [x] Shell MRU `LastVisitedPidlMRU` 앱별 마지막 폴더 수집 — 수집원 `lastvisited`, 실행 파일 이름, 추정 1회
 - [x] VS Code 계열 편집기 최근 파일·폴더 수집 — 수집원 `editor`, 상태 DB 시각, 추정 1회
 - [x] Shell MRU 레지스트리 변경 실시간 감시 — `ComDlg32` 하위 트리, 1.5초 디바운스
 - [x] 편집기 상태 DB 변경 실시간 감시 — `state.vscdb`·`-wal`, 1.5초 디바운스
-- [ ] Office·Adobe 등 나머지 앱별 MRU
-- [ ] RecentDocs 순위·표시 이름 보조 활용
-- [ ] URI 기록을 파일 기록과 분리한 별도 표시
+- [ ] Office·Adobe 등 나머지 앱별 MRU — 로컬 `File MRU`·`Recent Files` 키 없음, 표본 확보 후 검토
+- [ ] RecentDocs 순위·표시 이름 보조 활용 — 표본 확인 결과 경로·순위 추가 신호 없음, 보류
+- [x] URI 기록을 파일 기록과 분리한 별도 표시 — Jump List HTTP(S) URI, 수집원 `uri`
 - [ ] AppID 카탈로그 보강
 
 ### Open/Save MRU — 2026-12-13
@@ -450,6 +450,19 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [x] 임시 상태 DB 변경·`-wal` 생성 기반 스캔 트리거·진단·종료 정리 회귀 테스트
 - [x] 실제 편집기 데이터 비의존, DB 스키마 변경 없음
 
+### Jump List URI 기록 분리 — 2026-12-14
+
+- [x] Jump List URI 대상 2,245건 조사 — 모두 `idlist-uri`, HTTP(S) 90건·앱 프로토콜 2,155건
+- [x] `JumpListSourceCollector.CollectUriFrom` 추가 — HTTP(S)만 `uri` 수집원으로 저장
+- [x] `WebUriRules`로 스킴·호스트·기본 포트 정규화, 자격 증명·파일 URI·4,096자 초과 제외
+- [x] 표시 이름은 호스트+디코딩 경로, 쿼리·프래그먼트 제외, 120자 제한
+- [x] DestList 접근 횟수·최신 시각 사용, 항목별 추정 1회·개별 열기 이벤트 없음
+- [x] 수집원 필터·`source:uri`·상세·CSV 내보내기·한국어/영어 표시 지원
+- [x] 웹 URI 상세 상태 `접속 확인 안 함`, 위치 열기는 기본 브라우저 사용
+- [x] HTTP(S)·앱 프로토콜·자격 증명·중복 병합·필터·활동량·내보내기 회귀 테스트
+- [x] 로컬 표본 HTTP(S) 90건(고유 90), `file:` URI 0건 확인, URL 비노출
+- [x] DB 스키마 변경 없음 — 새 수집원 토큰만 추가
+
 ### Shell MRU 실시간 감시 — 2026-12-13
 
 - [x] `ComDlg32` 하위 트리를 `RegNotifyChangeKeyValue` 비동기 알림으로 감시 — 폴링 없음
@@ -487,6 +500,8 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 - [ ] Shell MRU 레지스트리 변경 후 자동 갱신과 진단 표시 (v1.7)
 - [ ] 편집기 상태 DB 변경 후 자동 갱신과 진단 표시 (v1.7)
 - [ ] 편집기 최근 항목 수집원·필터·상세 표시 (v1.7)
+- [ ] URI 기록 수집원·필터·상세·웹 주소 열기 (v1.7)
+- [ ] Office·Adobe MRU 표본 확보 후 수집 검토 (v1.7)
 - [ ] 다른 사용자 표본으로 DestList 항목 번호 매핑 추가 확인
 
 ## 기술 원칙

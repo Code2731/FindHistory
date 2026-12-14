@@ -5,7 +5,8 @@ namespace FindHistory.Services;
 
 /// <summary>
 /// Reads AutomaticDestinations and CustomDestinations and turns file targets into
-/// estimated Jump List observations. URI, shell-namespace, relative, and application
+/// estimated Jump List observations. HTTP(S) URI targets are stored separately under
+/// the URI source. Application protocols, shell-namespace, relative, and application
 /// targets are deliberately excluded from file history.
 /// </summary>
 public sealed class JumpListSourceCollector : IHistorySourceCollector
@@ -62,7 +63,9 @@ public sealed class JumpListSourceCollector : IHistorySourceCollector
             return [];
         }
 
-        return CollectFrom(scan, _existenceProbe, cancellationToken);
+        var files = CollectFrom(scan, _existenceProbe, cancellationToken);
+        var uris = CollectUriFrom(scan, cancellationToken);
+        return uris.Count == 0 ? files : [.. files, .. uris];
     }
 
     /// <summary>
@@ -110,35 +113,96 @@ public sealed class JumpListSourceCollector : IHistorySourceCollector
                     file.ApplicationSource,
                     accessCount);
 
-                if (!candidates.TryGetValue(targetPath, out var current))
-                {
-                    candidates[targetPath] = candidate;
-                    continue;
-                }
-
-                var maxAccessCount = Math.Max(
-                    candidate.EstimatedAccessCount ?? 0,
-                    current.EstimatedAccessCount ?? 0);
-                if (candidate.LinkWriteTime > current.LinkWriteTime)
-                {
-                    candidates[targetPath] = candidate with
-                    {
-                        EstimatedAccessCount = maxAccessCount
-                    };
-                }
-                else if (maxAccessCount > (current.EstimatedAccessCount ?? 0))
-                {
-                    candidates[targetPath] = current with
-                    {
-                        EstimatedAccessCount = maxAccessCount
-                    };
-                }
+                MergeCandidate(candidates, targetPath, candidate);
             }
         }
 
         return candidates.Values
             .OrderBy(item => item.TargetPath, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
+
+    /// <summary>
+    /// Collects HTTP(S) URI targets from the same parsed scan into the separate URI
+    /// source. Application protocol handlers, file URIs, credentials, and entries
+    /// without an observation time are excluded.
+    /// </summary>
+    public static IReadOnlyList<RecentItemCandidate> CollectUriFrom(
+        JumpListScanResult scan,
+        CancellationToken cancellationToken = default)
+    {
+        var candidates = new Dictionary<string, RecentItemCandidate>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in scan.Files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var entry in file.Entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(entry.UriTarget) ||
+                    !WebUriRules.TryNormalize(entry.UriTarget, out var uri, out var targetPath))
+                {
+                    continue;
+                }
+
+                var timestamp = entry.LastModified ?? entry.LinkWriteTime;
+                if (timestamp is null)
+                {
+                    continue;
+                }
+
+                var accessCount = Math.Max(1, entry.AccessCount ?? 1);
+                var candidate = new RecentItemCandidate(
+                    targetPath,
+                    WebUriRules.GetDisplayName(uri),
+                    string.Empty,
+                    "웹",
+                    file.FilePath ?? file.FileName,
+                    timestamp.Value,
+                    true,
+                    CollectionSource.Uri,
+                    RecordConfidence.Estimated,
+                    file.AppId,
+                    file.ApplicationName,
+                    file.ApplicationSource,
+                    accessCount,
+                    RecordsOpenEvent: false);
+                MergeCandidate(candidates, targetPath, candidate);
+            }
+        }
+
+        return candidates.Values
+            .OrderBy(item => item.TargetPath, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static void MergeCandidate(
+        Dictionary<string, RecentItemCandidate> candidates,
+        string targetPath,
+        RecentItemCandidate candidate)
+    {
+        if (!candidates.TryGetValue(targetPath, out var current))
+        {
+            candidates[targetPath] = candidate;
+            return;
+        }
+
+        var maxAccessCount = Math.Max(
+            candidate.EstimatedAccessCount ?? 0,
+            current.EstimatedAccessCount ?? 0);
+        if (candidate.LinkWriteTime > current.LinkWriteTime)
+        {
+            candidates[targetPath] = candidate with
+            {
+                EstimatedAccessCount = maxAccessCount
+            };
+        }
+        else if (maxAccessCount > (current.EstimatedAccessCount ?? 0))
+        {
+            candidates[targetPath] = current with
+            {
+                EstimatedAccessCount = maxAccessCount
+            };
+        }
     }
 
     private static bool TryGetFileTarget(JumpListEntry entry, out string targetPath)

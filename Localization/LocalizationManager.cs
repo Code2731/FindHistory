@@ -149,6 +149,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["편집기 최근 항목"] = "Editor recent",
             ["편집기"] = "Editor",
             ["앱 마지막 폴더"] = "App last folder",
+            ["URI 기록"] = "URI history",
+            ["접속 확인 안 함"] = "Reachability not checked",
             ["정확"] = "Exact", ["추정"] = "Estimated",
             ["내장 카탈로그"] = "Built-in catalog", ["레지스트리"] = "Registry",
             ["Appx 패키지"] = "Appx package", ["실행 파일"] = "Executable",

@@ -133,6 +133,10 @@ try
     Assert(editorQuery.Sources.SequenceEqual([CollectionSource.Editor]) &&
            editorQuery.TextTokens.Count == 0,
         "source:editor 구조화 검색식을 해석하지 못했습니다.");
+    var uriQuery = SearchQueryParser.Parse("source:uri");
+    Assert(uriQuery.Sources.SequenceEqual([CollectionSource.Uri]) &&
+           uriQuery.TextTokens.Count == 0,
+        "source:uri 구조화 검색식을 해석하지 못했습니다.");
     var pathQuery = SearchQueryParser.Parse(@"D:\Work https://example.com source:unknown");
     Assert(pathQuery.TextTokens.SequenceEqual([@"D:\Work", "https://example.com", "source:unknown"]) &&
            pathQuery.Extensions.Count == 0 && pathQuery.Applications.Count == 0 &&
@@ -1641,6 +1645,82 @@ try
     Assert(JumpListSourceCollector.CollectFrom(jumpScan, _ => false).All(item => !item.Exists),
         "Jump List 수집기가 확인된 누락 상태를 무시했습니다.");
 
+    var jumpUriScan = new JumpListScanResult(
+    [
+        new JumpListFileResult(
+            "fedcba9876543210.automaticDestinations-ms",
+            JumpListSource.Automatic,
+            [
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "HTTPS://EXAMPLE.COM/a%20b/page?token=private#section",
+                    lastModified: newerJumpTime, accessCount: 9),
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "https://EXAMPLE.COM/a%20b/page?token=private#section",
+                    lastModified: olderJumpTime, accessCount: 4),
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "ms-gamingoverlay://not-web", lastModified: newerJumpTime),
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "ftp://example.com/not-http", lastModified: newerJumpTime),
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "https://user:password@example.com/secret", lastModified: newerJumpTime),
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "file:///C:/secret.txt", lastModified: newerJumpTime),
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "https://example.com/no-time"),
+                JumpEntry(null, targetSource: "idlist-uri",
+                    uri: "http://example.com", lastModified: olderJumpTime)
+            ],
+            [])
+        {
+            FilePath = Path.Combine(testRoot, "JumpLists", "fedcba9876543210.automaticDestinations-ms"),
+            ApplicationName = "Fixture Browser",
+            ApplicationSource = "catalog"
+        }
+    ]);
+    var jumpUriCollected = JumpListSourceCollector.CollectUriFrom(jumpUriScan);
+    Assert(jumpUriCollected.Count == 2,
+        "Jump List URI 수집기가 HTTP(S) 대상만 남기지 못했습니다.");
+    var collectedWebUri = jumpUriCollected.Single(item => item.TargetPath.Contains("a%20b", StringComparison.Ordinal));
+    Assert(collectedWebUri is
+           {
+               Source: CollectionSource.Uri,
+               Confidence: RecordConfidence.Estimated,
+               ItemKind: "웹",
+               Extension: "",
+               DisplayName: "example.com/a b/page",
+               RecordsOpenEvent: false,
+               Exists: true,
+               AppId: "fedcba9876543210",
+               ApplicationName: "Fixture Browser",
+               ApplicationSource: "catalog",
+               EstimatedAccessCount: 9
+           } &&
+           collectedWebUri.LinkWriteTime == newerJumpTime &&
+           collectedWebUri.TargetPath == "https://example.com/a%20b/page?token=private#section" &&
+           collectedWebUri.SourceLinkPath.EndsWith(
+               "fedcba9876543210.automaticDestinations-ms", StringComparison.Ordinal),
+        "Jump List 웹 URI 항목의 수집원·표시 정보·정규화가 올바르지 않습니다.");
+    Assert(jumpUriCollected.Single(item => item.TargetPath == "http://example.com/") is
+           { DisplayName: "example.com", EstimatedAccessCount: 1 },
+        "Jump List 웹 URI의 빈 경로·기본 접근 횟수를 정규화하지 못했습니다.");
+    Assert(jumpUriCollected.All(item =>
+            !item.TargetPath.Contains("ms-gamingoverlay", StringComparison.OrdinalIgnoreCase) &&
+            !item.TargetPath.Contains("ftp://", StringComparison.OrdinalIgnoreCase) &&
+            !item.TargetPath.Contains("user:password", StringComparison.OrdinalIgnoreCase) &&
+            !item.TargetPath.Contains("secret.txt", StringComparison.OrdinalIgnoreCase) &&
+            !item.TargetPath.Contains("no-time", StringComparison.OrdinalIgnoreCase)),
+        "Jump List URI 수집기가 앱 프로토콜·자격 증명·파일 URI·시각 없는 항목을 포함했습니다.");
+    Assert(WebUriRules.IsWebAddress("https://example.com") &&
+           !WebUriRules.IsWebAddress("ms-gamingoverlay://not-web") &&
+           !WebUriRules.IsWebAddress("file:///C:/secret.txt") &&
+           !WebUriRules.IsWebAddress("https://example.com/" + new string('a', WebUriRules.MaximumLength)),
+        "웹 URI 판별이 앱 프로토콜·파일 URI·길이 제한을 적용하지 못했습니다.");
+    var longWebDisplayName = WebUriRules.GetDisplayName(
+        new Uri("https://example.com/" + new string('a', WebUriRules.MaximumDisplayLength * 2)));
+    Assert(longWebDisplayName.Length == WebUriRules.MaximumDisplayLength &&
+           longWebDisplayName.EndsWith('…'),
+        "웹 URI 표시 이름의 길이 제한이 적용되지 않았습니다.");
+
     var openSaveRegistryRoot = $@"Software\FindHistory\SmokeTests\{Guid.NewGuid():N}";
     var openSaveRegistryPath = openSaveRegistryRoot + @"\OpenSavePidlMRU";
     var openSaveFolder = Path.Combine(testRoot, "opensave");
@@ -2116,6 +2196,74 @@ try
         var editorCsv = await File.ReadAllTextAsync(editorCsvPath);
         Assert(editorCsv.Contains("\"editor\",\"estimated\"", StringComparison.Ordinal),
             "편집기 수집원이 CSV 내보내기에 기록되지 않았습니다.");
+    }
+
+    var uriSourceDatabasePath = Path.Combine(testRoot, "uri-source", "findhistory.db");
+    await using (var uriSourceDatabase = new RecentDatabase(uriSourceDatabasePath))
+    {
+        await uriSourceDatabase.InitializeAsync();
+        var uriObservedAt = newerJumpTime.AddHours(3);
+        var uriTarget = "https://example.com/docs/page?token=local#section";
+        var uriCandidate = new RecentItemCandidate(
+            uriTarget,
+            "example.com/docs/page",
+            string.Empty,
+            "웹",
+            Path.Combine(testRoot, "JumpLists", "fedcba9876543210.automaticDestinations-ms"),
+            uriObservedAt,
+            true,
+            CollectionSource.Uri,
+            RecordConfidence.Estimated,
+            "fedcba9876543210",
+            "Fixture Browser",
+            "catalog",
+            3,
+            RecordsOpenEvent: false);
+        await uriSourceDatabase.UpsertAsync(uriCandidate);
+        await uriSourceDatabase.UpsertAsync(uriCandidate);
+        var storedUriItem = (await uriSourceDatabase.SearchAsync("example.com", null)).Single();
+        Assert(storedUriItem is
+               {
+                   Source: CollectionSource.Uri,
+                   Confidence: RecordConfidence.Estimated,
+                   ItemKind: "웹",
+                   OpenCount: 3,
+                   Exists: true,
+                   ApplicationName: "Fixture Browser"
+               },
+            "URI 수집원 항목의 종류·신뢰도·추정 횟수가 올바르지 않습니다.");
+        Assert((await uriSourceDatabase.SearchAsync("source:uri", null)).Count == 1 &&
+               (await uriSourceDatabase.SearchAsync("source:jumplist", null)).Count == 0 &&
+               (await uriSourceDatabase.SearchAsync("source:recent", null)).Count == 0,
+            "source:uri 구조화 검색이 URI 수집원 항목과 일치하지 않습니다.");
+        var uriFiltered = await uriSourceDatabase.SearchWithStatsAsync(
+            string.Empty, null,
+            filters: new HistoryFilters(CollectionSource: CollectionSource.Uri));
+        Assert(uriFiltered.Items.Count == 1 &&
+               uriFiltered.Items[0].Source == CollectionSource.Uri,
+            "URI 수집원 필터가 저장된 항목을 찾지 못했습니다.");
+        var uriDetails = await uriSourceDatabase.GetItemSourceDetailsAsync(storedUriItem.Id);
+        Assert(uriDetails is
+               [
+                   { Source: CollectionSource.Uri, OpenCount: 3, EstimatedOpenCount: 3,
+                     ApplicationName: "Fixture Browser" }
+               ],
+            "URI 수집원별 상세 집계가 올바르지 않습니다.");
+        var uriActivity = await uriSourceDatabase.GetDailyActivityAsync(
+            new HistoryDateRange(uriObservedAt.AddDays(-1), uriObservedAt.AddDays(1), "uri"));
+        Assert(uriActivity.Sum(day => day.OpenCount) == 0,
+            "URI 관측이 날짜별 열기 이벤트로 기록되었습니다.");
+        var uriDiagnostics = (await uriSourceDatabase.GetSourceDiagnosticsAsync())
+            .Single(diagnostic => diagnostic.Source == CollectionSource.Uri);
+        Assert(uriDiagnostics is
+               { ItemCount: 1, EstimatedItems: 1, OpenCount: 3, EstimatedOpenCount: 3, EventCount: 0 },
+            "URI 수집원 진단 통계가 올바르지 않습니다.");
+        var uriCsvPath = Path.Combine(testRoot, "uri-export.csv");
+        await uriSourceDatabase.ExportToAsync(uriCsvPath, "csv");
+        var uriCsv = await File.ReadAllTextAsync(uriCsvPath);
+        Assert(uriCsv.Contains("\"uri\",\"estimated\"", StringComparison.Ordinal) &&
+               uriCsv.Contains(uriTarget, StringComparison.Ordinal),
+            "URI 수집원 항목이 CSV 내보내기에 기록되지 않았습니다.");
     }
 
     var jumpCollectorDatabasePath = Path.Combine(testRoot, "jump-collector", "findhistory.db");

@@ -543,7 +543,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         new(CollectionSource.Editor.DisplayName(), CollectionSource.Editor),
         new(CollectionSource.LastVisited.DisplayName(), CollectionSource.LastVisited),
         new(CollectionSource.RecentDocs.DisplayName(), CollectionSource.RecentDocs),
-        new(CollectionSource.JumpList.DisplayName(), CollectionSource.JumpList)
+        new(CollectionSource.JumpList.DisplayName(), CollectionSource.JumpList),
+        new(CollectionSource.Uri.DisplayName(), CollectionSource.Uri)
     ];
 
     private static IReadOnlyList<ApplicationFilterOption> BuildApplicationOptions(
@@ -1285,14 +1286,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         var details = await _database.GetItemSourceDetailsAsync(item.Id, cancellationToken);
         var isEnglish = LocalizationManager.Instance.Language == "en";
+        var isWeb = WebUriRules.IsWebAddress(item.TargetPath);
         string Label(string korean) => LocalizationManager.Instance.Translate(korean);
         var builder = new StringBuilder();
         builder.AppendLine(isEnglish ? "FindHistory item details" : "FindHistory 항목 상세")
-            .AppendLine($"{Label("파일")}: {item.DisplayName}")
+            .AppendLine($"{Label(isWeb ? "웹 주소" : "파일")}: {item.DisplayName}")
             .AppendLine($"{Label("경로")}: {item.TargetPath}")
             .AppendLine($"{Label("종류")}: {item.ItemKindText}")
             .AppendLine($"{Label("확장자")}: {item.Extension}")
-            .AppendLine($"{Label("상태")}: {(item.Exists ? Label("존재함") : Label("찾을 수 없음"))}")
+            .AppendLine($"{Label("상태")}: {(isWeb ? Label("접속 확인 안 함") : item.Exists ? Label("존재함") : Label("찾을 수 없음"))}")
             .AppendLine($"{Label("횟수")}: {item.OpenCount:N0}")
             .AppendLine($"{Label("출처")}: {item.SourceSummaryText}");
         if (!string.IsNullOrWhiteSpace(item.ApplicationName))
@@ -1813,7 +1815,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         try
         {
-            if (Directory.Exists(SelectedItem.TargetPath))
+            if (WebUriRules.IsWebAddress(SelectedItem.TargetPath))
+            {
+                Process.Start(new ProcessStartInfo(SelectedItem.TargetPath) { UseShellExecute = true });
+                StatusText = $"{SelectedItem.DisplayName} 웹 주소 열기";
+            }
+            else if (Directory.Exists(SelectedItem.TargetPath))
             {
                 Process.Start(new ProcessStartInfo("explorer.exe", $"\"{SelectedItem.TargetPath}\"") { UseShellExecute = true });
             }

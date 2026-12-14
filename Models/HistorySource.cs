@@ -12,7 +12,8 @@ public enum CollectionSource
     RecentDocs,
     OpenSave,
     Editor,
-    LastVisited
+    LastVisited,
+    Uri
 }
 
 /// <summary>
@@ -34,6 +35,7 @@ public static class HistorySource
         CollectionSource.OpenSave => "opensave",
         CollectionSource.Editor => "editor",
         CollectionSource.LastVisited => "lastvisited",
+        CollectionSource.Uri => "uri",
         _ => "recent"
     };
 
@@ -45,6 +47,7 @@ public static class HistorySource
             "opensave" => CollectionSource.OpenSave,
             "editor" => CollectionSource.Editor,
             "lastvisited" => CollectionSource.LastVisited,
+            "uri" => CollectionSource.Uri,
             _ => CollectionSource.Recent
         };
 
@@ -64,6 +67,7 @@ public static class HistorySource
             CollectionSource.OpenSave => "열기/저장 MRU",
             CollectionSource.Editor => "편집기 최근 항목",
             CollectionSource.LastVisited => "앱 마지막 폴더",
+            CollectionSource.Uri => "URI 기록",
             _ => "최근 항목"
         });
 
@@ -82,6 +86,7 @@ public static class HistorySource
         CollectionSource.Editor => 4,
         CollectionSource.LastVisited => 3,
         CollectionSource.RecentDocs => 2,
+        CollectionSource.Uri => 1,
         _ => 1
     };
 }

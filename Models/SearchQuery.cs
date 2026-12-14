@@ -144,6 +144,9 @@ public static class SearchQueryParser
             case "lastvisited":
                 source = CollectionSource.LastVisited;
                 return true;
+            case "uri":
+                source = CollectionSource.Uri;
+                return true;
             default:
                 source = CollectionSource.Recent;
                 return false;
