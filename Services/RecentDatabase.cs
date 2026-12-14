@@ -10,7 +10,7 @@ namespace FindHistory.Services;
 
 public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 {
-    private const int CurrentSchemaVersion = 6;
+    private const int CurrentSchemaVersion = 7;
     private const int MaximumActivitySqlBuckets = 366;
     private string _connectionString;
     private string _databasePath;
@@ -254,6 +254,14 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 ON recent_item_sources(collection_source, last_seen_utc DESC);
             CREATE INDEX IF NOT EXISTS ix_recent_item_sources_item
                 ON recent_item_sources(recent_item_id);
+
+            CREATE TABLE IF NOT EXISTS deleted_items (
+                target_path TEXT NOT NULL COLLATE NOCASE PRIMARY KEY,
+                deleted_utc TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_deleted_items_deleted_utc
+                ON deleted_items(deleted_utc);
 
             CREATE TABLE IF NOT EXISTS history_stats (
                 id               INTEGER PRIMARY KEY CHECK (id = 1),
@@ -622,6 +630,25 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 """;
             await sourceMigration.ExecuteNonQueryAsync(cancellationToken);
         }
+        if (version < 7)
+        {
+            await using var deletionMigration = connection.CreateCommand();
+            deletionMigration.Transaction = sqliteTransaction;
+            // The tombstone table is created by the base schema. The version bump keeps
+            // existing databases from being treated as pre-deletion databases.
+            deletionMigration.CommandText = """
+                CREATE TABLE IF NOT EXISTS deleted_items (
+                    target_path TEXT NOT NULL COLLATE NOCASE PRIMARY KEY,
+                    deleted_utc TEXT NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS ix_deleted_items_deleted_utc
+                    ON deleted_items(deleted_utc);
+
+                PRAGMA user_version = 7;
+                """;
+            await deletionMigration.ExecuteNonQueryAsync(cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -729,6 +756,12 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             await using var connection = await OpenAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             var sqliteTransaction = (SqliteTransaction)transaction;
+            var tombstones = await ReadDeletionTombstonesAsync(
+                connection, sqliteTransaction, cancellationToken);
+            if (IsTombstoned(tombstones, item))
+            {
+                return;
+            }
             await using var command = CreateUpsertCommand(connection, sqliteTransaction);
             await using var eventCommand = CreateOpenEventCommand(connection, sqliteTransaction);
             await using var eventLookup = CreateOpenEventLookupCommand(connection, sqliteTransaction);
@@ -770,6 +803,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             await using var connection = await OpenAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             var sqliteTransaction = (SqliteTransaction)transaction;
+            var tombstones = await ReadDeletionTombstonesAsync(
+                connection, sqliteTransaction, cancellationToken);
             await using var command = CreateUpsertCommand(connection, sqliteTransaction);
             await using var eventCommand = CreateOpenEventCommand(connection, sqliteTransaction);
             await using var eventLookup = CreateOpenEventLookupCommand(connection, sqliteTransaction);
@@ -779,6 +814,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             await using var itemRecompute = CreateItemRecomputeCommand(connection, sqliteTransaction);
             foreach (var item in items)
             {
+                if (IsTombstoned(tombstones, item))
+                {
+                    continue;
+                }
                 BindUpsertParameters(command, item);
                 var itemId = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
                 ExistingOpenEvent? existingEvent = null;
@@ -1631,6 +1670,192 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    public async Task<long> CountHistoryDeletionCandidatesAsync(
+        string searchText,
+        HistoryDateRange? dateRange,
+        HistoryFilters? filters = null,
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        EnsureHistoryDeletionScope(searchText, dateRange, filters);
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            await using var command = connection.CreateCommand();
+            var conditions = BuildHistorySelectionConditions(command, searchText, dateRange, filters);
+            command.CommandText =
+                "SELECT COUNT(*) FROM recent_items AS r" + BuildWhereClause(conditions) + ";";
+            return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
+    public Task<HistoryDeletionResult> DeleteHistoryItemsAsync(
+        string searchText,
+        HistoryDateRange? dateRange,
+        HistoryFilters? filters = null,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureHistoryDeletionScope(searchText, dateRange, filters);
+        return DeleteHistoryCoreAsync(
+            command => BuildHistorySelectionConditions(command, searchText, dateRange, filters),
+            cancellationToken);
+    }
+
+    public Task<HistoryDeletionResult> DeleteHistoryItemsByIdsAsync(
+        IReadOnlyCollection<long> itemIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var distinctIds = itemIds.Distinct().ToArray();
+        if (distinctIds.Length == 0)
+        {
+            throw new ArgumentException("삭제할 항목이 없습니다.", nameof(itemIds));
+        }
+
+        return DeleteHistoryCoreAsync(
+            command => BuildIdSelectionConditions(command, distinctIds),
+            cancellationToken);
+    }
+
+    private async Task<HistoryDeletionResult> DeleteHistoryCoreAsync(
+        Func<SqliteCommand, List<string>> buildConditions,
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+            var sqliteTransaction = (SqliteTransaction)transaction;
+            var deletedUtc = DateTimeOffset.UtcNow;
+
+            await using (var targetCommand = connection.CreateCommand())
+            {
+                targetCommand.Transaction = sqliteTransaction;
+                var conditions = buildConditions(targetCommand);
+                targetCommand.CommandText = $"""
+                    CREATE TEMP TABLE deletion_targets (
+                        id          INTEGER PRIMARY KEY,
+                        target_path TEXT NOT NULL
+                    );
+
+                    INSERT INTO deletion_targets (id, target_path)
+                    SELECT r.id, r.target_path
+                    FROM recent_items AS r
+                    {BuildWhereClause(conditions)};
+                    """;
+                await targetCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            var deletedItems = await ReadScalarAsync(connection, sqliteTransaction,
+                "SELECT COUNT(*) FROM deletion_targets;", cancellationToken);
+            if (deletedItems == 0)
+            {
+                await transaction.CommitAsync(cancellationToken);
+                return new HistoryDeletionResult(0, 0, 0, deletedUtc);
+            }
+
+            var deletedEvents = await ReadScalarAsync(connection, sqliteTransaction, """
+                SELECT COUNT(*) FROM open_events
+                WHERE recent_item_id IN (SELECT id FROM deletion_targets);
+                """, cancellationToken);
+            var deletedSources = await ReadScalarAsync(connection, sqliteTransaction, """
+                SELECT COUNT(*) FROM recent_item_sources
+                WHERE recent_item_id IN (SELECT id FROM deletion_targets);
+                """, cancellationToken);
+
+            await using (var tombstoneCommand = connection.CreateCommand())
+            {
+                tombstoneCommand.Transaction = sqliteTransaction;
+                tombstoneCommand.CommandText = """
+                    INSERT INTO deleted_items (target_path, deleted_utc)
+                    SELECT target_path, $deletedUtc FROM deletion_targets
+                    WHERE 1
+                    ON CONFLICT(target_path) DO UPDATE SET deleted_utc =
+                        CASE WHEN excluded.deleted_utc > deleted_items.deleted_utc
+                             THEN excluded.deleted_utc ELSE deleted_items.deleted_utc END;
+                    """;
+                tombstoneCommand.Parameters.AddWithValue("$deletedUtc",
+                    deletedUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+                await tombstoneCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await using (var deleteCommand = connection.CreateCommand())
+            {
+                deleteCommand.Transaction = sqliteTransaction;
+                deleteCommand.CommandText = """
+                    DELETE FROM open_events
+                    WHERE recent_item_id IN (SELECT id FROM deletion_targets);
+
+                    DELETE FROM recent_item_sources
+                    WHERE recent_item_id IN (SELECT id FROM deletion_targets);
+
+                    DELETE FROM recent_items
+                    WHERE id IN (SELECT id FROM deletion_targets);
+                    """;
+                await deleteCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await using (var cleanupCommand = connection.CreateCommand())
+            {
+                cleanupCommand.Transaction = sqliteTransaction;
+                cleanupCommand.CommandText = "DROP TABLE deletion_targets;";
+                await cleanupCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return new HistoryDeletionResult(deletedItems, deletedEvents, deletedSources, deletedUtc);
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<HistoryDeletionTombstone>> GetDeletionTombstonesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT target_path, deleted_utc FROM deleted_items ORDER BY target_path;";
+            var tombstones = new List<HistoryDeletionTombstone>();
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                tombstones.Add(new HistoryDeletionTombstone(
+                    reader.GetString(0), ParseExportDate(reader.GetString(1))));
+            }
+
+            return tombstones;
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
+    private static async Task<long> ReadScalarAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string sql,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
+    }
+
     public async Task<IReadOnlyList<DailyActivity>> GetDailyActivityAsync(
         HistoryDateRange dateRange,
         TimeZoneInfo? timeZone = null,
@@ -2136,6 +2361,39 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 "선택한 DB의 recent_item_sources 테이블에 필수 열이 없습니다: " +
                 string.Join(", ", missingSourceColumns));
         }
+
+        if (schemaVersion < 7)
+        {
+            return;
+        }
+
+        command.CommandText =
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='deleted_items';";
+        if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) != 1)
+        {
+            throw new InvalidDataException("선택한 DB에 deleted_items 테이블이 없습니다.");
+        }
+
+        command.CommandText = "PRAGMA table_info(deleted_items);";
+        var deletedColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using (var deletedReader = await command.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await deletedReader.ReadAsync(cancellationToken))
+            {
+                deletedColumns.Add(deletedReader.GetString(1));
+            }
+        }
+
+        var requiredDeletedColumns = new[] { "target_path", "deleted_utc" };
+        var missingDeletedColumns = requiredDeletedColumns
+            .Where(column => !deletedColumns.Contains(column))
+            .ToArray();
+        if (missingDeletedColumns.Length > 0)
+        {
+            throw new InvalidDataException(
+                "선택한 DB의 deleted_items 테이블에 필수 열이 없습니다: " +
+                string.Join(", ", missingDeletedColumns));
+        }
     }
 
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken = default)
@@ -2147,6 +2405,76 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(
         Volatile.Read(ref _disposeState) != 0, this);
+
+    private static void EnsureHistoryDeletionScope(
+        string searchText,
+        HistoryDateRange? dateRange,
+        HistoryFilters? filters)
+    {
+        if (!string.IsNullOrWhiteSpace(searchText) || dateRange is not null || HasHistoryFilter(filters))
+        {
+            return;
+        }
+
+        throw new ArgumentException(
+            "기록 삭제에는 항목 선택 또는 검색 조건이 필요합니다.", nameof(filters));
+    }
+
+    private static bool HasHistoryFilter(HistoryFilters? filters) =>
+        filters is not null &&
+        (!string.IsNullOrWhiteSpace(filters.Extension) ||
+         filters.Exists is not null ||
+         filters.CollectionSource is not null ||
+         !string.IsNullOrWhiteSpace(filters.Folder) ||
+         filters.NoApplication ||
+         !string.IsNullOrWhiteSpace(filters.ApplicationName));
+
+    private static List<string> BuildHistorySelectionConditions(
+        SqliteCommand command,
+        string searchText,
+        HistoryDateRange? dateRange,
+        HistoryFilters? filters)
+    {
+        if (dateRange is not null && dateRange.EndUtc <= dateRange.StartUtc)
+        {
+            throw new ArgumentException("삭제 날짜 범위가 유효하지 않습니다.", nameof(dateRange));
+        }
+
+        var conditions = BuildItemFilterConditions(command, filters);
+        var query = SearchQueryParser.Parse(searchText);
+        ApplyStructuredSearchConditions(command, conditions, query);
+        AddTextSearchConditions(command, conditions, query.TextTokens.ToArray());
+        if (dateRange is not null)
+        {
+            conditions.Add(
+                "r.id IN (SELECT recent_item_id FROM open_events " +
+                "WHERE opened_utc >= $deletionRangeStartUtc " +
+                "AND opened_utc < $deletionRangeEndUtc)");
+            command.Parameters.AddWithValue("$deletionRangeStartUtc",
+                dateRange.StartUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("$deletionRangeEndUtc",
+                dateRange.EndUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        }
+
+        return conditions;
+    }
+
+    private static List<string> BuildIdSelectionConditions(
+        SqliteCommand command,
+        IReadOnlyList<long> itemIds)
+    {
+        var parameters = new string[itemIds.Count];
+        for (var index = 0; index < itemIds.Count; index++)
+        {
+            parameters[index] = $"$deletionId{index}";
+            command.Parameters.AddWithValue(parameters[index], itemIds[index]);
+        }
+
+        return [$"r.id IN ({string.Join(", ", parameters)})"];
+    }
+
+    private static string BuildWhereClause(IReadOnlyCollection<string> conditions) =>
+        conditions.Count == 0 ? string.Empty : $" WHERE {string.Join(" AND ", conditions)}";
 
     private static List<string> BuildItemFilterConditions(SqliteCommand command, HistoryFilters? filters)
     {
@@ -2469,6 +2797,30 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         await reader.ReadAsync(cancellationToken);
         return new HistoryStats(reader.GetInt64(0), reader.GetInt64(1));
     }
+
+    private static async Task<Dictionary<string, DateTimeOffset>> ReadDeletionTombstonesAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT target_path, deleted_utc FROM deleted_items;";
+        var tombstones = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            tombstones[reader.GetString(0)] = ParseExportDate(reader.GetString(1));
+        }
+
+        return tombstones;
+    }
+
+    private static bool IsTombstoned(
+        IReadOnlyDictionary<string, DateTimeOffset> tombstones,
+        RecentItemCandidate item) =>
+        tombstones.TryGetValue(item.TargetPath, out var deletedUtc) &&
+        item.LinkWriteTime <= deletedUtc;
 
     private static SqliteCommand CreateUpsertCommand(SqliteConnection connection,
         SqliteTransaction? transaction = null)

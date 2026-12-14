@@ -95,6 +95,23 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["저장한 검색 조건을 불러옵니다"] = "Load a saved search",
             ["검색 저장"] = "Save search",
             ["선택 삭제"] = "Remove selected",
+            ["기록 삭제"] = "Delete history",
+            ["선택한 항목 또는 현재 검색 조건에 맞는 기록을 FindHistory DB에서 삭제합니다"] =
+                "Delete the selected item or records matching the current search conditions from the FindHistory database.",
+            ["FindHistory DB에서 기록을 삭제합니다. Windows 최근 항목과 실제 파일은 삭제되지 않습니다."] =
+                "Deletes records from the FindHistory database. Windows recent items and actual files are not deleted.",
+            ["선택한 항목"] = "Selected item",
+            ["현재 검색 조건"] = "Current search conditions",
+            ["현재 검색 조건이 없습니다."] = "No search conditions are active.",
+            ["현재 검색 조건에 맞는 기록이 없습니다."] = "No records match the current search conditions.",
+            ["삭제한 기록은 복구할 수 없습니다."] = "Deleted history cannot be restored.",
+            ["같은 파일을 다시 열면 새 기록으로 추가됩니다. FindHistory 백업이 있으면 복원할 수 있습니다."] =
+                "Opening the same file again adds it as a new record. If you have a FindHistory backup, you can restore it.",
+            ["위 내용을 확인했으며 기록을 삭제합니다."] = "I understand and want to delete the history.",
+            ["기간 조건에 걸린 항목도 그 항목의 전체 열기 이력과 함께 삭제됩니다."] =
+                "Items matched by the period filter are also deleted together with all of their open events.",
+            ["선택한 기록을 삭제하는 중…"] = "Deleting selected history…",
+            ["삭제할 기록이 없습니다."] = "There is no history to delete.",
             ["최근 활동"] = "Recent activity",
             ["날짜를 누르면 해당 기록만 표시합니다"] = "Select a date to show its history",
             ["월"] = "M", ["화"] = "T", ["수"] = "W", ["목"] = "T",

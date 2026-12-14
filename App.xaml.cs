@@ -38,7 +38,8 @@ public partial class App : System.Windows.Application
                                HasOutputArgument(e.Args, "--screenshot-projects") ||
                                HasOutputArgument(e.Args, "--screenshot-diagnostics") ||
                                HasOutputArgument(e.Args, "--screenshot-item-details") ||
-                               HasOutputArgument(e.Args, "--screenshot-inactive-selection"));
+                               HasOutputArgument(e.Args, "--screenshot-inactive-selection") ||
+                               HasOutputArgument(e.Args, "--screenshot-delete"));
         var mutexName = isScreenshotRun
             ? $"FindHistory.Isolated.{Environment.ProcessId}"
             : "FindHistory.SingleInstance";
@@ -100,6 +101,10 @@ public partial class App : System.Windows.Application
                     arg => arg.Equals("--screenshot-inactive-selection",
                         StringComparison.OrdinalIgnoreCase))
                 : -1;
+            var deleteScreenshotIndex = screenshotsEnabled
+                ? Array.FindIndex(e.Args,
+                    arg => arg.Equals("--screenshot-delete", StringComparison.OrdinalIgnoreCase))
+                : -1;
             var isBackground = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
             if (!isBackground && !isScreenshotRun)
             {
@@ -153,6 +158,36 @@ public partial class App : System.Windows.Application
                     () => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 SaveScreenshot(diagnosticsWindow, e.Args[diagnosticsScreenshotIndex + 1]);
                 diagnosticsWindow.Close();
+                await ExitApplicationAsync();
+            }
+            else if (deleteScreenshotIndex >= 0 &&
+                     deleteScreenshotIndex + 1 < e.Args.Length)
+            {
+                var deleteFilterMode = e.Args.Contains("--delete-filter",
+                    StringComparer.OrdinalIgnoreCase);
+                _viewModel.SelectedItem = _viewModel.Items.FirstOrDefault();
+                var filterSummary = string.Join(" · ",
+                    _viewModel.FilterChips.Select(chip =>
+                        chip.Label.Replace(" ×", string.Empty, StringComparison.Ordinal)));
+                if (deleteFilterMode && _viewModel.SelectedItem is { } screenshotItem)
+                {
+                    filterSummary = LocalizationManager.Instance.Format(
+                        "검색: {0}", "Search: {0}", screenshotItem.DisplayName);
+                }
+
+                var deleteWindow = new HistoryDeleteWindow(
+                    deleteFilterMode ? null : _viewModel.SelectedItem,
+                    deleteFilterMode || _viewModel.HasActiveHistoryFilter,
+                    deleteFilterMode ? 1 : 0,
+                    filterSummary,
+                    LocalizationManager.Instance.Translate(
+                        "기간 조건에 걸린 항목도 그 항목의 전체 열기 이력과 함께 삭제됩니다."));
+                deleteWindow.Show();
+                deleteWindow.UpdateLayout();
+                await Dispatcher.InvokeAsync(
+                    () => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                SaveScreenshot(deleteWindow, e.Args[deleteScreenshotIndex + 1]);
+                deleteWindow.Close();
                 await ExitApplicationAsync();
             }
             else if (itemDetailsScreenshotIndex >= 0 &&

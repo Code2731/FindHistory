@@ -16,6 +16,9 @@
         <SolidColorBrush x:Key="AccentTextBrush" Color="#002A3D" />
         <SolidColorBrush x:Key="AccentContainerBrush" Color="#143246" />
         <SolidColorBrush x:Key="SuccessBrush" Color="#6CCB8E" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#E5484D" />
+        <SolidColorBrush x:Key="DangerTextBrush" Color="#FFB4B4" />
+        <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#2A1518" />
 
         <Style TargetType="Window">
             <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
@@ -81,6 +84,12 @@
         <Style x:Key="QuietButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+
+        <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
         </Style>
 
         <Style TargetType="TextBox">

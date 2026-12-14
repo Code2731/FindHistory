@@ -503,6 +503,8 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="10" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="10" />
@@ -512,8 +514,12 @@
                        FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <Button Grid.Column="1" Content="{loc:Translate '상세'}" Click="OnItemDetailsClick"
                     ToolTip="{loc:Translate '선택한 항목의 수집원별 상세 정보를 확인합니다'}" />
-            <Button Grid.Column="3" Content="{loc:Translate '위치 열기'}" Command="{Binding RevealCommand}" />
-            <Button Grid.Column="5" Content="{loc:Translate '파일 열기'}" Style="{StaticResource PrimaryButton}"
+            <Button Grid.Column="3" Content="{loc:Translate '기록 삭제'}"
+                    Style="{StaticResource QuietButton}" Foreground="{StaticResource DangerTextBrush}"
+                    Command="{Binding DeleteHistoryCommand}"
+                    ToolTip="{loc:Translate '선택한 항목 또는 현재 검색 조건에 맞는 기록을 FindHistory DB에서 삭제합니다'}" />
+            <Button Grid.Column="5" Content="{loc:Translate '위치 열기'}" Command="{Binding RevealCommand}" />
+            <Button Grid.Column="7" Content="{loc:Translate '파일 열기'}" Style="{StaticResource PrimaryButton}"
                     Command="{Binding OpenCommand}" MinWidth="104" />
         </Grid>
     </Grid>

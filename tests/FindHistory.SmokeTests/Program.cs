@@ -1207,7 +1207,7 @@ try
         await versionTwoSchemaConnection.OpenAsync();
         await using var versionTwoSchemaCommand = versionTwoSchemaConnection.CreateCommand();
         versionTwoSchemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await versionTwoSchemaCommand.ExecuteScalarAsync()) == 6,
+        Assert(Convert.ToInt32(await versionTwoSchemaCommand.ExecuteScalarAsync()) == 7,
             "버전 2 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
         var versionTwoRows = await ReadAllSourceRowsAsync(versionTwoPath, "v2-exact.txt");
         Assert(versionTwoRows.Length == 1 &&
@@ -1290,7 +1290,7 @@ try
         await versionThreeSchemaConnection.OpenAsync();
         await using var versionThreeSchemaCommand = versionThreeSchemaConnection.CreateCommand();
         versionThreeSchemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await versionThreeSchemaCommand.ExecuteScalarAsync()) == 6,
+        Assert(Convert.ToInt32(await versionThreeSchemaCommand.ExecuteScalarAsync()) == 7,
             "버전 3 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
         versionThreeSchemaCommand.CommandText = "PRAGMA table_info(recent_items);";
         var versionThreeColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1411,9 +1411,127 @@ try
         await versionFiveSchemaConnection.OpenAsync();
         await using var versionFiveSchemaCommand = versionFiveSchemaConnection.CreateCommand();
         versionFiveSchemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await versionFiveSchemaCommand.ExecuteScalarAsync()) == 6,
+        Assert(Convert.ToInt32(await versionFiveSchemaCommand.ExecuteScalarAsync()) == 7,
             "버전 5 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
         Assert(versionFiveRows.Length >= 1, "버전 5 DB의 수집원 행이 생성되지 않았습니다.");
+    }
+
+    var versionSixPath = Path.Combine(testRoot, "version-six", "findhistory.db");
+    Directory.CreateDirectory(Path.GetDirectoryName(versionSixPath)!);
+    await using (var versionSixConnection = new SqliteConnection(
+                     $"Data Source={versionSixPath};Pooling=False"))
+    {
+        await versionSixConnection.OpenAsync();
+        await using var versionSixCommand = versionSixConnection.CreateCommand();
+        versionSixCommand.CommandText = """
+            CREATE TABLE recent_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                target_path TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                display_name TEXT NOT NULL,
+                extension TEXT NOT NULL,
+                item_kind TEXT NOT NULL,
+                source_link_path TEXT NOT NULL,
+                first_seen_utc TEXT NOT NULL,
+                last_seen_utc TEXT NOT NULL,
+                last_link_write_utc TEXT NOT NULL,
+                open_count INTEGER NOT NULL DEFAULT 1,
+                exists_flag INTEGER NOT NULL DEFAULT 1,
+                collection_source TEXT NOT NULL DEFAULT 'recent',
+                confidence TEXT NOT NULL DEFAULT 'exact',
+                app_id TEXT,
+                application_name TEXT,
+                application_source TEXT
+            );
+            CREATE TABLE open_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                recent_item_id INTEGER NOT NULL,
+                opened_utc TEXT NOT NULL,
+                source_link_path TEXT NOT NULL,
+                collection_source TEXT NOT NULL DEFAULT 'recent',
+                app_id TEXT,
+                application_name TEXT,
+                application_source TEXT,
+                is_estimated INTEGER NOT NULL DEFAULT 0,
+                UNIQUE(recent_item_id, opened_utc),
+                FOREIGN KEY(recent_item_id) REFERENCES recent_items(id) ON DELETE CASCADE
+            );
+            CREATE TABLE recent_item_sources (
+                recent_item_id INTEGER NOT NULL,
+                collection_source TEXT NOT NULL,
+                first_seen_utc TEXT NOT NULL,
+                last_seen_utc TEXT NOT NULL,
+                open_count INTEGER NOT NULL DEFAULT 0,
+                exact_open_count INTEGER NOT NULL DEFAULT 0,
+                estimated_open_count INTEGER NOT NULL DEFAULT 0,
+                confidence TEXT NOT NULL DEFAULT 'estimated',
+                app_id TEXT,
+                application_name TEXT,
+                application_source TEXT,
+                source_link_path TEXT NOT NULL,
+                PRIMARY KEY (recent_item_id, collection_source),
+                FOREIGN KEY(recent_item_id) REFERENCES recent_items(id) ON DELETE CASCADE
+            );
+            CREATE TABLE history_stats (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                unique_items INTEGER NOT NULL,
+                total_open_count INTEGER NOT NULL,
+                stored_events INTEGER NOT NULL DEFAULT 0,
+                estimated_events INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO recent_items (
+                id, target_path, display_name, extension, item_kind, source_link_path,
+                first_seen_utc, last_seen_utc, last_link_write_utc, open_count, exists_flag,
+                collection_source, confidence, app_id, application_name, application_source)
+            VALUES (1, 'v6-item.txt', 'v6-item.txt', 'TXT', '파일', 'v6-item.lnk',
+                    '2026-07-06T11:00:00.0000000+00:00',
+                    '2026-07-06T11:00:00.0000000+00:00',
+                    '2026-07-06T11:00:00.0000000+00:00', 1, 1,
+                    'recent', 'exact', '0123456789abcdef', 'V6 App', 'catalog');
+            INSERT INTO open_events (
+                recent_item_id, opened_utc, source_link_path, collection_source,
+                app_id, application_name, application_source, is_estimated)
+            VALUES (1, '2026-07-06T11:00:00.0000000+00:00', 'v6-item.lnk', 'recent',
+                    '0123456789abcdef', 'V6 App', 'catalog', 0);
+            INSERT INTO recent_item_sources (
+                recent_item_id, collection_source, first_seen_utc, last_seen_utc,
+                open_count, exact_open_count, estimated_open_count, confidence,
+                app_id, application_name, application_source, source_link_path)
+            VALUES (1, 'recent', '2026-07-06T11:00:00.0000000+00:00',
+                    '2026-07-06T11:00:00.0000000+00:00', 1, 1, 0, 'exact',
+                    '0123456789abcdef', 'V6 App', 'catalog', 'v6-item.lnk');
+            INSERT INTO history_stats (id, unique_items, total_open_count, stored_events, estimated_events)
+            VALUES (1, 1, 1, 1, 0);
+            PRAGMA user_version = 6;
+            """;
+        await versionSixCommand.ExecuteNonQueryAsync();
+    }
+    using (var versionSixDatabase = new RecentDatabase(versionSixPath))
+    {
+        await versionSixDatabase.InitializeAsync();
+        var versionSixItem = (await versionSixDatabase.SearchAsync("v6-item", null)).Single();
+        Assert(versionSixItem is
+                   { OpenCount: 1, Source: CollectionSource.Recent, Confidence: RecordConfidence.Exact,
+                     ApplicationName: "V6 App" },
+            "버전 6 DB의 기존 기록이 보존되지 않았습니다.");
+        await using (var versionSixSchemaConnection = new SqliteConnection(
+                         $"Data Source={versionSixPath};Pooling=False"))
+        {
+            await versionSixSchemaConnection.OpenAsync();
+            await using var versionSixSchemaCommand = versionSixSchemaConnection.CreateCommand();
+            versionSixSchemaCommand.CommandText = "PRAGMA user_version;";
+            Assert(Convert.ToInt32(await versionSixSchemaCommand.ExecuteScalarAsync()) == 7,
+                "버전 6 DB가 최신 스키마 버전으로 이관되지 않았습니다.");
+            versionSixSchemaCommand.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='deleted_items';";
+            Assert(Convert.ToInt32(await versionSixSchemaCommand.ExecuteScalarAsync()) == 1,
+                "버전 6 DB 이관 시 deleted_items 테이블이 생성되지 않았습니다.");
+        }
+        await AssertSourceModelAsync(versionSixPath, "버전 6");
+        var migratedDeletion = await versionSixDatabase.DeleteHistoryItemsByIdsAsync([versionSixItem.Id]);
+        var migratedTombstones = await versionSixDatabase.GetDeletionTombstonesAsync();
+        Assert(migratedDeletion.DeletedItems == 1 && migratedTombstones.Count == 1,
+            "버전 6에서 이관한 DB의 기록 삭제가 동작하지 않았습니다.");
+        await AssertFtsIntegrityAsync(versionSixPath);
     }
 
     var ftsUpgradePath = Path.Combine(testRoot, "fts-upgrade", "findhistory.db");
@@ -1459,7 +1577,7 @@ try
         Assert(Convert.ToInt32(await ftsSchemaCommand.ExecuteScalarAsync()) == 1,
             "FTS 인덱스에 애플리케이션 이름 열이 없습니다.");
         ftsSchemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await ftsSchemaCommand.ExecuteScalarAsync()) == 6,
+        Assert(Convert.ToInt32(await ftsSchemaCommand.ExecuteScalarAsync()) == 7,
             "FTS 재구축 후 스키마 버전이 기록되지 않았습니다.");
         await AssertSourceModelAsync(ftsUpgradePath, "버전 4");
     }
@@ -1539,7 +1657,7 @@ try
         await schemaConnection.OpenAsync();
         await using var schemaCommand = schemaConnection.CreateCommand();
         schemaCommand.CommandText = "PRAGMA user_version;";
-        Assert(Convert.ToInt32(await schemaCommand.ExecuteScalarAsync()) == 6,
+        Assert(Convert.ToInt32(await schemaCommand.ExecuteScalarAsync()) == 7,
             "완료된 스키마 이관 버전이 기록되지 않았습니다.");
         schemaCommand.CommandText =
             "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='recent_items_fts_au';";
@@ -3107,6 +3225,293 @@ try
             "종료된 DB의 공간 정리를 거부하지 않았습니다.");
     }
 
+    {
+        var deletionRoot = Path.Combine(testRoot, "history-deletion");
+        var deletionDbPath = Path.Combine(deletionRoot, "findhistory.db");
+        var deletionFolder = Path.Combine(deletionRoot, "files");
+        Directory.CreateDirectory(deletionFolder);
+        var deletionOpenTime = new DateTimeOffset(2026, 10, 1, 9, 0, 0, TimeSpan.Zero);
+        var deleteTarget = Path.Combine(deletionFolder, "delete-me.txt");
+        var keepTarget = Path.Combine(deletionFolder, "keep-me.pdf");
+        var deleteRecentCandidate = new RecentItemCandidate(
+            deleteTarget, "delete-me.txt", "TXT", "파일",
+            Path.Combine(deletionRoot, "delete-recent.lnk"), deletionOpenTime, true,
+            CollectionSource.Recent, RecordConfidence.Exact);
+        var deleteJumpCandidate = new RecentItemCandidate(
+            deleteTarget, "delete-me.txt", "TXT", "파일",
+            Path.Combine(deletionRoot, "delete-jump.lnk"), deletionOpenTime.AddMinutes(30), true,
+            CollectionSource.JumpList, RecordConfidence.Estimated);
+        var keepCandidate = new RecentItemCandidate(
+            keepTarget, "keep-me.pdf", "PDF", "파일",
+            Path.Combine(deletionRoot, "keep-recent.lnk"), deletionOpenTime, true,
+            CollectionSource.Recent, RecordConfidence.Exact);
+        await using (var deletionDatabase = new RecentDatabase(deletionDbPath))
+        {
+            await deletionDatabase.InitializeAsync();
+            await deletionDatabase.UpsertAsync(deleteRecentCandidate);
+            await deletionDatabase.UpsertAsync(deleteJumpCandidate);
+            await deletionDatabase.UpsertAsync(keepCandidate);
+            var deleteItem = (await deletionDatabase.SearchAsync("delete-me", null)).Single();
+            var keepItem = (await deletionDatabase.SearchAsync("keep-me", null)).Single();
+
+            await AssertThrowsAsync(() => deletionDatabase.DeleteHistoryItemsAsync(string.Empty, null),
+                "검색 조건 없는 전체 기록 삭제가 거부되지 않았습니다.");
+            await AssertThrowsAsync(
+                () => deletionDatabase.DeleteHistoryItemsAsync(string.Empty, null, new HistoryFilters()),
+                "빈 필터의 전체 기록 삭제가 거부되지 않았습니다.");
+            await AssertThrowsAsync(() => deletionDatabase.CountHistoryDeletionCandidatesAsync("", null),
+                "조건 없는 삭제 대상 수 조회가 거부되지 않았습니다.");
+            await AssertThrowsAsync(() => deletionDatabase.DeleteHistoryItemsByIdsAsync([]),
+                "빈 항목 선택 삭제가 거부되지 않았습니다.");
+
+            var beforeEvents = await ReadScalarLongAsync(deletionDbPath,
+                $"SELECT COUNT(*) FROM open_events WHERE recent_item_id = {deleteItem.Id};");
+            var beforeSources = await ReadScalarLongAsync(deletionDbPath,
+                $"SELECT COUNT(*) FROM recent_item_sources WHERE recent_item_id = {deleteItem.Id};");
+            Assert(beforeEvents == 2 && beforeSources == 2,
+                "기록 삭제 테스트 준비: 삭제 대상의 이벤트·수집원 행이 예상과 다릅니다.");
+            Assert(await deletionDatabase.CountHistoryDeletionCandidatesAsync("delete-me", null) == 1 &&
+                   await deletionDatabase.CountHistoryDeletionCandidatesAsync(string.Empty, null,
+                       new HistoryFilters(Extension: "txt")) == 1,
+                "삭제 대상 수가 검색 결과와 일치하지 않습니다.");
+
+            var deletion = await deletionDatabase.DeleteHistoryItemsByIdsAsync([deleteItem.Id]);
+            Assert(deletion.DeletedItems == 1 && deletion.DeletedEvents == beforeEvents &&
+                   deletion.DeletedSources == beforeSources,
+                "선택 항목 삭제 결과의 항목·이벤트·수집원 수가 실제 삭제 행과 다릅니다.");
+            Assert(await ReadScalarLongAsync(deletionDbPath,
+                       $"SELECT COUNT(*) FROM recent_items WHERE id = {deleteItem.Id};") == 0 &&
+                   await ReadScalarLongAsync(deletionDbPath,
+                       "SELECT COUNT(*) FROM open_events WHERE recent_item_id NOT IN (SELECT id FROM recent_items);") == 0 &&
+                   await ReadScalarLongAsync(deletionDbPath,
+                       "SELECT COUNT(*) FROM recent_item_sources WHERE recent_item_id NOT IN (SELECT id FROM recent_items);") == 0,
+                "삭제한 항목의 자식 이벤트·수집원 행이 남아 있습니다.");
+            var remainingItems = await deletionDatabase.SearchWithStatsAsync(string.Empty, null);
+            Assert(remainingItems.Items.Count == 1 && remainingItems.Items[0].Id == keepItem.Id &&
+                   (await deletionDatabase.SearchAsync("delete-me", null)).Count == 0,
+                "선택 삭제가 다른 항목을 지우거나 삭제한 항목을 남겼습니다.");
+            var afterDeletionStats = await deletionDatabase.GetStatsAsync();
+            var afterDeletionDiagnostics = await deletionDatabase.GetDiagnosticsAsync();
+            var afterDeletionSourceDiagnostics = await deletionDatabase.GetSourceDiagnosticsAsync();
+            Assert(afterDeletionStats is { UniqueItems: 1, TotalOpenCount: 1 } &&
+                   afterDeletionDiagnostics is
+                       { UniqueItems: 1, TotalOpenCount: 1, StoredEvents: 1, EstimatedEvents: 0 } &&
+                   afterDeletionSourceDiagnostics.Sum(item => item.EventCount) ==
+                       afterDeletionDiagnostics.StoredEvents &&
+                   afterDeletionSourceDiagnostics.Sum(item => item.OpenCount) ==
+                       afterDeletionDiagnostics.TotalOpenCount,
+                "기록 삭제 후 통계·수집원 진단 값이 남은 기록과 일치하지 않습니다.");
+            await AssertFtsIntegrityAsync(deletionDbPath);
+
+            var tombstones = await deletionDatabase.GetDeletionTombstonesAsync();
+            Assert(tombstones.Count == 1 &&
+                   string.Equals(tombstones[0].TargetPath, deleteTarget, StringComparison.OrdinalIgnoreCase) &&
+                   tombstones[0].DeletedUtc == deletion.DeletedUtc,
+                "삭제한 항목의 경로와 시각이 재수집 차단 정보에 기록되지 않았습니다.");
+
+            await deletionDatabase.UpsertAsync(deleteRecentCandidate);
+            await deletionDatabase.UpsertAsync(deleteRecentCandidate with { LinkWriteTime = deletion.DeletedUtc });
+            Assert((await deletionDatabase.SearchAsync("delete-me", null)).Count == 0,
+                "삭제 시각과 같거나 이전인 원본 후보가 다시 기록되었습니다.");
+            await deletionDatabase.UpsertAsync(deleteRecentCandidate with
+            {
+                LinkWriteTime = deletion.DeletedUtc.AddTicks(1)
+            });
+            var reAddedItem = (await deletionDatabase.SearchAsync("delete-me", null)).Single();
+            Assert(reAddedItem.OpenCount == 1 &&
+                   reAddedItem.Source == CollectionSource.Recent,
+                "삭제 시각보다 새로운 열기 기록이 다시 추가되지 않았습니다.");
+            var secondDeletion = await deletionDatabase.DeleteHistoryItemsByIdsAsync([reAddedItem.Id]);
+            var updatedTombstones = await deletionDatabase.GetDeletionTombstonesAsync();
+            Assert(secondDeletion.DeletedItems == 1 &&
+                   updatedTombstones.Count == 1 &&
+                   updatedTombstones[0].DeletedUtc >= deletion.DeletedUtc,
+                "다시 추가된 항목을 삭제했을 때 재수집 차단 정보가 갱신되지 않았습니다.");
+        }
+
+        var filterDbPath = Path.Combine(deletionRoot, "filter", "findhistory.db");
+        var folderA = Path.Combine(deletionRoot, "folder-a");
+        var folderB = Path.Combine(deletionRoot, "folder-b");
+        var day1 = new DateTimeOffset(2026, 11, 10, 12, 0, 0, TimeSpan.Zero);
+        var day2 = day1.AddDays(1);
+        var day3 = day1.AddDays(2);
+        var day4 = day1.AddDays(3);
+        var aTarget = Path.Combine(folderA, "a-file.txt");
+        var bTarget = Path.Combine(folderA, "b-doc.pdf");
+        var cTarget = Path.Combine(folderB, "c-note.txt");
+        var dTarget = Path.Combine(folderB, "d-data.csv");
+        RecentItemCandidate FilterCandidate(string target, string extension, DateTimeOffset time,
+            CollectionSource source, RecordConfidence confidence, bool exists,
+            string? appName = null) =>
+            new(target, Path.GetFileName(target), extension, "파일",
+                Path.Combine(deletionRoot, Path.GetFileName(target) + ".lnk"), time, exists,
+                source, confidence, appName is null ? null : "0123456789abcdef",
+                appName, appName is null ? null : "catalog");
+        await using (var filterDatabase = new RecentDatabase(filterDbPath))
+        {
+            await filterDatabase.InitializeAsync();
+            await filterDatabase.UpsertAsync(FilterCandidate(aTarget, "TXT", day1,
+                CollectionSource.Recent, RecordConfidence.Exact, true, "App One"));
+            await filterDatabase.UpsertAsync(FilterCandidate(aTarget, "TXT", day3,
+                CollectionSource.Recent, RecordConfidence.Exact, true, "App One"));
+            await filterDatabase.UpsertAsync(FilterCandidate(bTarget, "PDF", day2,
+                CollectionSource.JumpList, RecordConfidence.Estimated, true, "App Two"));
+            await filterDatabase.UpsertAsync(FilterCandidate(bTarget, "PDF", day4,
+                CollectionSource.JumpList, RecordConfidence.Estimated, true, "App Two"));
+            await filterDatabase.UpsertAsync(FilterCandidate(cTarget, "TXT", day1,
+                CollectionSource.RecentDocs, RecordConfidence.Estimated, true));
+            await filterDatabase.UpsertAsync(FilterCandidate(dTarget, "CSV", day4,
+                CollectionSource.Recent, RecordConfidence.Exact, false, "App Three"));
+
+            await AssertThrowsAsync(() => filterDatabase.CountHistoryDeletionCandidatesAsync("", null, new HistoryFilters()),
+                "빈 필터로 삭제 대상 수를 조회했습니다.");
+            await AssertThrowsAsync(() => filterDatabase.DeleteHistoryItemsAsync(
+                    "", new HistoryDateRange(day4, day2, "잘못된 범위")),
+                "종료 시각이 시작 시각보다 빠른 삭제 날짜 범위가 거부되지 않았습니다.");
+            Assert(await filterDatabase.CountHistoryDeletionCandidatesAsync("", null,
+                       new HistoryFilters(ApplicationName: "App One")) == 1 &&
+                   await filterDatabase.CountHistoryDeletionCandidatesAsync("", null,
+                       new HistoryFilters(CollectionSource: CollectionSource.JumpList)) == 1 &&
+                   await filterDatabase.CountHistoryDeletionCandidatesAsync("", null,
+                       new HistoryFilters(NoApplication: true)) == 1 &&
+                   await filterDatabase.CountHistoryDeletionCandidatesAsync("", null,
+                       new HistoryFilters(Exists: false)) == 1 &&
+                   await filterDatabase.CountHistoryDeletionCandidatesAsync("", null,
+                       new HistoryFilters(Extension: "txt")) == 2 &&
+                   await filterDatabase.CountHistoryDeletionCandidatesAsync("b-doc", null,
+                       new HistoryFilters("pdf", true, folderA, CollectionSource.JumpList, "App Two"),
+                       new CancellationToken()) == 1,
+                "앱·출처·검색어·확장자·폴더·존재 상태 삭제 대상 수가 일치하지 않습니다.");
+            var day2Range = new HistoryDateRange(day2.AddHours(-1), day2.AddHours(1), "둘째 날");
+            Assert(await filterDatabase.CountHistoryDeletionCandidatesAsync("", day2Range) == 1 &&
+                   await filterDatabase.CountHistoryDeletionCandidatesAsync("b-doc", day2Range) == 1 &&
+                   await filterDatabase.CountHistoryDeletionCandidatesAsync("d-data", day2Range) == 0,
+                "날짜 조건 삭제 대상 수가 이벤트 범위와 일치하지 않습니다.");
+
+            var txtExpectedEvents = await ReadScalarLongAsync(filterDbPath,
+                "SELECT COUNT(*) FROM open_events WHERE recent_item_id IN " +
+                "(SELECT id FROM recent_items WHERE extension = 'TXT' COLLATE NOCASE);");
+            var txtExpectedSources = await ReadScalarLongAsync(filterDbPath,
+                "SELECT COUNT(*) FROM recent_item_sources WHERE recent_item_id IN " +
+                "(SELECT id FROM recent_items WHERE extension = 'TXT' COLLATE NOCASE);");
+            var txtDeletion = await filterDatabase.DeleteHistoryItemsAsync(
+                "", null, new HistoryFilters(Extension: "txt"));
+            Assert(txtDeletion.DeletedItems == 2 && txtDeletion.DeletedEvents == txtExpectedEvents &&
+                   txtDeletion.DeletedSources == txtExpectedSources,
+                "확장자 조건 삭제가 일치하는 항목의 전체 이벤트·수집원을 삭제하지 않았습니다.");
+            var afterTxt = await filterDatabase.SearchAsync(string.Empty, null);
+            Assert(afterTxt.Count == 2 && afterTxt.All(item => item.Extension != "TXT") &&
+                   (await filterDatabase.SearchAsync("a-file", null)).Count == 0 &&
+                   (await filterDatabase.SearchAsync("c-note", null)).Count == 0,
+                "확장자 조건 삭제 결과가 일치 항목으로 제한되지 않았습니다.");
+            await filterDatabase.UpsertAsync(FilterCandidate(cTarget, "TXT", day1,
+                CollectionSource.RecentDocs, RecordConfidence.Estimated, true));
+            Assert((await filterDatabase.SearchAsync("c-note", null)).Count == 0,
+                "조건 삭제한 항목이 이전 원본 후보로 다시 기록되었습니다.");
+
+            var bExpectedEvents = await ReadScalarLongAsync(filterDbPath,
+                "SELECT COUNT(*) FROM open_events WHERE recent_item_id IN " +
+                "(SELECT id FROM recent_items WHERE target_path = " +
+                $"'{bTarget.Replace("'", "''")}' COLLATE NOCASE);");
+            var dateDeletion = await filterDatabase.DeleteHistoryItemsAsync(
+                "b-doc", day2Range, new HistoryFilters("pdf", true, folderA));
+            Assert(bExpectedEvents == 2 && dateDeletion.DeletedItems == 1 &&
+                   dateDeletion.DeletedEvents == bExpectedEvents &&
+                   (await filterDatabase.SearchAsync("b-doc", null)).Count == 0 &&
+                   (await filterDatabase.SearchAsync("d-data", null)).Count == 1,
+                "날짜·검색·필터 삭제가 범위 밖 이벤트를 포함한 항목 전체를 삭제하거나 다른 항목을 삭제했습니다.");
+
+            var folderDeletion = await filterDatabase.DeleteHistoryItemsAsync(
+                "", null, new HistoryFilters(Folder: folderB, Exists: false));
+            Assert(folderDeletion.DeletedItems == 1 && folderDeletion.DeletedEvents == 1 &&
+                   (await filterDatabase.SearchAsync(string.Empty, null)).Count == 0,
+                "폴더·존재 상태 필터 삭제가 일치 항목을 삭제하지 않았습니다.");
+            var emptyDeletion = await filterDatabase.DeleteHistoryItemsAsync(
+                "", null, new HistoryFilters(Extension: "mp4"));
+            var finalTombstones = await filterDatabase.GetDeletionTombstonesAsync();
+            var finalStats = await filterDatabase.GetStatsAsync();
+            var finalDiagnostics = await filterDatabase.GetDiagnosticsAsync();
+            Assert(emptyDeletion.DeletedItems == 0 && finalStats.UniqueItems == 0 &&
+                   finalStats.TotalOpenCount == 0 && finalDiagnostics.StoredEvents == 0 &&
+                   finalDiagnostics.EstimatedEvents == 0 && finalTombstones.Count == 4,
+                "삭제 후 빈 기록 상태·통계·재수집 차단 목록이 올바르지 않습니다.");
+            Assert(finalTombstones.Any(item => string.Equals(item.TargetPath, aTarget, StringComparison.OrdinalIgnoreCase)) &&
+                   finalTombstones.Any(item => string.Equals(item.TargetPath, bTarget, StringComparison.OrdinalIgnoreCase)) &&
+                   finalTombstones.Any(item => string.Equals(item.TargetPath, cTarget, StringComparison.OrdinalIgnoreCase)) &&
+                   finalTombstones.Any(item => string.Equals(item.TargetPath, dTarget, StringComparison.OrdinalIgnoreCase)),
+                "조건 삭제한 항목 경로가 재수집 차단 목록에 모두 기록되지 않았습니다.");
+            await AssertFtsIntegrityAsync(filterDbPath);
+        }
+
+        var tombstoneMonitorRoot = Path.Combine(testRoot, "deletion-monitor");
+        var tombstoneRecentFolder = Path.Combine(tombstoneMonitorRoot, "recent");
+        Directory.CreateDirectory(tombstoneRecentFolder);
+        var monitorDbPath = Path.Combine(tombstoneMonitorRoot, "findhistory.db");
+        var monitoredTarget = Path.Combine(tombstoneMonitorRoot, "candidate.txt");
+        var originalTime = new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
+        var originalCandidate = new RecentItemCandidate(
+            monitoredTarget, "candidate.txt", "TXT", "파일",
+            Path.Combine(tombstoneMonitorRoot, "candidate.lnk"), originalTime, true);
+        await using var tombstoneMonitorDatabase = new RecentDatabase(monitorDbPath);
+        await tombstoneMonitorDatabase.InitializeAsync();
+        await tombstoneMonitorDatabase.UpsertAsync(originalCandidate);
+        var storedCandidate = (await tombstoneMonitorDatabase.SearchAsync("candidate.txt", null)).Single();
+        var firstMonitorDeletion =
+            await tombstoneMonitorDatabase.DeleteHistoryItemsByIdsAsync([storedCandidate.Id]);
+
+        await using (var oldTombstoneMonitor = new RecentItemsMonitor(
+                         tombstoneMonitorDatabase,
+                         new ShortcutResolver(),
+                         tombstoneRecentFolder,
+                         additionalSourceCollector: new FixedHistorySourceCollector([originalCandidate])))
+        {
+            await oldTombstoneMonitor.StartAsync();
+            Assert((await tombstoneMonitorDatabase.SearchAsync("candidate.txt", null)).Count == 0 &&
+                   await oldTombstoneMonitor.ScanAsync() == 0,
+                "감시기 시작·전체 스캔이 삭제된 항목을 이전 원본 후보로 다시 기록했습니다.");
+        }
+
+        var reAddCandidate = originalCandidate with
+        {
+            LinkWriteTime = firstMonitorDeletion.DeletedUtc.AddTicks(1)
+        };
+        DateTimeOffset secondMonitorDeletionUtc;
+        await using (var reAddMonitor = new RecentItemsMonitor(
+                         tombstoneMonitorDatabase,
+                         new ShortcutResolver(),
+                         tombstoneRecentFolder,
+                         additionalSourceCollector: new FixedHistorySourceCollector([reAddCandidate])))
+        {
+            await reAddMonitor.StartAsync();
+            var reAdded = (await tombstoneMonitorDatabase.SearchAsync("candidate.txt", null)).Single();
+            Assert(reAdded.OpenCount == 1,
+                "감시기가 삭제 시각보다 새로운 열기 기록을 다시 추가하지 않았습니다.");
+            var secondDeletion = await tombstoneMonitorDatabase.DeleteHistoryItemsByIdsAsync([reAdded.Id]);
+            secondMonitorDeletionUtc = secondDeletion.DeletedUtc;
+            await reAddMonitor.ReloadDeletionTombstonesAsync();
+            Assert(await reAddMonitor.ScanAsync() == 0 &&
+                   (await tombstoneMonitorDatabase.SearchAsync("candidate.txt", null)).Count == 0,
+                "실행 중 삭제 후 재수집 차단 목록을 다시 읽은 감시기가 삭제된 항목을 다시 기록했습니다.");
+        }
+
+        var newerCandidate = originalCandidate with
+        {
+            LinkWriteTime = secondMonitorDeletionUtc.AddMinutes(1)
+        };
+        await using (var newerMonitor = new RecentItemsMonitor(
+                         tombstoneMonitorDatabase,
+                         new ShortcutResolver(),
+                         tombstoneRecentFolder,
+                         additionalSourceCollector: new FixedHistorySourceCollector([newerCandidate])))
+        {
+            await newerMonitor.StartAsync();
+            var reAddedAgain = (await tombstoneMonitorDatabase.SearchAsync("candidate.txt", null)).Single();
+            Assert(reAddedAgain.OpenCount == 1 &&
+                   reAddedAgain.Source == CollectionSource.Recent,
+                "삭제 후 실제로 더 새로운 열기 기록을 감시기가 다시 수집하지 못했습니다.");
+        }
+    }
+
     var disposalDatabase = new RecentDatabase(Path.Combine(testRoot, "dispose-race", "findhistory.db"));
     await disposalDatabase.InitializeAsync();
     var pendingReads = Enumerable.Range(0, 32)
@@ -3128,7 +3533,7 @@ try
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {
@@ -3161,6 +3566,24 @@ static async Task AssertThrowsAsync(Func<Task> action, string message)
     }
 
     throw new InvalidOperationException(message);
+}
+
+static async Task<long> ReadScalarLongAsync(string databasePath, string sql)
+{
+    await using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = sql;
+    return Convert.ToInt64(await command.ExecuteScalarAsync());
+}
+
+static async Task AssertFtsIntegrityAsync(string databasePath)
+{
+    await using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = "INSERT INTO recent_items_fts(recent_items_fts) VALUES('integrity-check');";
+    await command.ExecuteNonQueryAsync();
 }
 
 static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan timeout)

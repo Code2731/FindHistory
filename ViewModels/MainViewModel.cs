@@ -98,19 +98,46 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string ExtensionFilter
     {
         get => _extensionFilter;
-        set { if (SetField(ref _extensionFilter, value)) { ClearSavedSearchSelection(); OnPropertyChanged(nameof(FilterChips)); ScheduleReload(); } }
+        set
+        {
+            if (SetField(ref _extensionFilter, value))
+            {
+                ClearSavedSearchSelection();
+                OnPropertyChanged(nameof(FilterChips));
+                RaiseHistoryDeletionScopeChanged();
+                ScheduleReload();
+            }
+        }
     }
 
     public string FolderFilter
     {
         get => _folderFilter;
-        private set { if (SetField(ref _folderFilter, value)) { ClearSavedSearchSelection(); OnPropertyChanged(nameof(FilterChips)); ScheduleReload(); } }
+        private set
+        {
+            if (SetField(ref _folderFilter, value))
+            {
+                ClearSavedSearchSelection();
+                OnPropertyChanged(nameof(FilterChips));
+                RaiseHistoryDeletionScopeChanged();
+                ScheduleReload();
+            }
+        }
     }
 
     public ExistenceOption SelectedExistence
     {
         get => _selectedExistence;
-        set { if (value is not null && SetField(ref _selectedExistence, value)) { ClearSavedSearchSelection(); OnPropertyChanged(nameof(FilterChips)); ScheduleReload(); } }
+        set
+        {
+            if (value is not null && SetField(ref _selectedExistence, value))
+            {
+                ClearSavedSearchSelection();
+                OnPropertyChanged(nameof(FilterChips));
+                RaiseHistoryDeletionScopeChanged();
+                ScheduleReload();
+            }
+        }
     }
 
     public IReadOnlyList<CollectionSourceOption> SourceOptions
@@ -122,7 +149,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public CollectionSourceOption SelectedSource
     {
         get => _selectedSource;
-        set { if (value is not null && SetField(ref _selectedSource, value)) { ClearSavedSearchSelection(); OnPropertyChanged(nameof(FilterChips)); ScheduleReload(); } }
+        set
+        {
+            if (value is not null && SetField(ref _selectedSource, value))
+            {
+                ClearSavedSearchSelection();
+                OnPropertyChanged(nameof(FilterChips));
+                RaiseHistoryDeletionScopeChanged();
+                ScheduleReload();
+            }
+        }
     }
 
     public IReadOnlyList<ApplicationFilterOption> ApplicationOptions
@@ -134,7 +170,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public ApplicationFilterOption SelectedApplication
     {
         get => _selectedApplication;
-        set { if (value is not null && SetField(ref _selectedApplication, value)) { ClearSavedSearchSelection(); OnPropertyChanged(nameof(FilterChips)); ScheduleReload(); } }
+        set
+        {
+            if (value is not null && SetField(ref _selectedApplication, value))
+            {
+                ClearSavedSearchSelection();
+                OnPropertyChanged(nameof(FilterChips));
+                RaiseHistoryDeletionScopeChanged();
+                ScheduleReload();
+            }
+        }
     }
 
     public IReadOnlyList<SavedSearch> SavedSearches
@@ -214,13 +259,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(SelectedDateRange));
             OnPropertyChanged(nameof(IsSpecificDateSelected));
         }
-        if (extensionChanged || existenceChanged || sourceChanged || applicationChanged || folderChanged ||
-            rangeChanged || (dateChanged && range.IsSpecificDate))
+        var filterChipsChanged = extensionChanged || existenceChanged || sourceChanged || applicationChanged ||
+                                 folderChanged || rangeChanged || (dateChanged && range.IsSpecificDate);
+        if (filterChipsChanged)
             OnPropertyChanged(nameof(FilterChips));
+        if (searchChanged || filterChipsChanged)
+            RaiseHistoryDeletionScopeChanged();
         if (dateChanged || rangeChanged) UpdateActivitySelection();
         if (searchChanged || extensionChanged || existenceChanged || sourceChanged || applicationChanged ||
             folderChanged || rangeChanged || (dateChanged && range.IsSpecificDate)) ScheduleReload();
     }
+
+    public bool HasActiveHistoryFilter =>
+        !string.IsNullOrWhiteSpace(SearchText) || FilterChips.Count > 0;
 
     public IReadOnlyList<FilterChip> FilterChips
     {
@@ -255,6 +306,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand ClearFiltersCommand { get; }
     public RelayCommand SaveSearchCommand { get; }
     public RelayCommand RemoveSavedSearchCommand { get; }
+    public AsyncCommand DeleteHistoryCommand { get; }
 
     private void ChooseFolder()
     {
@@ -320,6 +372,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             SelectedSavedSearch = null;
         }
+    }
+
+    private void RaiseHistoryDeletionScopeChanged()
+    {
+        OnPropertyChanged(nameof(HasActiveHistoryFilter));
+        DeleteHistoryCommand?.RaiseCanExecuteChanged();
     }
 
     private void RemoveFilter(FilterChip chip)
@@ -521,6 +579,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         RefreshCommand = new AsyncCommand(RefreshAsync, OnCommandError, () => !IsBusy);
         ToggleRecordingCommand = new AsyncCommand(ToggleRecordingAsync, OnCommandError, () => !IsBusy);
+        DeleteHistoryCommand = new AsyncCommand(DeleteHistoryAsync, OnCommandError,
+            () => !IsBusy && (SelectedItem is not null || HasActiveHistoryFilter));
         OpenCommand = new RelayCommand(OpenSelected, () => SelectedItem is not null);
         RevealCommand = new RelayCommand(RevealSelected, () => SelectedItem is not null);
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty, () => SearchText.Length > 0);
@@ -680,6 +740,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 ClearSearchCommand.RaiseCanExecuteChanged();
                 ClearSavedSearchSelection();
+                RaiseHistoryDeletionScopeChanged();
                 ScheduleReload();
             }
         }
@@ -731,6 +792,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 OpenCommand.RaiseCanExecuteChanged();
                 RevealCommand.RaiseCanExecuteChanged();
+                DeleteHistoryCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -983,6 +1045,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 RefreshCommand.RaiseCanExecuteChanged();
                 ToggleRecordingCommand.RaiseCanExecuteChanged();
+                DeleteHistoryCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -1093,6 +1156,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             var safetyPath = await _database.RestoreFromAsync(backupPath);
+            await ReloadDeletionTombstonesAfterDatabaseChangeAsync();
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
             await RefreshStorageStatisticsAsync();
@@ -1138,8 +1202,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         var searchText = SearchText;
         var dateRange = BuildSelectedDateRange();
-        var filters = new HistoryFilters(ExtensionFilter, SelectedExistence.Exists, FolderFilter,
-            SelectedSource.Source, SelectedApplication.Value, SelectedApplication.NoApplication);
+        var filters = BuildCurrentFilters();
         IsBusy = true;
         StatusText = "현재 검색 결과를 내보내는 중…";
         try
@@ -1159,6 +1222,93 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task DeleteHistoryAsync()
+    {
+        var selectedItem = SelectedItem;
+        var hasFilter = HasActiveHistoryFilter;
+        if (selectedItem is null && !hasFilter)
+        {
+            return;
+        }
+
+        var searchText = SearchText;
+        var dateRange = BuildSelectedDateRange();
+        var filters = BuildCurrentFilters();
+        var filteredItemCount = hasFilter
+            ? await _database.CountHistoryDeletionCandidatesAsync(searchText, dateRange, filters)
+            : 0;
+        var dialog = new HistoryDeleteWindow(
+            selectedItem,
+            hasFilter,
+            filteredItemCount,
+            BuildHistoryDeletionSummary(),
+            dateRange is null
+                ? null
+                : LocalizationManager.Instance.Translate(
+                    "기간 조건에 걸린 항목도 그 항목의 전체 열기 이력과 함께 삭제됩니다."))
+        {
+            Owner = System.Windows.Application.Current?.MainWindow
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusText = "선택한 기록을 삭제하는 중…";
+        try
+        {
+            var result = dialog.Scope == HistoryDeleteScope.SelectedItem && selectedItem is not null
+                ? await _database.DeleteHistoryItemsByIdsAsync([selectedItem.Id])
+                : await _database.DeleteHistoryItemsAsync(searchText, dateRange, filters);
+            if (result.DeletedItems == 0)
+            {
+                StatusText = "삭제할 기록이 없습니다.";
+                return;
+            }
+
+            await _monitor.ReloadDeletionTombstonesAsync();
+            _applicationOptionsDirty = true;
+            await LoadAsync(CancellationToken.None);
+            await LoadActivityAsync(CancellationToken.None);
+            await RefreshStorageStatisticsAsync();
+            StatusText = LocalizationManager.Instance.Format(
+                "기록 {0:N0}개와 열기 이력 {1:N0}개를 삭제했습니다.",
+                "Deleted {0:N0} history items and {1:N0} open events.",
+                result.DeletedItems, result.DeletedEvents);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private string BuildHistoryDeletionSummary()
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            parts.Add(LocalizationManager.Instance.Format(
+                "검색: {0}", "Search: {0}", SearchText.Trim()));
+        }
+
+        parts.AddRange(FilterChips.Select(chip =>
+            chip.Label.Replace(" ×", string.Empty, StringComparison.Ordinal)));
+        return string.Join(" · ", parts);
+    }
+
+    private async Task ReloadDeletionTombstonesAfterDatabaseChangeAsync()
+    {
+        try
+        {
+            await _monitor.ReloadDeletionTombstonesAsync();
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Reloading history deletion tombstones failed.", ex);
         }
     }
 
@@ -1197,6 +1347,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             await _database.UseAsync(databasePath);
             _settings.SetDatabasePath(_database.DatabasePath);
             NotifyDatabaseLocationChanged();
+            await ReloadDeletionTombstonesAfterDatabaseChangeAsync();
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
             StatusText = "선택한 데이터베이스를 사용합니다.";
@@ -1222,6 +1373,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             var actualPath = _database.DatabasePath;
             var settingsRestored = TryRestoreSettingsPath(actualPath);
             NotifyDatabaseLocationChanged();
+            await ReloadDeletionTombstonesAfterDatabaseChangeAsync();
             var recoveryDetails = new List<string>();
             if (rollbackError is not null)
             {
@@ -1650,8 +1802,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var selectedId = SelectedItem?.Id;
         var searchText = SearchText;
         var dateRange = BuildSelectedDateRange();
-        var filters = new HistoryFilters(ExtensionFilter, SelectedExistence.Exists, FolderFilter,
-            SelectedSource.Source, SelectedApplication.Value, SelectedApplication.NoApplication);
+        var filters = BuildCurrentFilters();
         var snapshot = await Task.Run(
             () => _database.SearchWithStatsAsync(searchText, dateRange, cancellationToken: cancellationToken, filters: filters),
             cancellationToken);
@@ -1690,6 +1841,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                               snapshot.Items.Count, dateRange.Label, rangeOpenCount) + estimatedText;
         }
     }
+
+    private HistoryFilters BuildCurrentFilters() =>
+        new(ExtensionFilter, SelectedExistence.Exists, FolderFilter,
+            SelectedSource.Source, SelectedApplication.Value, SelectedApplication.NoApplication);
 
     private HistoryDateRange? BuildSelectedDateRange()
     {

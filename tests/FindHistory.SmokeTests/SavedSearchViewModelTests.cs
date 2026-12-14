@@ -249,6 +249,39 @@ internal static class SavedSearchViewModelTests
               vm.SelectedApplication.Value == string.Empty,
             "앱 없음 필터 칩 해제가 전체 앱으로 복구되지 않았습니다.");
 
+        vm.SearchText = string.Empty;
+        vm.ClearFiltersCommand.Execute(null);
+        await WaitUntilAsync(() => vm.Items.Count == 4 && vm.FilterChips.Count == 0);
+        Check(!vm.HasActiveHistoryFilter && !vm.DeleteHistoryCommand.CanExecute(null),
+            "선택과 검색 조건이 없을 때 기록 삭제 명령이 활성화되었습니다.");
+        vm.SearchText = "preset";
+        Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null),
+            "검색어만 있을 때 기록 삭제 명령이 활성화되지 않았습니다.");
+        vm.SearchText = string.Empty;
+        Check(!vm.HasActiveHistoryFilter && !vm.DeleteHistoryCommand.CanExecute(null),
+            "검색어를 지운 뒤 기록 삭제 명령이 비활성화되지 않았습니다.");
+        vm.ExtensionFilter = "txt";
+        Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null),
+            "확장자 필터만 있을 때 기록 삭제 명령이 활성화되지 않았습니다.");
+        await WaitUntilAsync(() => vm.Items.Count == 3);
+        vm.ExtensionFilter = string.Empty;
+        await WaitUntilAsync(() => vm.Items.Count == 4 && vm.FilterChips.Count == 0);
+        Check(!vm.DeleteHistoryCommand.CanExecute(null),
+            "필터를 지운 뒤 기록 삭제 명령이 비활성화되지 않았습니다.");
+        vm.SelectedDateRange = vm.DateRanges[1];
+        Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null),
+            "기간 필터만 있을 때 기록 삭제 명령이 활성화되지 않았습니다.");
+        vm.SelectedDateRange = vm.DateRanges[0];
+        await WaitUntilAsync(() => vm.Items.Count == 4 && vm.FilterChips.Count == 0);
+        Check(!vm.DeleteHistoryCommand.CanExecute(null),
+            "기간 필터를 해제한 뒤 기록 삭제 명령이 비활성화되지 않았습니다.");
+        vm.SelectedItem = vm.Items[0];
+        Check(!vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null),
+            "항목 선택만 있을 때 기록 삭제 명령이 활성화되지 않았습니다.");
+        vm.SelectedItem = null;
+        Check(!vm.HasActiveHistoryFilter && !vm.DeleteHistoryCommand.CanExecute(null),
+            "항목 선택을 해제한 뒤 기록 삭제 명령이 비활성화되지 않았습니다.");
+
         LocalizationManager.Instance.SetLanguage("en");
         try
         {

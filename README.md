@@ -40,6 +40,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
 - 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU·편집기 최근 항목·앱 마지막 폴더·URI 기록)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
 - 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인
+- 선택한 항목 또는 현재 검색 조건에 맞는 기록을 확인 후 FindHistory DB에서 삭제 — Windows 최근 항목·Jump List·레지스트리와 실제 파일은 변경하지 않음
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
@@ -103,7 +104,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 각 기록에는 **수집원**과 **신뢰도**가 함께 저장됩니다. 수집원은 `recent`(실시간 최근 항목), `jumplist`(Windows Jump List 파일), `recentdocs`(최근 문서 MRU), `opensave`(파일 열기/저장 대화상자 MRU), `editor`(VS Code 계열 편집기 최근 항목), `lastvisited`(앱별 마지막 방문 폴더), `uri`(Jump List HTTP(S) URI)를 구분하며, 화면의 **출처** 열과 CSV·JSON 내보내기의 `CollectionSource` 필드에서 확인할 수 있습니다. 같은 대상 파일이 여러 수집원에 나타나면 기록은 하나로 합치고, 더 직접적인 관측을 우선합니다(실시간 최근 항목 > 열기/저장 MRU > 편집기 최근 항목 > 앱 마지막 폴더 > 최근 문서 > Jump List·URI).
 
-신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. v1.6부터 수집원별 관측을 `recent_item_sources`에 따로 집계하며, 항목의 누적 횟수는 수집원별 횟수의 합계와 일치합니다. 기존 DB는 처음 열 때 스키마 버전 6으로 자동 이관되고, 기존 항목의 누적 열기 횟수는 대표 수집원의 추정 횟수로 차액을 배분해 보존합니다.
+신뢰도는 **정확**과 **추정**으로 구분합니다. 실시간 감시와 기존 최근 항목 스캔에서 확인한 이벤트는 정확이며, 이전 DB의 `last_seen`을 복원한 이벤트나 Jump List의 집계 횟수처럼 개별 열기 시각을 확정할 수 없는 값은 추정입니다. 추정 항목은 출처 열에 `· 추정`으로 표시되고, 이벤트에도 같은 신뢰도가 기록됩니다. 추정 기록이 나중에 실제 이벤트로 확인되면 항목 신뢰도는 **정확**으로 승격되며, 반대로 추정 기록이 정확한 기록을 덮어쓰지 않습니다. v1.6부터 수집원별 관측을 `recent_item_sources`에 따로 집계하며, 항목의 누적 횟수는 수집원별 횟수의 합계와 일치합니다. v1.8에서는 삭제한 항목의 재수집 차단 정보를 저장하는 스키마 버전 7로 확장하며, 기존 DB는 처음 열 때 최신 스키마로 자동 이관됩니다. 기존 항목의 누적 열기 횟수는 대표 수집원의 추정 횟수로 차액을 배분해 보존합니다.
 
 Jump List는 앱 시작, 수동 새로고침, 실행 중 Jump List 파일 변경 시 읽습니다. 로컬 파일의 절대 경로는 `jumplist` 수집원으로 저장하고, HTTP(S) URI 대상은 파일 기록과 섞지 않고 `uri` 수집원으로 따로 저장합니다. 앱 실행 프로토콜(`ms-*:`), `file:` URI, 자격 증명이 포함된 URL, 알려진 폴더 기준 상대 경로, 셸 네임스페이스, 프로그램 실행 파일은 파일 기록에서 제외합니다. 같은 파일이 여러 Jump List에 있으면 가장 최근 시각을 사용하고, DestList 접근 횟수는 대상별 최대값을 추정 횟수에 반영합니다. 재스캔해도 같은 기록이 중복으로 늘지 않습니다.
 
@@ -163,6 +164,14 @@ URI 기록은 Jump List DestList의 HTTP(S) URI 대상만 수집합니다. 표�
 메인 화면 또는 **데이터 저장소 → 기록 수집 설정**에서 **기록 일시정지**를 누릅니다. 일시정지 상태는 앱 재시작 후에도 유지됩니다. **기록 다시 시작**을 누르면 다시 시작한 시각 이후에 열린 항목부터 수집합니다. 일시정지 중 열린 항목은 다음 실행이나 전체 스캔에서도 가져오지 않습니다. 기존 기록의 검색·내보내기, 자동 백업, 파일 존재 상태 갱신은 계속 사용할 수 있습니다.
 
 **제외 폴더 추가**로 최대 50개 폴더를 지정할 수 있습니다. 해당 폴더와 하위 폴더의 새 기록은 실시간 수집과 전체 스캔에서 제외됩니다. 기존 기록은 삭제하지 않습니다. **선택 해제** 후에는 수집 조건을 만족하는 최근 항목을 다시 가져올 수 있습니다. 제외 조건은 바로가기의 대상 경로를 기준으로 비교합니다. 다른 경로의 링크가 같은 폴더를 가리키는 경우까지 차단하지는 않습니다. 이 설정은 FindHistory의 수집만 제어하며 Windows의 최근 항목 기록은 끄지 않습니다.
+
+### 기록 삭제
+
+메인 화면의 **기록 삭제**는 선택한 항목 하나 또는 현재 검색어·기간·출처·앱·확장자·폴더·상태 조건에 맞는 항목 전체를 FindHistory DB에서 제거합니다. 검색 조건 없이 전체 기록을 지우는 명령은 제공하지 않습니다. 실행 전 확인 창에서 삭제 대상과 항목 수를 보여 주고, 확인 체크박스를 선택해야 삭제 버튼이 활성화됩니다.
+
+기간 조건으로 삭제하면 그 기간에 열기 이벤트가 하나라도 있는 항목을 **항목 전체**와 모든 열기 이벤트·수집원별 관측 행에서 삭제합니다. 해당 항목의 기간 밖 이벤트도 함께 사라집니다. 삭제는 FindHistory DB에만 적용되며 Windows의 최근 항목, Jump List, 레지스트리, 실제 파일과 프로젝트·저장 검색 설정은 변경하지 않습니다. 삭제한 기록은 앱 안에서 되돌릴 수 없고, 백업이 있으면 **백업 복원**으로 되돌릴 수 있습니다.
+
+삭제한 대상 경로와 삭제 시각은 DB에 기록됩니다. 같은 경로의 원본 바로가기·수집원 시각이 삭제 시각과 같거나 더 오래되면 다음 실시간 감시나 전체 스캔에서도 다시 추가되지 않습니다. 삭제 시각보다 **새로운** 열기 기록이 확인되면 새 항목으로 다시 추가됩니다. 이 재수집 차단 정보는 다른 사용자 DB로 이동하거나 백업을 복원할 때도 함께 유지됩니다.
 
 ### 다운로드
 
@@ -227,7 +236,7 @@ ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생�
 
 **자동 백업 사용**을 켜면 앱 실행 중 로컬 날짜 기준 하루에 한 번 백업합니다. 기본값은 꺼짐이며 보관 개수는 DB별 1~30개입니다. 설정 변경은 1분 이내에 적용됩니다. 백업은 `%LocalAppData%\FindHistory\Backups`에 저장됩니다. 보관 개수를 넘으면 해당 DB의 오래된 자동 백업만 삭제합니다. 수동 백업과 복원 전 안전 사본은 삭제하지 않습니다. DB 위치를 바꾸면 별도의 백업 목록으로 관리합니다. 자동 백업도 **백업 복원**으로 복원할 수 있습니다. 같은 드라이브의 백업은 드라이브 고장에 대비할 수 없으므로 필요한 백업은 외장 드라이브에도 복사하세요.
 
-**저장 공간**은 DB·WAL·SHM 파일 크기와 DB 내부의 할당 공간·빈 페이지 크기를 표시합니다. 백업 파일은 합계에 포함하지 않습니다. 값은 조회 시점의 크기입니다. **다시 계산**으로 갱신할 수 있습니다. **공간 정리**는 SQLite `VACUUM`으로 기록을 유지한 채 빈 공간을 회수합니다. 빈 페이지 크기는 예상 회수량이며 실제 파일 감소량과 다를 수 있습니다. 작업 중 검색·수집·내보내기는 대기합니다. 작업에는 추가 디스크 공간이 필요할 수 있습니다. 다른 프로그램이 DB를 사용 중이면 작업이 실패할 수 있습니다. 날짜별 기록 삭제는 아직 제공하지 않습니다.
+**저장 공간**은 DB·WAL·SHM 파일 크기와 DB 내부의 할당 공간·빈 페이지 크기를 표시합니다. 백업 파일은 합계에 포함하지 않습니다. 값은 조회 시점의 크기입니다. **다시 계산**으로 갱신할 수 있습니다. **공간 정리**는 SQLite `VACUUM`으로 기록을 유지한 채 빈 공간을 회수합니다. 빈 페이지 크기는 예상 회수량이며 실제 파일 감소량과 다를 수 있습니다. 작업 중 검색·수집·내보내기는 대기합니다. 작업에는 추가 디스크 공간이 필요할 수 있습니다. 다른 프로그램이 DB를 사용 중이면 작업이 실패할 수 있습니다. 기록 삭제는 공간 정리와 별개이며 메인 화면의 **기록 삭제**에서 수행합니다.
 
 검색 조건을 설정한 뒤 **검색 저장**을 눌러 이름을 지정하면 로컬 설정에 저장됩니다. 저장 검색 목록에서 조건을 다시 적용하거나 선택 삭제할 수 있습니다. 최근 7일 같은 상대 기간은 불러온 시점을 기준으로 계산하고, 날짜 지정 검색은 저장 당시 선택 날짜를 유지합니다.
 
@@ -243,7 +252,7 @@ FindHistory가 읽는 범위는 Windows의 다음 최근 항목 폴더입니다.
 
 ### 테스트와 성능
 
-DB 저장·검색·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
+DB 저장·검색·기록 삭제·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
 
 히트맵 날짜 선택, 저장 검색 적용, 필터 칩 해제와 전체 초기화는 실제 WPF 디스패처와 화면 모델로 검증합니다. 테스트는 임시 DB·설정·감시 폴더를 사용합니다. 사용자 기록과 자동 실행 설정은 변경하지 않습니다.
 
@@ -328,6 +337,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Tracks how often an item reappears and when it was last seen
 - Shows each item's collection source (Recent Items, Jump List, recent documents, Open/Save MRU, editor recent items, or last visited folder) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
 - Shows per-source counts, first/last observations, application, and link path in a details window
+- Deletes the selected item or records matching the current search conditions from the FindHistory database after confirmation, without changing Windows recent items, Jump Lists, the registry, or actual files
 - Shows Jump List application names in the Source column and CSV/JSON exports
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
@@ -391,7 +401,7 @@ For the most accurate date history, enable **background startup at Windows sign-
 
 Each record stores both a **collection source** and a **confidence** level. Sources distinguish `recent` (live Recent Items), `jumplist` (Windows Jump Lists), `recentdocs` (the recent-documents MRU), `opensave` (the Open/Save dialog MRU), `editor` (recent items from VS Code-family editors), and `lastvisited` (the last dialog folder per application). The **Source** column in the main window and the `CollectionSource` fields in CSV/JSON exports show them. If the same target appears in several sources, the history keeps one record and prefers the more direct observation (live Recent Items > Open/Save MRU > editor recent items > last visited folder > recent documents > Jump List).
 
-Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Since v1.6, per-source observations are aggregated in `recent_item_sources`, and each item's cumulative open count equals the sum of its source counts. Existing databases migrate to schema version 6 automatically; the migration assigns any legacy count difference to the representative source's estimated count so the total is preserved.
+Confidence is **exact** or **estimated**. Events observed by live monitoring or an existing Recent Items scan are exact. Values that cannot prove an individual open time, such as a migrated `last_seen` from an older database or aggregate Jump List counters, are estimated. Estimated items show `· Estimated` in the source column, and each event stores the same confidence. An exact observation upgrades an estimated record, while estimated data never overwrites an exact record. Since v1.6, per-source observations are aggregated in `recent_item_sources`, and each item's cumulative open count equals the sum of its source counts. Since v1.8, schema version 7 stores tombstones that prevent deleted items from being re-collected immediately. Existing databases migrate to the latest schema automatically; the migration assigns any legacy count difference to the representative source's estimated count so the total is preserved.
 
 Jump Lists are read at startup, on manual refresh, and when a Jump List file changes while the app is running. Only absolute local file paths are collected; URIs, known-folder-relative paths, shell namespaces, and application executables are excluded from file history. When the same file appears in several Jump Lists, the newest timestamp is used and the maximum DestList access count per target is applied to the estimated count. Rescanning does not inflate the same record.
 
@@ -437,6 +447,14 @@ Enable **Group by application** next to **Recent history** to group displayed re
 Choose **Pause recording** in the main window or **Storage → Recording settings**. Pause stays active across app restarts. **Resume recording** collects items opened after the resume time. Items opened during the pause are not imported by later startups or full scans. Search, export, automatic backups, and file-existence updates remain available.
 
 Use **Add excluded folder** to select up to 50 folders. New records for each folder and its descendants are excluded from live capture and full scans. Existing history is not deleted. **Remove exclusion** can import recent items that meet the recording conditions. Exclusions compare the shortcut target path. They do not block another path that links to the same folder. These controls affect FindHistory only. They do not disable Windows Recent Items.
+
+### Deleting history
+
+**Delete history** on the main screen removes either the selected item or every item matching the current search text, date period, source, application, extension, folder, and status conditions from the FindHistory database. There is no command to delete all history without any selection or filter. The confirmation dialog shows the target scope and item count, and the delete button stays disabled until the confirmation checkbox is selected.
+
+Deleting under a date filter removes each matched item entirely, including all of its open events and per-source observation rows. Events outside the selected period for those items are removed as well. Deletion applies only to the FindHistory database. It does not change Windows recent items, Jump Lists, the registry, actual files, or project and saved-search settings. Deleted history cannot be restored inside the app, but a backup can be restored with **Restore Backup**.
+
+The database records each deleted target path and deletion time. While the source shortcut or collection-source timestamp is equal to or older than the deletion time, live monitoring and full scans do not re-add the item. If a genuinely newer open is observed, the item is added again as a new record. This re-collection guard is kept when moving to another database or restoring a backup.
 
 ### Download
 
@@ -499,7 +517,7 @@ Use **Data storage** on the main screen to move the database without losing exis
 
 Enable **automatic backups** to back up once per local calendar day while the app runs. This option is off by default. Keep 1–30 backups per database. Settings apply within one minute. Backups are saved in `%LocalAppData%\FindHistory\Backups`. Only the oldest automatic backups for that database are pruned. Manual backups and pre-restore safety copies are kept. Changing the database path starts a separate backup set. Use **Restore Backup** to restore an automatic backup. A backup on the same drive does not protect against drive failure. Copy important backups to an external drive as well.
 
-**Storage space** shows DB, WAL, and SHM file sizes, allocated database space, and free pages. Backup files are excluded. Values are a snapshot; use **Refresh sizes** to update them. **Compact database** uses SQLite `VACUUM` to reclaim space without deleting history. Free pages indicate estimated reclaimable space; the actual file reduction can differ. Search, capture, and export wait during compaction. Extra disk space may be required. Compaction can fail if another program is using the database. Deleting history by date is not supported yet.
+**Storage space** shows DB, WAL, and SHM file sizes, allocated database space, and free pages. Backup files are excluded. Values are a snapshot; use **Refresh sizes** to update them. **Compact database** uses SQLite `VACUUM` to reclaim space without deleting history. Free pages indicate estimated reclaimable space; the actual file reduction can differ. Search, capture, and export wait during compaction. Extra disk space may be required. Compaction can fail if another program is using the database. History deletion is separate from compaction and is performed from **Delete history** on the main screen.
 
 Export the complete history as CSV or JSON from **Data storage**. **Current results CSV/JSON** exports all matches for the current search text, extension, existence status, folder, and date filters. The 1,000-item display limit does not apply. With a date filter, only events in that range are included. Item summary dates and open counts remain lifetime values. Without a date filter, all events for matching items are included. Each item's complete source list is exported as `ItemCollectionSources` in CSV and `collectionSources` in JSON. Per-source details (open, exact, and estimated counts, first/last-seen times, application, and link path) are added as `ItemCollectionSourceDetails` in CSV and `collectionSourceDetails` in JSON. Existing fields are never removed. Empty results produce a valid empty JSON list or a header-only CSV. JSON includes the selection and event scope. CSV prefixes spreadsheet formula-like values for safer opening in Excel.
 
@@ -529,7 +547,7 @@ Grouping does not change search filters or export scope. Group counts describe t
 
 ### Tests and performance
 
-The smoke-test project covers storage, search, migration, database move/switch, settings persistence, and live file watching.
+The smoke-test project covers storage, search, history deletion and re-collection suppression, migration, database move/switch, settings persistence, and live file watching.
 
 Heatmap date selection, saved-search application, individual filter removal, and filter reset are tested with the real WPF dispatcher and view model. Tests use temporary databases, settings, and Recent Items folders. They do not change your history or startup settings.
 

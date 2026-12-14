@@ -21,6 +21,8 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private readonly IRegistryChangeWatcher _shellMruWatcher;
     private readonly SemaphoreSlim _recordingGate = new(1, 1);
     private volatile RecordingConfiguration _configuration;
+    private IReadOnlyDictionary<string, DateTimeOffset> _deletionTombstones =
+        new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _scanGate = new(1, 1);
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _pendingCaptures =
@@ -92,6 +94,18 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
 
     public bool IsRecordingPaused => _configuration.Paused;
 
+    public async Task ReloadDeletionTombstonesAsync(CancellationToken cancellationToken = default)
+    {
+        var tombstones = await _database.GetDeletionTombstonesAsync(cancellationToken);
+        var cache = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tombstone in tombstones)
+        {
+            cache[tombstone.TargetPath] = tombstone.DeletedUtc;
+        }
+
+        Volatile.Write(ref _deletionTombstones, cache);
+    }
+
     public async Task RefreshConfigurationAsync()
     {
         ThrowIfStopped();
@@ -142,9 +156,12 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
     private bool CanRecord(RecentItemCandidate item)
     {
         var configuration = _configuration;
+        var tombstones = Volatile.Read(ref _deletionTombstones);
         return !configuration.Paused &&
                (configuration.ResumeAfterUtc is null || item.LinkWriteTime > configuration.ResumeAfterUtc) &&
-               !ExcludedFolderPathRules.IsExcluded(item.TargetPath, configuration.ExcludedFolders);
+               !ExcludedFolderPathRules.IsExcluded(item.TargetPath, configuration.ExcludedFolders) &&
+               (!tombstones.TryGetValue(item.TargetPath, out var deletedUtc) ||
+                item.LinkWriteTime > deletedUtc);
     }
 
     private async Task RescanAfterConfigurationAsync()
@@ -172,6 +189,15 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         }
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
         _log?.Information("Recent Items monitoring started.");
+        try
+        {
+            await ReloadDeletionTombstonesAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The database also rejects tombstoned candidates during upsert.
+            RecordError("Loading history deletion tombstones failed.", ex);
+        }
 
         // 감시를 먼저 켜고 전체 스캔을 수행해야 두 작업 사이에 생성된 바로가기를 놓치지 않는다.
         StartWatcherIfAvailable();
