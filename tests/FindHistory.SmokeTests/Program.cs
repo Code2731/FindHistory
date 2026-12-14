@@ -2671,9 +2671,13 @@ try
     Assert(settings.Language == "ko", "새 설정의 기본 언어가 한국어가 아닙니다.");
     Assert(!settings.AutoBackupEnabled && settings.AutoBackupRetention == 7,
         "자동 백업은 기본으로 꺼져 있어야 합니다.");
+    Assert(!settings.AutoRetentionEnabled && settings.AutoRetentionDays == 0 &&
+           settings.AutoRetentionMaxItems == 0,
+        "자동 보존은 기본으로 꺼져 있고 기간·개수 제한이 없어야 합니다.");
     Assert(!settings.FolderGroupingEnabled, "폴더 그룹화가 기본으로 켜져 있습니다.");
     settings.SetFolderGrouping(true);
     settings.SetAutoBackup(true, 3);
+    settings.SetAutoRetention(true, 30, 5_000);
     settings.SetDatabasePath(movedPath);
     settings.SetLanguage("en");
     var savedSearch = new SavedSearch(Guid.NewGuid(), "MP4 영상", "*.mp4", "mp4", null,
@@ -2701,8 +2705,28 @@ try
     Assert(reloadedSettings.FolderGroupingEnabled, "폴더별 보기 설정이 저장되지 않았습니다.");
     Assert(reloadedSettings.AutoBackupEnabled && reloadedSettings.AutoBackupRetention == 3,
         "자동 백업 설정이 저장되지 않았습니다.");
+    Assert(reloadedSettings.AutoRetentionEnabled && reloadedSettings.AutoRetentionDays == 30 &&
+           reloadedSettings.AutoRetentionMaxItems == 5_000,
+        "자동 보존 설정이 저장되지 않았습니다.");
     await AssertThrowsAsync(() => Task.Run(() => settings.SetAutoBackup(true, 0)),
         "잘못된 자동 백업 보관 개수를 거부하지 않았습니다.");
+    await AssertThrowsAsync(() => Task.Run(() => settings.SetAutoRetention(true, 0, 0)),
+        "제한 없는 자동 보존 사용을 거부하지 않았습니다.");
+    await AssertThrowsAsync(() => Task.Run(() => settings.SetAutoRetention(true, -1, 0)),
+        "음수 자동 보존 기간을 거부하지 않았습니다.");
+    await AssertThrowsAsync(
+        () => Task.Run(() => settings.SetAutoRetention(true, 0, AppSettingsService.MaxAutoRetentionItems + 1)),
+        "최대 자동 보존 항목 수를 넘는 값을 거부하지 않았습니다.");
+    Assert(settings.AutoRetentionEnabled && settings.AutoRetentionDays == 30 &&
+           settings.AutoRetentionMaxItems == 5_000,
+        "잘못된 자동 보존 설정 시도가 기존 값을 변경했습니다.");
+    var sanitizedRetentionPath = Path.Combine(testRoot, "retention-sanitize.json");
+    await File.WriteAllTextAsync(sanitizedRetentionPath,
+        """{"AutoRetentionEnabled":true,"AutoRetentionDays":-5,"AutoRetentionMaxItems":-2}""");
+    var sanitizedRetention = new AppSettingsService(sanitizedRetentionPath);
+    Assert(!sanitizedRetention.AutoRetentionEnabled && sanitizedRetention.AutoRetentionDays == 0 &&
+           sanitizedRetention.AutoRetentionMaxItems == 0,
+        "잘못된 자동 보존 설정 파일 값이 정규화되지 않았습니다.");
     LocalizationManager.Instance.SetLanguage(reloadedSettings.Language);
     Assert(LocalizationManager.Instance.Translate("최근 기록") == "Recent history",
         "영어 번역을 불러오지 못했습니다.");
@@ -2770,6 +2794,11 @@ try
         "자동 백업 설정 저장 실패를 감지하지 못했습니다.");
     Assert(!blockedSettings.AutoBackupEnabled && blockedSettings.AutoBackupRetention == 7,
         "자동 백업 설정 저장 실패 뒤 메모리 값이 먼저 바뀌었습니다.");
+    await AssertThrowsAsync(() => Task.Run(() => blockedSettings.SetAutoRetention(true, 30, 0)),
+        "자동 보존 설정 저장 실패를 감지하지 못했습니다.");
+    Assert(!blockedSettings.AutoRetentionEnabled && blockedSettings.AutoRetentionDays == 0 &&
+           blockedSettings.AutoRetentionMaxItems == 0,
+        "자동 보존 설정 저장 실패 뒤 메모리 값이 먼저 바뀌었습니다.");
 
     var autoSettings = new AppSettingsService(Path.Combine(testRoot, "auto-settings.json"));
     var autoDirectory = Path.Combine(testRoot, "automatic-backups");
@@ -3512,6 +3541,167 @@ try
         }
     }
 
+    {
+        var retentionRoot = Path.Combine(testRoot, "history-retention");
+        Directory.CreateDirectory(retentionRoot);
+        var retentionClock = new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+        static RecentItemCandidate RetentionCandidate(string root, string name, DateTimeOffset time,
+            CollectionSource source = CollectionSource.Recent) =>
+            new(Path.Combine(root, name), name, "TXT", "파일",
+                Path.Combine(root, name + ".lnk"), time, true, source, RecordConfidence.Exact);
+        var retentionDbPath = Path.Combine(retentionRoot, "findhistory.db");
+        await using (var retentionDatabase = new RecentDatabase(retentionDbPath))
+        {
+            await retentionDatabase.InitializeAsync();
+            var cutoff = new DateTimeOffset(2026, 2, 1, 9, 0, 0, TimeSpan.Zero);
+            var oldTime = new DateTimeOffset(2026, 1, 1, 9, 0, 0, TimeSpan.Zero);
+            await retentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "old-alpha.txt", oldTime));
+            await retentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "old-alpha.txt", oldTime.AddHours(1)));
+            await retentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "cutoff-keep.txt", cutoff));
+            await retentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "recent-keep.txt",
+                new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)));
+            await AssertThrowsAsync(
+                () => retentionDatabase.DeleteHistoryForRetentionAsync(null, 0, retentionClock),
+                "기간·개수 제한 없는 자동 보존 삭제가 거부되지 않았습니다.");
+            await AssertThrowsAsync(
+                () => retentionDatabase.DeleteHistoryForRetentionAsync(null, -1, retentionClock),
+                "음수 자동 보존 항목 제한이 거부되지 않았습니다.");
+            var ageResult = await retentionDatabase.DeleteHistoryForRetentionAsync(cutoff, 0, retentionClock);
+            Assert(ageResult.DeletedItems == 1 && ageResult.DeletedEvents == 2 &&
+                   ageResult.DeletedSources == 1 && ageResult.DeletedUtc == retentionClock,
+                "자동 보존 기간 삭제 결과가 대상 항목의 전체 이벤트·수집원과 다릅니다.");
+            Assert((await retentionDatabase.SearchAsync("old-alpha", null)).Count == 0 &&
+                   (await retentionDatabase.SearchAsync("cutoff-keep", null)).Count == 1 &&
+                   (await retentionDatabase.SearchAsync("recent-keep", null)).Count == 1,
+                "자동 보존 기간 삭제가 경계 시각 이하만 삭제하지 않았습니다.");
+            var retentionTombstones = await retentionDatabase.GetDeletionTombstonesAsync();
+            Assert(retentionTombstones.Count == 1 &&
+                   retentionTombstones[0].DeletedUtc == retentionClock &&
+                   string.Equals(retentionTombstones[0].TargetPath,
+                       Path.Combine(retentionRoot, "old-alpha.txt"), StringComparison.OrdinalIgnoreCase),
+                "자동 보존으로 삭제한 항목의 재수집 차단 정보가 기록되지 않았습니다.");
+            await retentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "old-alpha.txt", oldTime.AddHours(1)));
+            Assert((await retentionDatabase.SearchAsync("old-alpha", null)).Count == 0,
+                "자동 보존으로 삭제한 항목이 이전 원본 후보로 다시 기록되었습니다.");
+            await retentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "old-alpha.txt",
+                retentionClock.AddMinutes(1)));
+            Assert((await retentionDatabase.SearchAsync("old-alpha", null)).Count == 1,
+                "자동 보존으로 삭제한 항목의 새로운 열기 기록이 다시 추가되지 않았습니다.");
+            await AssertFtsIntegrityAsync(retentionDbPath);
+        }
+
+        var countRetentionPath = Path.Combine(retentionRoot, "count", "findhistory.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(countRetentionPath)!);
+        await using (var countRetentionDatabase = new RecentDatabase(countRetentionPath))
+        {
+            await countRetentionDatabase.InitializeAsync();
+            var baseTime = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
+            await countRetentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "newest.txt", baseTime.AddDays(3)));
+            await countRetentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "middle.txt", baseTime.AddDays(2)));
+            await countRetentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "tie-first.txt", baseTime.AddDays(1)));
+            await countRetentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "tie-second.txt", baseTime.AddDays(1)));
+            await countRetentionDatabase.UpsertAsync(RetentionCandidate(retentionRoot, "oldest.txt", baseTime));
+            var countResult = await countRetentionDatabase.DeleteHistoryForRetentionAsync(null, 3, retentionClock);
+            var countRemaining = await countRetentionDatabase.SearchAsync(string.Empty, null);
+            Assert(countResult.DeletedItems == 2 && countResult.DeletedEvents == 2 &&
+                   countRemaining.Count == 3 &&
+                   countRemaining.Any(item => item.DisplayName == "newest.txt") &&
+                   countRemaining.Any(item => item.DisplayName == "middle.txt") &&
+                   countRemaining.Any(item => item.DisplayName == "tie-second.txt") &&
+                   countRemaining.All(item => item.DisplayName is not ("oldest.txt" or "tie-first.txt")),
+                "자동 보존 개수 삭제가 최신 기록과 ID 동률 순서를 유지하지 않았습니다.");
+            await AssertFtsIntegrityAsync(countRetentionPath);
+        }
+
+        var serviceRoot = Path.Combine(testRoot, "auto-retention");
+        Directory.CreateDirectory(serviceRoot);
+        var serviceDbPath = Path.Combine(serviceRoot, "findhistory.db");
+        var serviceSettingsPath = Path.Combine(serviceRoot, "settings.json");
+        var serviceSettings = new AppSettingsService(serviceSettingsPath);
+        var serviceLogger = new AppLogService(Path.Combine(serviceRoot, "logs"));
+        var fixedZone = TimeZoneInfo.CreateCustomTimeZone("FH-Fixed+9", TimeSpan.FromHours(9),
+            "FH-Fixed+9", "FH-Fixed+9");
+        var serviceNow = new DateTimeOffset(2026, 12, 15, 18, 0, 0, TimeSpan.Zero);
+        await using (var serviceDatabase = new RecentDatabase(serviceDbPath))
+        {
+            await serviceDatabase.InitializeAsync();
+            await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "keep-today.txt", serviceNow));
+            await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "keep-boundary.txt",
+                new DateTimeOffset(2026, 12, 13, 15, 0, 0, TimeSpan.Zero)));
+            await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "drop-old.txt",
+                new DateTimeOffset(2026, 12, 13, 14, 59, 59, TimeSpan.Zero)));
+            var prunedResults = new List<HistoryDeletionResult>();
+            await using (var retentionService = new AutoRetentionService(
+                             serviceDatabase, serviceSettings, serviceLogger, () => serviceNow, fixedZone))
+            {
+                retentionService.HistoryPruned += (_, result) => prunedResults.Add(result);
+                Assert(await retentionService.CheckAsync() is null && prunedResults.Count == 0,
+                    "꺼진 자동 보존이 기록을 정리했습니다.");
+                serviceSettings.SetAutoRetention(true, 3, 0);
+                var firstPrune = await retentionService.CheckAsync();
+                Assert(firstPrune is { DeletedItems: 1, DeletedEvents: 1 } &&
+                       prunedResults.Count == 1 && firstPrune.DeletedUtc == serviceNow,
+                    "자동 보존 기간 정리가 로컬 날짜 경계와 삭제 시각을 올바르게 적용하지 않았습니다.");
+                Assert((await serviceDatabase.SearchAsync("drop-old", null)).Count == 0 &&
+                       (await serviceDatabase.SearchAsync("keep-boundary", null)).Count == 1 &&
+                       (await serviceDatabase.SearchAsync("keep-today", null)).Count == 1,
+                    "자동 보존 기간 정리가 기준 밖/경계 항목을 잘못 처리했습니다.");
+                prunedResults.Clear();
+                var secondPrune = await retentionService.CheckAsync();
+                Assert(secondPrune is { DeletedItems: 0 } && prunedResults.Count == 0,
+                    "자동 보존 재점검이 정리할 항목이 없는데도 이벤트를 보내거나 삭제했습니다.");
+                await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "drop-old.txt",
+                    new DateTimeOffset(2026, 12, 13, 14, 59, 59, TimeSpan.Zero)));
+                Assert((await serviceDatabase.SearchAsync("drop-old", null)).Count == 0,
+                    "자동 보존으로 삭제한 항목이 이전 원본 후보로 다시 기록되었습니다.");
+                await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "drop-old.txt",
+                    serviceNow.AddMinutes(1)));
+                Assert((await serviceDatabase.SearchAsync("drop-old", null)).Count == 1,
+                    "자동 보존 후 새로운 열기 기록이 다시 추가되지 않았습니다.");
+
+                serviceSettings.SetAutoRetention(true, 0, 2);
+                prunedResults.Clear();
+                var countPrune = await retentionService.CheckAsync();
+                Assert(countPrune is { DeletedItems: 1 } && prunedResults.Count == 1 &&
+                       (await serviceDatabase.SearchAsync("keep-boundary", null)).Count == 0 &&
+                       (await serviceDatabase.SearchAsync("keep-today", null)).Count == 1 &&
+                       (await serviceDatabase.SearchAsync("drop-old", null)).Count == 1,
+                    "자동 보존 개수 정리가 최신 항목 유지 규칙으로 동작하지 않았습니다.");
+
+                await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "brand-new.txt",
+                    serviceNow.AddHours(2)));
+                await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "very-old.txt",
+                    new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero)));
+                serviceSettings.SetAutoRetention(true, 1, 1);
+                prunedResults.Clear();
+                var combinedPrune = await retentionService.CheckAsync();
+                var combinedRemaining = await serviceDatabase.SearchAsync(string.Empty, null);
+                Assert(combinedPrune is { DeletedItems: 3 } && prunedResults.Count == 1 &&
+                       combinedRemaining is [{ DisplayName: "brand-new.txt" }],
+                    "자동 보존 기간·개수 결합 정리가 합집합 기준으로 삭제하지 않았습니다. " +
+                    $"(deleted={combinedPrune?.DeletedItems}, events={prunedResults.Count}, " +
+                    $"remaining={string.Join(",", combinedRemaining.Select(item => item.DisplayName))})");
+
+                await serviceDatabase.UpsertAsync(RetentionCandidate(serviceRoot, "startup-old.txt",
+                    new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero)));
+                serviceSettings.SetAutoRetention(true, 1, 0);
+                retentionService.Start();
+                await WaitUntilAsync(
+                    async () => (await serviceDatabase.SearchAsync("startup-old", null)).Count == 0,
+                    TimeSpan.FromSeconds(5));
+                retentionService.Start();
+                await retentionService.DisposeAsync();
+                await AssertThrowsAsync(() => retentionService.CheckAsync(),
+                    "종료된 자동 보존이 검사를 허용했습니다.");
+            }
+            var logText = string.Join(Environment.NewLine,
+                Directory.EnumerateFiles(serviceLogger.LogDirectory, "*.log").Select(File.ReadAllText));
+            Assert(logText.Contains("Automatic history retention pruned", StringComparison.Ordinal) &&
+                   !logText.Contains(serviceRoot, StringComparison.OrdinalIgnoreCase),
+                "자동 보존 로그가 정리 건수를 남기지 않거나 로컬 경로를 기록했습니다.");
+        }
+    }
+
     var disposalDatabase = new RecentDatabase(Path.Combine(testRoot, "dispose-race", "findhistory.db"));
     await disposalDatabase.InitializeAsync();
     var pendingReads = Enumerable.Range(0, 32)
@@ -3533,7 +3723,7 @@ try
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {

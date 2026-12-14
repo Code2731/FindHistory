@@ -1722,9 +1722,31 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             cancellationToken);
     }
 
+    public Task<HistoryDeletionResult> DeleteHistoryForRetentionAsync(
+        DateTimeOffset? olderThanUtc,
+        int maxItems,
+        DateTimeOffset deletedUtc,
+        CancellationToken cancellationToken = default)
+    {
+        if (maxItems < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxItems));
+        }
+        if (olderThanUtc is null && maxItems == 0)
+        {
+            throw new ArgumentException("보존 기간 또는 최대 항목 수가 필요합니다.");
+        }
+
+        return DeleteHistoryCoreAsync(
+            command => BuildRetentionConditions(command, olderThanUtc, maxItems),
+            cancellationToken,
+            deletedUtc);
+    }
+
     private async Task<HistoryDeletionResult> DeleteHistoryCoreAsync(
         Func<SqliteCommand, List<string>> buildConditions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DateTimeOffset? deletedUtcOverride = null)
     {
         ThrowIfDisposed();
         await _databaseGate.WaitAsync(cancellationToken);
@@ -1733,7 +1755,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             await using var connection = await OpenAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
             var sqliteTransaction = (SqliteTransaction)transaction;
-            var deletedUtc = DateTimeOffset.UtcNow;
+            var deletedUtc = deletedUtcOverride ?? DateTimeOffset.UtcNow;
 
             await using (var targetCommand = connection.CreateCommand())
             {
@@ -2457,6 +2479,29 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
 
         return conditions;
+    }
+
+    private static List<string> BuildRetentionConditions(
+        SqliteCommand command,
+        DateTimeOffset? olderThanUtc,
+        int maxItems)
+    {
+        var limits = new List<string>();
+        if (olderThanUtc is { } cutoff)
+        {
+            limits.Add("r.last_seen_utc < $retentionCutoffUtc");
+            command.Parameters.AddWithValue("$retentionCutoffUtc",
+                cutoff.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        }
+        if (maxItems > 0)
+        {
+            limits.Add(
+                "r.id NOT IN (SELECT id FROM recent_items " +
+                "ORDER BY last_seen_utc DESC, id DESC LIMIT $retentionMaxItems)");
+            command.Parameters.AddWithValue("$retentionMaxItems", maxItems);
+        }
+
+        return [limits.Count == 1 ? limits[0] : $"({string.Join(" OR ", limits)})"];
     }
 
     private static List<string> BuildIdSelectionConditions(

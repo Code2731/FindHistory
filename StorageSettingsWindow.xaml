@@ -23,7 +23,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="14" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="18" />
+            <RowDefinition Height="14" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="14" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="18" />
             <RowDefinition Height="Auto" />
@@ -191,7 +193,44 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="14" Background="{StaticResource SurfaceBrush}"
+        <Border x:Name="AutoRetentionCard" Grid.Row="14" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="16,13">
+            <StackPanel>
+                <TextBlock Text="{loc:Translate '자동 보존'}" FontSize="14" FontWeight="SemiBold" />
+                <CheckBox Content="{loc:Translate '자동 보존 사용'}" Margin="0,8,0,0"
+                          IsChecked="{Binding AutoRetentionEnabled, Mode=TwoWay}" />
+                <TextBlock Text="{loc:Translate '앱 실행 중 기준을 넘은 오래된 기록을 정리합니다. 설정을 바꾸면 즉시 한 번 적용하고 이후 주기적으로 확인합니다. Windows 최근 항목과 실제 파일은 삭제하지 않습니다.'}"
+                           Style="{StaticResource SecondaryText}" FontSize="11"
+                           TextWrapping="Wrap" Margin="0,6,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <TextBlock Text="{loc:Translate '보존 기간'}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ComboBox ItemsSource="{Binding AutoRetentionDayOptions}"
+                              SelectedValuePath="Value"
+                              DisplayMemberPath="Label"
+                              SelectedValue="{Binding AutoRetentionDays, Mode=TwoWay}"
+                              IsEnabled="{Binding AutoRetentionEnabled}" Width="130" />
+                    <TextBlock Text="{loc:Translate '최대 항목 수'}" VerticalAlignment="Center" Margin="18,0,10,0" />
+                    <ComboBox ItemsSource="{Binding AutoRetentionItemOptions}"
+                              SelectedValuePath="Value"
+                              DisplayMemberPath="Label"
+                              SelectedValue="{Binding AutoRetentionMaxItems, Mode=TwoWay}"
+                              IsEnabled="{Binding AutoRetentionEnabled}" Width="150" />
+                </StackPanel>
+                <TextBlock Text="{loc:Translate '기간은 로컬 날짜 기준 오늘을 포함한 최근 N일이며, 최대 항목 수는 마지막 기록이 최신인 항목부터 유지합니다. 기간 또는 개수 중 하나 이상을 설정해야 합니다.'}"
+                           Style="{StaticResource TertiaryText}" FontSize="11"
+                           TextWrapping="Wrap" Margin="0,8,0,0" />
+                <TextBlock Text="{loc:Translate '기준을 넘은 항목은 모든 열기 이력과 함께 자동으로 삭제되며 되돌릴 수 없습니다. 삭제한 항목은 재수집 차단 목록에 기록되어 원본이 그대로여도 다시 추가되지 않지만, 새로 열면 다시 기록됩니다. 백업이 있으면 복원할 수 있습니다.'}"
+                           Style="{StaticResource SecondaryText}" FontSize="11"
+                           TextWrapping="Wrap" Margin="0,6,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="{loc:Translate '지금 정리'}" Click="OnApplyRetentionClick"
+                            IsEnabled="{Binding AutoRetentionEnabled}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="16" Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <StackPanel>
@@ -210,7 +249,7 @@
             </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="16">
+        <StackPanel Grid.Row="18">
         <Border Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13" Margin="0,0,0,18">

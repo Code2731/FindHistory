@@ -113,6 +113,10 @@ public sealed record ApplicationFilterOption(string Label, string Value, bool No
 {
     public override string ToString() => Label;
 }
+public sealed record RetentionLimitOption(int Value, string Label)
+{
+    public override string ToString() => Label;
+}
 public sealed record FilterChip(string Key, string Label);
 
 public sealed record SearchSnapshot(

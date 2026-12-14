@@ -61,6 +61,26 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["앱 실행 중 하루에 한 번 백업합니다. 설정 변경은 1분 이내에 적용됩니다."] = "Back up once a day while the app is running. Settings apply within one minute.",
             ["DB별 보관 개수"] = "Backups per database",
             ["자동 백업만 정리합니다. 수동 백업과 복원 전 안전 사본은 유지합니다."] = "Only automatic backups are pruned. Manual backups and pre-restore safety copies are kept.",
+            ["자동 보존"] = "Automatic retention",
+            ["자동 보존 사용"] = "Enable automatic retention",
+            ["앱 실행 중 기준을 넘은 오래된 기록을 정리합니다. 설정을 바꾸면 즉시 한 번 적용하고 이후 주기적으로 확인합니다. Windows 최근 항목과 실제 파일은 삭제하지 않습니다."] =
+                "Removes old history that exceeds the configured limits while the app runs. Changes are applied once immediately and checked periodically afterward. Windows recent items and actual files are not deleted.",
+            ["보존 기간"] = "Retention period",
+            ["최대 항목 수"] = "Maximum items",
+            ["제한 없음"] = "No limit",
+            ["기간은 로컬 날짜 기준 오늘을 포함한 최근 N일이며, 최대 항목 수는 마지막 기록이 최신인 항목부터 유지합니다. 기간 또는 개수 중 하나 이상을 설정해야 합니다."] =
+                "The period keeps the last N local calendar days including today. The maximum item limit keeps the most recently seen items. Set at least one limit.",
+            ["기준을 넘은 항목은 모든 열기 이력과 함께 자동으로 삭제되며 되돌릴 수 없습니다. 삭제한 항목은 재수집 차단 목록에 기록되어 원본이 그대로여도 다시 추가되지 않지만, 새로 열면 다시 기록됩니다. 백업이 있으면 복원할 수 있습니다."] =
+                "Items beyond the limits are deleted automatically together with all open events and cannot be restored in the app. Deleted items are recorded in the re-collection guard, so unchanged sources are not re-added immediately; new opens are recorded again. A backup can be restored.",
+            ["지금 정리"] = "Apply now",
+            ["현재 자동 보존 기준으로 오래된 기록을 지금 정리합니다.\n기준을 넘은 항목은 모든 열기 이력과 함께 삭제되며 되돌릴 수 없습니다.\n\n계속할까요?"] =
+                "Apply the current automatic retention limits now?\nItems beyond the limits are deleted with all open events and cannot be restored.\n\nContinue?",
+            ["자동 보존을 사용하려면 보존 기간 또는 최대 항목 수 중 하나를 선택해야 합니다."] =
+                "Choose a retention period or a maximum item limit to enable automatic retention.",
+            ["자동 보존 설정을 저장했습니다."] = "Automatic retention settings saved.",
+            ["자동 보존 정책이 꺼져 있습니다."] = "Automatic retention is disabled.",
+            ["자동 보존 기준으로 오래된 기록을 정리하는 중…"] = "Applying automatic retention…",
+            ["정리할 오래된 기록이 없습니다."] = "No old history needs to be removed.",
             ["데이터베이스 위치를 이동하거나 기존 DB를 선택합니다"] = "Move the database or select an existing one",
             ["파일명이나 경로 검색 (예: *.mp4)"] = "Search file names or paths (for example, *.mp4)",
             ["조회할 날짜를 선택합니다"] = "Choose a date to view",

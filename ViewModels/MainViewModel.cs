@@ -18,6 +18,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly AutoStartService _autoStart;
     private readonly AppSettingsService _settings;
     private readonly AppLogService _log;
+    private readonly AutoRetentionService? _autoRetention;
     private CancellationTokenSource? _searchCancellation;
     private CancellationTokenSource? _activityCancellation;
     private long _loadSequence;
@@ -53,6 +54,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private IReadOnlyList<ApplicationFilterOption> _applicationOptions = [];
     private bool _applicationOptionsDirty = true;
     private IReadOnlyList<DateRangeOption> _dateRanges = BuildDateRanges();
+    private IReadOnlyList<RetentionLimitOption> _autoRetentionDayOptions = [];
+    private IReadOnlyList<RetentionLimitOption> _autoRetentionItemOptions = [];
     private IReadOnlyList<SavedSearch> _savedSearches;
     private SavedSearch? _selectedSavedSearch;
 
@@ -550,16 +553,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         RecentItemsMonitor monitor,
         AutoStartService autoStart,
         AppSettingsService settings,
-        AppLogService log)
+        AppLogService log,
+        AutoRetentionService? autoRetention = null)
     {
         _database = database;
         _monitor = monitor;
         _autoStart = autoStart;
         _settings = settings;
         _log = log;
+        _autoRetention = autoRetention;
         LocalizationManager.Instance.SetLanguage(_settings.Language);
         DateRanges = BuildDateRanges();
         ExistenceOptions = BuildExistenceOptions();
+        AutoRetentionDayOptions = BuildAutoRetentionDayOptions(_settings.AutoRetentionDays);
+        AutoRetentionItemOptions = BuildAutoRetentionItemOptions(_settings.AutoRetentionMaxItems);
         LocalizationManager.Instance.PropertyChanged += OnLanguageChanged;
         _selectedDateRange = DateRanges[0];
         _selectedExistence = ExistenceOptions[0];
@@ -664,6 +671,44 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         return option;
     }
 
+    private static IReadOnlyList<RetentionLimitOption> BuildAutoRetentionDayOptions(int selectedValue)
+    {
+        var options = new List<RetentionLimitOption>
+        {
+            new(0, LocalizationManager.Instance.Translate("제한 없음"))
+        };
+        foreach (var days in new[] { 7, 30, 90, 180, 365, 730 })
+        {
+            options.Add(new(days, LocalizationManager.Instance.Format(
+                "{0}일", "{0} days", days)));
+        }
+        if (selectedValue > 0 && options.All(option => option.Value != selectedValue))
+        {
+            options.Add(new(selectedValue, LocalizationManager.Instance.Format(
+                "{0}일", "{0} days", selectedValue)));
+        }
+        return options;
+    }
+
+    private static IReadOnlyList<RetentionLimitOption> BuildAutoRetentionItemOptions(int selectedValue)
+    {
+        var options = new List<RetentionLimitOption>
+        {
+            new(0, LocalizationManager.Instance.Translate("제한 없음"))
+        };
+        foreach (var items in new[] { 1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000 })
+        {
+            options.Add(new(items, LocalizationManager.Instance.Format(
+                "{0:N0}개", "{0:N0} items", items)));
+        }
+        if (selectedValue > 0 && options.All(option => option.Value != selectedValue))
+        {
+            options.Add(new(selectedValue, LocalizationManager.Instance.Format(
+                "{0:N0}개", "{0:N0} items", selectedValue)));
+        }
+        return options;
+    }
+
     private static IReadOnlyList<DateRangeOption> BuildDateRanges() =>
     [
         new(LocalizationManager.Instance.Translate("전체 기간")),
@@ -685,6 +730,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         DateRanges = BuildDateRanges();
         ExistenceOptions = BuildExistenceOptions();
         SourceOptions = BuildSourceOptions();
+        AutoRetentionDayOptions = BuildAutoRetentionDayOptions(_settings.AutoRetentionDays);
+        AutoRetentionItemOptions = BuildAutoRetentionItemOptions(_settings.AutoRetentionMaxItems);
         UpdateApplicationOptions(ApplicationOptions
             .Where(option => !string.IsNullOrWhiteSpace(option.Value))
             .Select(option => option.Value)
@@ -1036,6 +1083,156 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(AutoBackupRetention));
     }
 
+    public IReadOnlyList<RetentionLimitOption> AutoRetentionDayOptions
+    {
+        get => _autoRetentionDayOptions;
+        private set => SetField(ref _autoRetentionDayOptions, value);
+    }
+
+    public IReadOnlyList<RetentionLimitOption> AutoRetentionItemOptions
+    {
+        get => _autoRetentionItemOptions;
+        private set => SetField(ref _autoRetentionItemOptions, value);
+    }
+
+    public bool AutoRetentionEnabled
+    {
+        get => _settings.AutoRetentionEnabled;
+        set => SaveAutoRetentionSettings(value, AutoRetentionDays, AutoRetentionMaxItems);
+    }
+
+    public int AutoRetentionDays
+    {
+        get => _settings.AutoRetentionDays;
+        set => SaveAutoRetentionSettings(AutoRetentionEnabled, value, AutoRetentionMaxItems);
+    }
+
+    public int AutoRetentionMaxItems
+    {
+        get => _settings.AutoRetentionMaxItems;
+        set => SaveAutoRetentionSettings(AutoRetentionEnabled, AutoRetentionDays, value);
+    }
+
+    private void SaveAutoRetentionSettings(bool enabled, int days, int maxItems)
+    {
+        try
+        {
+            if (enabled && days == 0 && maxItems == 0)
+            {
+                if (!AutoRetentionEnabled)
+                {
+                    days = AppSettingsService.DefaultAutoRetentionDays;
+                }
+                else
+                {
+                    StatusText = LocalizationManager.Instance.Translate(
+                        "자동 보존을 사용하려면 보존 기간 또는 최대 항목 수 중 하나를 선택해야 합니다.");
+                    System.Windows.MessageBox.Show(StatusText,
+                        LocalizationManager.Instance.Translate("자동 보존"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    NotifyAutoRetentionProperties();
+                    return;
+                }
+            }
+
+            _settings.SetAutoRetention(enabled, days, maxItems);
+            StatusText = LocalizationManager.Instance.Translate("자동 보존 설정을 저장했습니다.");
+            if (enabled)
+            {
+                TriggerAutoRetentionCheck();
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Saving automatic retention settings failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "자동 보존 설정 저장 실패: {0}",
+                "Saving automatic retention settings failed: {0}", ex.Message);
+            System.Windows.MessageBox.Show(StatusText, LocalizationManager.Instance.Translate("설정"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        NotifyAutoRetentionProperties();
+    }
+
+    private void NotifyAutoRetentionProperties()
+    {
+        if (AutoRetentionDayOptions.All(option => option.Value != _settings.AutoRetentionDays))
+        {
+            AutoRetentionDayOptions = BuildAutoRetentionDayOptions(_settings.AutoRetentionDays);
+        }
+        if (AutoRetentionItemOptions.All(option => option.Value != _settings.AutoRetentionMaxItems))
+        {
+            AutoRetentionItemOptions = BuildAutoRetentionItemOptions(_settings.AutoRetentionMaxItems);
+        }
+        OnPropertyChanged(nameof(AutoRetentionEnabled));
+        OnPropertyChanged(nameof(AutoRetentionDays));
+        OnPropertyChanged(nameof(AutoRetentionMaxItems));
+    }
+
+    private void TriggerAutoRetentionCheck()
+    {
+        if (_autoRetention is null || _disposed)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _autoRetention.CheckAsync();
+            }
+            catch (Exception ex)
+            {
+                _log.Error("Automatic retention check after settings change failed.", ex);
+            }
+        });
+    }
+
+    public async Task<bool> ApplyAutoRetentionAsync()
+    {
+        if (_autoRetention is null)
+        {
+            StatusText = LocalizationManager.Instance.Translate("자동 보존 정책이 꺼져 있습니다.");
+            return false;
+        }
+
+        IsBusy = true;
+        StatusText = LocalizationManager.Instance.Translate(
+            "자동 보존 기준으로 오래된 기록을 정리하는 중…");
+        try
+        {
+            var result = await _autoRetention.CheckAsync();
+            if (result is null)
+            {
+                StatusText = LocalizationManager.Instance.Translate("자동 보존 정책이 꺼져 있습니다.");
+                return false;
+            }
+            if (result.DeletedItems == 0)
+            {
+                StatusText = LocalizationManager.Instance.Translate("정리할 오래된 기록이 없습니다.");
+                return true;
+            }
+
+            StatusText = LocalizationManager.Instance.Format(
+                "자동 보존 정책으로 기록 {0:N0}개와 열기 이력 {1:N0}개를 정리했습니다.",
+                "Automatic retention removed {0:N0} history items and {1:N0} open events.",
+                result.DeletedItems, result.DeletedEvents);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Applying automatic retention failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "자동 보존 정리 실패: {0}", "Automatic retention failed: {0}", ex.Message);
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public bool IsBusy
     {
         get => _isBusy;
@@ -1061,6 +1258,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _monitor.HistoryChanged += OnHistoryChanged;
         _monitor.MonitorError += OnMonitorError;
         _monitor.DiagnosticsChanged += OnDiagnosticsChanged;
+        if (_autoRetention is not null)
+        {
+            _autoRetention.HistoryPruned += OnHistoryPruned;
+        }
         IsBusy = true;
         try
         {
@@ -1880,6 +2081,22 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ScheduleActivityReload();
         }, "recent history refresh");
 
+    private void OnHistoryPruned(object? sender, HistoryDeletionResult result) =>
+        PostToUi(() =>
+        {
+            _applicationOptionsDirty = true;
+            ScheduleReload();
+            ScheduleActivityReload();
+            _ = RefreshStorageStatisticsAsync();
+            if (!IsBusy)
+            {
+                StatusText = LocalizationManager.Instance.Format(
+                    "자동 보존 정책으로 기록 {0:N0}개와 열기 이력 {1:N0}개를 정리했습니다.",
+                    "Automatic retention removed {0:N0} history items and {1:N0} open events.",
+                    result.DeletedItems, result.DeletedEvents);
+            }
+        }, "automatic retention refresh");
+
     public void NotifyExistenceChanged() =>
         PostToUi(ScheduleReload, "file existence refresh");
 
@@ -2079,6 +2296,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _monitor.HistoryChanged -= OnHistoryChanged;
         _monitor.MonitorError -= OnMonitorError;
         _monitor.DiagnosticsChanged -= OnDiagnosticsChanged;
+        if (_autoRetention is not null)
+        {
+            _autoRetention.HistoryPruned -= OnHistoryPruned;
+        }
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
         _activityCancellation?.Cancel();

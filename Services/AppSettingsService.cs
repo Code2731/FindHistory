@@ -8,6 +8,9 @@ public sealed class AppSettingsService
 {
     public const int MaxSavedSearches = 30;
     public const int MaxSavedSearchNameLength = 64;
+    public const int DefaultAutoRetentionDays = 365;
+    public const int MaxAutoRetentionDays = 3650;
+    public const int MaxAutoRetentionItems = 10_000_000;
     private static readonly JsonSerializerOptions SettingsJsonOptions = new()
     {
         WriteIndented = true,
@@ -161,6 +164,43 @@ public sealed class AppSettingsService
         _settings = updatedSettings;
     }
 
+    public bool AutoRetentionEnabled => GetAutoRetentionSettings().Enabled;
+    public int AutoRetentionDays => NormalizeAutoRetentionDays(_settings.AutoRetentionDays);
+    public int AutoRetentionMaxItems => NormalizeAutoRetentionItems(_settings.AutoRetentionMaxItems);
+
+    public (bool Enabled, int Days, int MaxItems) GetAutoRetentionSettings()
+    {
+        var settings = _settings;
+        var days = NormalizeAutoRetentionDays(settings.AutoRetentionDays);
+        var maxItems = NormalizeAutoRetentionItems(settings.AutoRetentionMaxItems);
+        return (settings.AutoRetentionEnabled && (days > 0 || maxItems > 0), days, maxItems);
+    }
+
+    public void SetAutoRetention(bool enabled, int days, int maxItems)
+    {
+        if (days is < 0 or > MaxAutoRetentionDays)
+            throw new ArgumentOutOfRangeException(nameof(days));
+        if (maxItems is < 0 or > MaxAutoRetentionItems)
+            throw new ArgumentOutOfRangeException(nameof(maxItems));
+        if (enabled && days == 0 && maxItems == 0)
+            throw new ArgumentException(
+                "자동 보존을 사용하려면 보존 기간 또는 최대 항목 수를 설정해야 합니다.");
+        var updatedSettings = _settings with
+        {
+            AutoRetentionEnabled = enabled,
+            AutoRetentionDays = days,
+            AutoRetentionMaxItems = maxItems
+        };
+        Save(updatedSettings);
+        _settings = updatedSettings;
+    }
+
+    private static int NormalizeAutoRetentionDays(int value) =>
+        Math.Clamp(value, 0, MaxAutoRetentionDays);
+
+    private static int NormalizeAutoRetentionItems(int value) =>
+        Math.Clamp(value, 0, MaxAutoRetentionItems);
+
     public void SetLanguage(string language)
     {
         var normalized = string.Equals(language, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "ko";
@@ -235,6 +275,8 @@ public sealed class AppSettingsService
             var folderGrouping = !projectGrouping && settings.FolderGroupingEnabled;
             var applicationGrouping = !projectGrouping && !folderGrouping &&
                                       settings.ApplicationGroupingEnabled;
+            var autoRetentionDays = NormalizeAutoRetentionDays(settings.AutoRetentionDays);
+            var autoRetentionMaxItems = NormalizeAutoRetentionItems(settings.AutoRetentionMaxItems);
             return settings with
             {
                 SavedSearches = settings.SavedSearches ?? [],
@@ -242,7 +284,11 @@ public sealed class AppSettingsService
                 Projects = NormalizeProjects(settings.Projects ?? []),
                 ProjectGroupingEnabled = projectGrouping,
                 FolderGroupingEnabled = folderGrouping,
-                ApplicationGroupingEnabled = applicationGrouping
+                ApplicationGroupingEnabled = applicationGrouping,
+                AutoRetentionEnabled = settings.AutoRetentionEnabled &&
+                                        (autoRetentionDays > 0 || autoRetentionMaxItems > 0),
+                AutoRetentionDays = autoRetentionDays,
+                AutoRetentionMaxItems = autoRetentionMaxItems
             };
         }
         catch (FileNotFoundException)
@@ -270,6 +316,9 @@ public sealed class AppSettingsService
         public string Language { get; init; } = "ko";
         public bool AutoBackupEnabled { get; init; }
         public int AutoBackupRetention { get; init; } = 7;
+        public bool AutoRetentionEnabled { get; init; }
+        public int AutoRetentionDays { get; init; }
+        public int AutoRetentionMaxItems { get; init; }
         public bool FolderGroupingEnabled { get; init; }
         public bool ProjectGroupingEnabled { get; init; }
         public bool ApplicationGroupingEnabled { get; init; }

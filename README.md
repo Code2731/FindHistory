@@ -41,6 +41,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU·편집기 최근 항목·앱 마지막 폴더·URI 기록)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
 - 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인
 - 선택한 항목 또는 현재 검색 조건에 맞는 기록을 확인 후 FindHistory DB에서 삭제 — Windows 최근 항목·Jump List·레지스트리와 실제 파일은 변경하지 않음
+- 선택적 자동 보존 — 보존 기간(로컬 날짜 기준 최근 N일)과 최대 항목 수(최근 기록 순) 중 하나 이상을 기준으로 오래된 기록을 자동 정리
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
@@ -173,6 +174,12 @@ URI 기록은 Jump List DestList의 HTTP(S) URI 대상만 수집합니다. 표�
 
 삭제한 대상 경로와 삭제 시각은 DB에 기록됩니다. 같은 경로의 원본 바로가기·수집원 시각이 삭제 시각과 같거나 더 오래되면 다음 실시간 감시나 전체 스캔에서도 다시 추가되지 않습니다. 삭제 시각보다 **새로운** 열기 기록이 확인되면 새 항목으로 다시 추가됩니다. 이 재수집 차단 정보는 다른 사용자 DB로 이동하거나 백업을 복원할 때도 함께 유지됩니다.
 
+### 자동 보존
+
+**데이터 저장소 → 자동 보존**에서 **자동 보존 사용**을 켜면 FindHistory DB의 오래된 기록을 자동으로 정리할 수 있습니다. 기본값은 꺼짐입니다. **보존 기간**은 로컬 날짜 기준 오늘을 포함한 최근 N일(7일·30일·90일·180일·365일·2년 또는 제한 없음)을 유지하며, **최대 항목 수**는 마지막 기록이 최신인 항목부터 지정한 개수(1,000~1,000,000개 또는 제한 없음)를 유지합니다. 기간과 개수를 모두 설정하면 **둘 중 하나라도 넘는 항목**을 정리합니다. 기간 또는 개수 중 하나 이상을 설정해야 하며, 제한 없이 사용을 켜면 기본 보존 기간 365일이 적용됩니다.
+
+설정을 켜거나 바꾸면 즉시 한 번 적용하고, 앱 실행 중에는 주기적으로 다시 확인합니다. 데이터 저장소 화면의 **지금 정리**로 같은 기준을 확인 후 즉시 실행할 수도 있습니다. 기준을 넘은 항목은 모든 열기 이력과 수집원별 관측 행을 포함해 항목 전체가 삭제되며, 삭제 시각과 대상 경로가 재수집 차단 목록에 기록됩니다. 따라서 원본 바로가기가 그대로여도 같은 항목이 곧바로 다시 수집되지 않지만, 삭제 시각보다 새로운 열기 기록이 확인되면 새 기록으로 다시 추가됩니다. 자동 정리 건수는 로컬 진단 로그에 개수만 기록하며 경로는 기록하지 않습니다. Windows 최근 항목·Jump List·레지스트리·실제 파일은 변경하지 않으며, 삭제한 기록은 앱 안에서 되돌릴 수 없고 백업이 있으면 **백업 복원**으로 되돌릴 수 있습니다.
+
 ### 다운로드
 
 [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` ZIP을 내려받아 압축을 풀고 `FindHistory.exe`를 실행하세요. 공식 ZIP은 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
@@ -252,7 +259,7 @@ FindHistory가 읽는 범위는 Windows의 다음 최근 항목 폴더입니다.
 
 ### 테스트와 성능
 
-DB 저장·검색·기록 삭제·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
+DB 저장·검색·기록 삭제·자동 보존·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
 
 히트맵 날짜 선택, 저장 검색 적용, 필터 칩 해제와 전체 초기화는 실제 WPF 디스패처와 화면 모델로 검증합니다. 테스트는 임시 DB·설정·감시 폴더를 사용합니다. 사용자 기록과 자동 실행 설정은 변경하지 않습니다.
 
@@ -338,6 +345,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Shows each item's collection source (Recent Items, Jump List, recent documents, Open/Save MRU, editor recent items, or last visited folder) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
 - Shows per-source counts, first/last observations, application, and link path in a details window
 - Deletes the selected item or records matching the current search conditions from the FindHistory database after confirmation, without changing Windows recent items, Jump Lists, the registry, or actual files
+- Opt-in automatic retention removes old records using a retention period (recent local calendar days) and/or a maximum item count (most recently seen first)
 - Shows Jump List application names in the Source column and CSV/JSON exports
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
@@ -456,6 +464,12 @@ Deleting under a date filter removes each matched item entirely, including all o
 
 The database records each deleted target path and deletion time. While the source shortcut or collection-source timestamp is equal to or older than the deletion time, live monitoring and full scans do not re-add the item. If a genuinely newer open is observed, the item is added again as a new record. This re-collection guard is kept when moving to another database or restoring a backup.
 
+### Automatic retention
+
+Enable **Use automatic retention** in **Data storage → Automatic retention** to remove old FindHistory database records automatically. This is off by default. **Retention period** keeps the latest N local calendar days including today (7 days, 30 days, 90 days, 180 days, 365 days, 2 years, or no limit). **Maximum items** keeps the most recently seen items up to the selected count (1,000–1,000,000, or no limit). When both limits are set, an item is removed if it exceeds either limit. At least one limit is required; enabling without a limit defaults to a 365-day period.
+
+Changes are applied once immediately and checked periodically while the app runs. **Apply now** in Data storage runs the current limits after confirmation. Each matched item is removed entirely, including all open events and per-source observation rows, and its path and deletion time are added to the re-collection guard. Unchanged sources are therefore not re-collected immediately, while a genuinely newer open is added again. Automatic pruning logs only counts, never paths. Windows recent items, Jump Lists, the registry, and actual files are not changed. Removed history cannot be restored inside the app, but a backup can be restored with **Restore Backup**.
+
 ### Download
 
 Download the `win-x64` ZIP attached to the latest release from [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest), extract it, and run `FindHistory.exe`. The official ZIP is self-contained, so no separate .NET runtime installation is required.
@@ -547,7 +561,7 @@ Grouping does not change search filters or export scope. Group counts describe t
 
 ### Tests and performance
 
-The smoke-test project covers storage, search, history deletion and re-collection suppression, migration, database move/switch, settings persistence, and live file watching.
+The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, migration, database move/switch, settings persistence, and live file watching.
 
 Heatmap date selection, saved-search application, individual filter removal, and filter reset are tested with the real WPF dispatcher and view model. Tests use temporary databases, settings, and Recent Items folders. They do not change your history or startup settings.
 

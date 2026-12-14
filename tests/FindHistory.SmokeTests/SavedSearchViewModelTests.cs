@@ -36,7 +36,8 @@ internal static class SavedSearchViewModelTests
         });
         var log = new AppLogService(Path.Combine(root, "logs"));
         await using var monitor = new RecentItemsMonitor(database, new ShortcutResolver(), recent, log, restored);
-        using var vm = new MainViewModel(database, monitor, new AutoStartService(), restored, log);
+        await using var retentionService = new AutoRetentionService(database, restored, log);
+        using var vm = new MainViewModel(database, monitor, new AutoStartService(), restored, log, retentionService);
         await vm.InitializeAsync();
         var expectedVersion = typeof(MainViewModel).Assembly
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
@@ -282,6 +283,30 @@ internal static class SavedSearchViewModelTests
         Check(!vm.HasActiveHistoryFilter && !vm.DeleteHistoryCommand.CanExecute(null),
             "항목 선택을 해제한 뒤 기록 삭제 명령이 비활성화되지 않았습니다.");
 
+        Check(!vm.AutoRetentionEnabled && vm.AutoRetentionDays == 0 && vm.AutoRetentionMaxItems == 0 &&
+              vm.AutoRetentionDayOptions.Any(option => option.Value == 0 && option.Label == "제한 없음") &&
+              vm.AutoRetentionItemOptions.Any(option => option.Value == 5_000 && option.Label.Contains("5,000")),
+            "자동 보존 기본 상태 또는 선택 목록이 올바르지 않습니다.");
+        vm.AutoRetentionEnabled = true;
+        Check(vm.AutoRetentionEnabled && vm.AutoRetentionDays == AppSettingsService.DefaultAutoRetentionDays &&
+              vm.AutoRetentionMaxItems == 0 &&
+              vm.AutoRetentionDayOptions.Any(option => option.Value == vm.AutoRetentionDays),
+            "자동 보존을 켤 때 기본 보존 기간이 적용되지 않았습니다.");
+        vm.AutoRetentionDays = 30;
+        vm.AutoRetentionMaxItems = 5_000;
+        var retentionReloaded = new AppSettingsService(Path.Combine(root, "settings.json"));
+        Check(vm.AutoRetentionEnabled && vm.AutoRetentionDays == 30 && vm.AutoRetentionMaxItems == 5_000 &&
+              retentionReloaded.AutoRetentionEnabled && retentionReloaded.AutoRetentionDays == 30 &&
+              retentionReloaded.AutoRetentionMaxItems == 5_000,
+            "자동 보존 설정 변경이 저장되지 않았습니다.");
+        vm.AutoRetentionEnabled = false;
+        Check(!vm.AutoRetentionEnabled && vm.AutoRetentionDays == 30 && vm.AutoRetentionMaxItems == 5_000,
+            "자동 보존을 끄면 기존 기간·개수 선택이 유지되지 않았습니다.");
+        vm.AutoRetentionDays = 0;
+        vm.AutoRetentionMaxItems = 0;
+        Check(!vm.AutoRetentionEnabled && vm.AutoRetentionDays == 0 && vm.AutoRetentionMaxItems == 0,
+            "꺼진 자동 보존의 제한을 제한 없음으로 되돌리지 못했습니다.");
+
         LocalizationManager.Instance.SetLanguage("en");
         try
         {
@@ -300,6 +325,10 @@ internal static class SavedSearchViewModelTests
             Check(vm.FilterChips.Single(chip => chip.Key == "application").Label.StartsWith(
                       "Application: ", StringComparison.Ordinal),
                 "영어 앱 필터 칩이 번역되지 않았습니다.");
+            Check(vm.AutoRetentionDayOptions.Single(option => option.Value == 0).Label == "No limit" &&
+                  vm.AutoRetentionDayOptions.Single(option => option.Value == 7).Label == "7 days" &&
+                  vm.AutoRetentionItemOptions.Single(option => option.Value == 5_000).Label == "5,000 items",
+                "영어 자동 보존 선택 목록이 번역되지 않았습니다.");
         }
         finally
         {
@@ -307,6 +336,34 @@ internal static class SavedSearchViewModelTests
             vm.ClearFiltersCommand.Execute(null);
             await WaitUntilAsync(() => vm.FilterChips.Count == 0);
         }
+        Check(vm.AutoRetentionDayOptions.Single(option => option.Value == 0).Label == "제한 없음" &&
+              vm.AutoRetentionDayOptions.Single(option => option.Value == 7).Label == "7일",
+            "한국어 자동 보존 선택 목록이 복원되지 않았습니다.");
+
+        await WaitUntilAsync(() => vm.Items.Count == 4);
+        await database.UpsertAsync(new RecentItemCandidate(
+            Path.Combine(root, "retention-old.txt"), "retention-old.txt", "TXT", "파일",
+            Path.Combine(root, "retention-old.lnk"),
+            new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero), true));
+        vm.SearchText = "retention-old";
+        await WaitUntilAsync(() => vm.Items.Count == 1 && vm.Items[0].DisplayName == "retention-old.txt");
+        vm.AutoRetentionEnabled = true;
+        await WaitUntilAsync(() => vm.Items.Count == 0);
+        Check((await database.SearchAsync("retention-old", null)).Count == 0 &&
+              vm.AutoRetentionEnabled && vm.AutoRetentionDays == AppSettingsService.DefaultAutoRetentionDays &&
+              restored.AutoRetentionEnabled,
+            "설정 변경으로 자동 보존이 실행된 뒤 기록 정리·설정 상태가 올바르지 않습니다.");
+        vm.SearchText = string.Empty;
+        await WaitUntilAsync(() => vm.Items.Count == 4);
+        Check(await vm.ApplyAutoRetentionAsync() && vm.StatusText == "정리할 오래된 기록이 없습니다." &&
+              vm.Items.Count == 4,
+            "수동 자동 보존 정리가 빈 결과를 올바르게 보고하거나 최근 기록을 삭제했습니다.");
+        vm.AutoRetentionEnabled = false;
+        vm.AutoRetentionDays = 0;
+        vm.AutoRetentionMaxItems = 0;
+        Check(!restored.AutoRetentionEnabled && restored.AutoRetentionDays == 0 &&
+              restored.AutoRetentionMaxItems == 0,
+            "자동 보존 통합 테스트 정리가 설정을 되돌리지 않았습니다.");
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

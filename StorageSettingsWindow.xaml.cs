@@ -321,6 +321,31 @@ public partial class StorageSettingsWindow : Window
         finally { IsEnabled = true; }
     }
 
+    private async void OnApplyRetentionClick(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            this,
+            T("현재 자동 보존 기준으로 오래된 기록을 지금 정리합니다.\n" +
+              "기준을 넘은 항목은 모든 열기 이력과 함께 삭제되며 되돌릴 수 없습니다.\n\n계속할까요?"),
+            T("자동 보존"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        IsEnabled = false;
+        try
+        {
+            var succeeded = await _viewModel.ApplyAutoRetentionAsync();
+            System.Windows.MessageBox.Show(this, _viewModel.StatusText, T("자동 보존"),
+                MessageBoxButton.OK, succeeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
     private void OnOpenAutoBackupFolderClick(object sender, RoutedEventArgs e)
     {
         try
@@ -344,6 +369,13 @@ public partial class StorageSettingsWindow : Window
     {
         UpdateLayout();
         SettingsScrollViewer.ScrollToBottom();
+        UpdateLayout();
+    }
+
+    internal void PrepareAutoRetentionScreenshot()
+    {
+        UpdateLayout();
+        AutoRetentionCard.BringIntoView();
         UpdateLayout();
     }
 }

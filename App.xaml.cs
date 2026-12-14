@@ -14,6 +14,7 @@ public partial class App : System.Windows.Application
     private RecentDatabase? _database;
     private RecentItemsMonitor? _monitor;
     private AutoBackupService? _autoBackup;
+    private AutoRetentionService? _autoRetention;
     private FileExistenceMonitor? _existenceMonitor;
     private MainViewModel? _viewModel;
     private MainWindow? _window;
@@ -73,8 +74,9 @@ public partial class App : System.Windows.Application
             await _database.InitializeAsync();
 
             _monitor = new RecentItemsMonitor(_database, new ShortcutResolver(), log: _log, settings: settings);
+            _autoRetention = new AutoRetentionService(_database, settings, _log);
             _viewModel = new MainViewModel(
-                _database, _monitor, new AutoStartService(), settings, _log);
+                _database, _monitor, new AutoStartService(), settings, _log, _autoRetention);
             _viewModel.PropertyChanged += OnRecordingPropertyChanged;
             _window = new MainWindow(_viewModel);
             _window.Closing += OnWindowClosing;
@@ -117,6 +119,7 @@ public partial class App : System.Windows.Application
             {
                 _autoBackup = new AutoBackupService(_database, settings, _log);
                 _autoBackup.Start();
+                _autoRetention?.Start();
                 _existenceMonitor = new FileExistenceMonitor(_database, _log);
                 _existenceMonitor.HistoryChanged += OnExistenceChanged;
                 _existenceMonitor.Start();
@@ -139,7 +142,9 @@ public partial class App : System.Windows.Application
             {
                 var settingsWindow = new StorageSettingsWindow(_viewModel);
                 settingsWindow.Show();
-                if (e.Args.Contains("--scroll-settings-bottom", StringComparer.OrdinalIgnoreCase))
+                if (e.Args.Contains("--scroll-settings-auto-retention", StringComparer.OrdinalIgnoreCase))
+                    settingsWindow.PrepareAutoRetentionScreenshot();
+                else if (e.Args.Contains("--scroll-settings-bottom", StringComparer.OrdinalIgnoreCase))
                     settingsWindow.PrepareBottomScreenshot();
                 settingsWindow.UpdateLayout();
                 await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -420,6 +425,12 @@ public partial class App : System.Windows.Application
                 try { await _autoBackup.DisposeAsync(); }
                 catch (Exception ex) { _log.Error("Stopping automatic backup failed.", ex); }
                 _autoBackup = null;
+            }
+            if (_autoRetention is not null)
+            {
+                try { await _autoRetention.DisposeAsync(); }
+                catch (Exception ex) { _log.Error("Stopping automatic retention failed.", ex); }
+                _autoRetention = null;
             }
             LocalizationManager.Instance.PropertyChanged -= OnLanguageChanged;
             if (_trayIcon is not null)
