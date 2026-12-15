@@ -13,6 +13,7 @@ namespace FindHistory.ViewModels;
 
 public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
+    public const int ResultsPageSize = 500;
     private readonly RecentDatabase _database;
     private readonly RecentItemsMonitor _monitor;
     private readonly AutoStartService _autoStart;
@@ -40,6 +41,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _disposed;
     private IReadOnlyList<RecentItem> _items = [];
     private ICollectionView? _resultsView;
+    private readonly List<SearchPageCursor?> _pageCursors = [null];
+    private int _currentPage = 1;
+    private long _totalMatches;
+    private bool _hasNextPage;
+    private SearchPageCursor? _nextPageCursor;
     private IReadOnlyList<ActivityWeek> _activityWeeks = [];
     private string _activityPeriodText = "최근 활동 준비 중";
     private string _activitySummaryText = string.Empty;
@@ -108,7 +114,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ClearSavedSearchSelection();
                 OnPropertyChanged(nameof(FilterChips));
                 RaiseHistoryDeletionScopeChanged();
-                ScheduleReload();
+                ScheduleReload(resetPage: true);
             }
         }
     }
@@ -123,7 +129,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ClearSavedSearchSelection();
                 OnPropertyChanged(nameof(FilterChips));
                 RaiseHistoryDeletionScopeChanged();
-                ScheduleReload();
+                ScheduleReload(resetPage: true);
             }
         }
     }
@@ -138,7 +144,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ClearSavedSearchSelection();
                 OnPropertyChanged(nameof(FilterChips));
                 RaiseHistoryDeletionScopeChanged();
-                ScheduleReload();
+                ScheduleReload(resetPage: true);
             }
         }
     }
@@ -159,7 +165,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ClearSavedSearchSelection();
                 OnPropertyChanged(nameof(FilterChips));
                 RaiseHistoryDeletionScopeChanged();
-                ScheduleReload();
+                ScheduleReload(resetPage: true);
             }
         }
     }
@@ -180,7 +186,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ClearSavedSearchSelection();
                 OnPropertyChanged(nameof(FilterChips));
                 RaiseHistoryDeletionScopeChanged();
-                ScheduleReload();
+                ScheduleReload(resetPage: true);
             }
         }
     }
@@ -270,7 +276,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             RaiseHistoryDeletionScopeChanged();
         if (dateChanged || rangeChanged) UpdateActivitySelection();
         if (searchChanged || extensionChanged || existenceChanged || sourceChanged || applicationChanged ||
-            folderChanged || rangeChanged || (dateChanged && range.IsSpecificDate)) ScheduleReload();
+            folderChanged || rangeChanged || (dateChanged && range.IsSpecificDate))
+            ScheduleReload(resetPage: true);
     }
 
     public bool HasActiveHistoryFilter =>
@@ -406,6 +413,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public ICollectionView ResultsView => _resultsView ??= CreateResultsView();
+
+    public int CurrentPage => _currentPage;
+    public long TotalMatches => _totalMatches;
+    public long TotalPages => Math.Max(1, (_totalMatches + ResultsPageSize - 1) / ResultsPageSize);
+    public bool HasPagination => _totalMatches > ResultsPageSize;
+    public bool HasPreviousPage => _currentPage > 1;
+    public bool HasNextPage => _hasNextPage;
+    public string PageText => LocalizationManager.Instance.Format(
+        "{0:N0} / {1:N0} 페이지", "Page {0:N0} of {1:N0}", _currentPage, TotalPages);
 
     private ICollectionView CreateResultsView()
     {
@@ -593,6 +609,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty, () => SearchText.Length > 0);
         SelectActivityDateCommand = new RelayCommand<ActivityDay>(SelectActivityDate,
             day => day.CanSelect);
+        PreviousPageCommand = new AsyncCommand(GoToPreviousPageAsync, OnCommandError,
+            () => !IsBusy && HasPreviousPage);
+        NextPageCommand = new AsyncCommand(GoToNextPageAsync, OnCommandError,
+            () => !IsBusy && HasNextPage);
     }
 
     private static IReadOnlyList<ExistenceOption> BuildExistenceOptions() =>
@@ -756,6 +776,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RecordingToggleText));
         OnPropertyChanged(nameof(StorageStatisticsText));
         OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
+        OnPropertyChanged(nameof(PageText));
         if (_initialized)
         {
             ScheduleReload();
@@ -767,6 +788,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public AsyncCommand RefreshCommand { get; }
     public AsyncCommand ToggleRecordingCommand { get; }
+    public AsyncCommand PreviousPageCommand { get; }
+    public AsyncCommand NextPageCommand { get; }
 
     private void OnCommandError(Exception exception)
     {
@@ -789,7 +812,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ClearSearchCommand.RaiseCanExecuteChanged();
                 ClearSavedSearchSelection();
                 RaiseHistoryDeletionScopeChanged();
-                ScheduleReload();
+                ScheduleReload(resetPage: true);
             }
         }
     }
@@ -805,7 +828,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(FilterChips));
                 ClearSavedSearchSelection();
                 UpdateActivitySelection();
-                ScheduleReload();
+                ScheduleReload(resetPage: true);
             }
         }
     }
@@ -825,7 +848,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 UpdateActivitySelection();
                 if (IsSpecificDateSelected)
                 {
-                    ScheduleReload();
+                    ScheduleReload(resetPage: true);
                 }
             }
         }
@@ -1316,6 +1339,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 RefreshCommand.RaiseCanExecuteChanged();
                 ToggleRecordingCommand.RaiseCanExecuteChanged();
                 DeleteHistoryCommand.RaiseCanExecuteChanged();
+                PreviousPageCommand?.RaiseCanExecuteChanged();
+                NextPageCommand?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -1363,6 +1388,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             NotifyDatabaseLocationChanged();
             try
             {
+                ResetSearchPage();
                 await LoadAsync(CancellationToken.None);
                 await LoadActivityAsync(CancellationToken.None);
             }
@@ -1431,6 +1457,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var safetyPath = await _database.RestoreFromAsync(backupPath);
             await ReloadDeletionTombstonesAfterDatabaseChangeAsync();
+            ResetSearchPage();
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
             await RefreshStorageStatisticsAsync();
@@ -1546,6 +1573,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             await _monitor.ReloadDeletionTombstonesAsync();
             _applicationOptionsDirty = true;
+            ResetSearchPage();
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
             await RefreshStorageStatisticsAsync();
@@ -1622,6 +1650,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _settings.SetDatabasePath(_database.DatabasePath);
             NotifyDatabaseLocationChanged();
             await ReloadDeletionTombstonesAfterDatabaseChangeAsync();
+            ResetSearchPage();
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
             StatusText = "선택한 데이터베이스를 사용합니다.";
@@ -1869,6 +1898,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var captured = await _monitor.ScanAsync(notifyChanges: false);
             _applicationOptionsDirty = true;
+            ResetSearchPage();
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
             StatusText = IsRecordingPaused
@@ -1886,13 +1916,93 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private void ScheduleReload()
+    private void ResetSearchPage()
+    {
+        var changed = _pageCursors.Count != 1 || _pageCursors[0] is not null ||
+                      _currentPage != 1 || _totalMatches != 0 || _hasNextPage ||
+                      _nextPageCursor is not null;
+        _pageCursors.Clear();
+        _pageCursors.Add(null);
+        _currentPage = 1;
+        _totalMatches = 0;
+        _hasNextPage = false;
+        _nextPageCursor = null;
+        if (changed)
+        {
+            RaisePaginationPropertiesChanged();
+        }
+    }
+
+    private void RaisePaginationPropertiesChanged()
+    {
+        OnPropertyChanged(nameof(CurrentPage));
+        OnPropertyChanged(nameof(TotalMatches));
+        OnPropertyChanged(nameof(TotalPages));
+        OnPropertyChanged(nameof(HasPagination));
+        OnPropertyChanged(nameof(HasPreviousPage));
+        OnPropertyChanged(nameof(HasNextPage));
+        OnPropertyChanged(nameof(PageText));
+        PreviousPageCommand?.RaiseCanExecuteChanged();
+        NextPageCommand?.RaiseCanExecuteChanged();
+    }
+
+    private async Task GoToNextPageAsync()
+    {
+        if (IsBusy || !HasNextPage || _nextPageCursor is null)
+        {
+            return;
+        }
+
+        var cursors = new List<SearchPageCursor?>(_pageCursors) { _nextPageCursor };
+        IsBusy = true;
+        StatusText = LocalizationManager.Instance.Translate("다음 페이지를 불러오는 중…");
+        try
+        {
+            await LoadAsync(CancellationToken.None, cursorsOverride: cursors);
+            StatusText = PageText;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task GoToPreviousPageAsync()
+    {
+        if (IsBusy || !HasPreviousPage)
+        {
+            return;
+        }
+
+        var cursors = _pageCursors.Take(_pageCursors.Count - 1).ToList();
+        if (cursors.Count == 0)
+        {
+            cursors.Add(null);
+        }
+        IsBusy = true;
+        StatusText = LocalizationManager.Instance.Translate("이전 페이지를 불러오는 중…");
+        try
+        {
+            await LoadAsync(CancellationToken.None, cursorsOverride: cursors);
+            StatusText = PageText;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private void ScheduleReload(bool resetPage = false)
     {
         if (_disposed)
         {
             return;
         }
 
+        if (resetPage)
+        {
+            ResetSearchPage();
+        }
         Interlocked.Increment(ref _loadSequence);
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
@@ -2044,7 +2154,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ClearSavedSearchSelection();
             OnPropertyChanged(nameof(FilterChips));
             UpdateActivitySelection();
-            ScheduleReload();
+            ScheduleReload(resetPage: true);
         }
         StatusText = $"{day.Date:yyyy-MM-dd}에 열었던 파일을 표시합니다.";
     }
@@ -2066,7 +2176,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task LoadAsync(
         CancellationToken cancellationToken,
-        long? requestStartedTimestamp = null)
+        long? requestStartedTimestamp = null,
+        IReadOnlyList<SearchPageCursor?>? cursorsOverride = null)
     {
         var loadStartedTimestamp = Stopwatch.GetTimestamp();
         var sequence = Interlocked.Increment(ref _loadSequence);
@@ -2080,8 +2191,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var searchText = SearchText;
         var dateRange = BuildSelectedDateRange();
         var filters = BuildCurrentFilters();
-        var snapshot = await Task.Run(
-            () => _database.SearchWithStatsAsync(searchText, dateRange, cancellationToken: cancellationToken, filters: filters),
+        var cursors = cursorsOverride is null
+            ? new List<SearchPageCursor?>(_pageCursors)
+            : cursorsOverride.ToList();
+        if (cursors.Count == 0)
+        {
+            cursors.Add(null);
+        }
+        var requestedPage = cursors.Count;
+        var page = await Task.Run(
+            () => _database.SearchPageAsync(searchText, dateRange, ResultsPageSize,
+                cursors[^1], cancellationToken, filters),
             cancellationToken);
 
         if (sequence != Volatile.Read(ref _loadSequence))
@@ -2089,8 +2209,34 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        // ItemsSource 자체를 한 번 교체해 1,000개 행에서 발생하던 개별 CollectionChanged를 제거한다.
-        Items = snapshot.Items;
+        if (page.Items.Count == 0 && requestedPage > 1)
+        {
+            if (page.TotalMatches > 0)
+            {
+                var lastPage = (int)Math.Min(requestedPage - 1,
+                    Math.Max(1, (page.TotalMatches + ResultsPageSize - 1) / ResultsPageSize));
+                var fallback = cursors.Take(lastPage).ToList();
+                if (fallback.Count == 0)
+                {
+                    fallback.Add(null);
+                }
+                await LoadAsync(cancellationToken, requestStartedTimestamp ?? loadStartedTimestamp, fallback);
+                return;
+            }
+
+            await LoadAsync(cancellationToken, requestStartedTimestamp ?? loadStartedTimestamp, [null]);
+            return;
+        }
+
+        _pageCursors.Clear();
+        _pageCursors.AddRange(cursors);
+        _currentPage = requestedPage;
+        _totalMatches = page.TotalMatches;
+        _hasNextPage = page.HasNext;
+        _nextPageCursor = page.NextCursor;
+
+        // ItemsSource 자체를 한 번 교체해 페이지 행에서 발생하던 개별 CollectionChanged를 제거한다.
+        Items = page.Items;
 
         if (selectedId is { } id)
         {
@@ -2104,19 +2250,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             SummaryText = LocalizationManager.Instance.Format(
                 "{0:N0}개 결과  ·  {1:N0}개 항목  ·  누적 {2:N0}회",
                 "{0:N0} results  ·  {1:N0} items  ·  {2:N0} total opens",
-                snapshot.Items.Count, snapshot.Stats.UniqueItems, snapshot.Stats.TotalOpenCount);
+                page.TotalMatches, page.Stats.UniqueItems, page.Stats.TotalOpenCount);
         }
         else
         {
-            var rangeOpenCount = snapshot.Items.Sum(item => item.OpenCount);
-            var estimatedText = snapshot.Items.Any(item => item.IsEstimatedHistory)
+            var estimatedText = page.ContainsEstimated
                 ? "  ·  " + LocalizationManager.Instance.Translate("이전 기록 일부 추정")
                 : string.Empty;
             SummaryText = LocalizationManager.Instance.Format(
                               "{0:N0}개 결과  ·  {1} {2:N0}회",
                               "{0:N0} results  ·  {1} {2:N0} opens",
-                              snapshot.Items.Count, dateRange.Label, rangeOpenCount) + estimatedText;
+                              page.TotalMatches, dateRange.Label, page.TotalRangeOpenCount) + estimatedText;
         }
+        RaisePaginationPropertiesChanged();
     }
 
     private HistoryFilters BuildCurrentFilters() =>
@@ -2174,7 +2320,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }, "automatic retention refresh");
 
     public void NotifyExistenceChanged() =>
-        PostToUi(ScheduleReload, "file existence refresh");
+        PostToUi(() => ScheduleReload(), "file existence refresh");
 
     private void OnMonitorError(object? sender, string message)
     {

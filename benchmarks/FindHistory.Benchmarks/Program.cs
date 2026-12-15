@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using FindHistory.Models;
 using FindHistory.Services;
 using Microsoft.Data.Sqlite;
@@ -300,6 +301,12 @@ static async Task RunSearchScaleAsync(string root, int count)
     Console.WriteLine($"DATASET {count:N0} | seed {seedTime.TotalSeconds:N2} s | DB {FormatBytes(sizeBytes)}");
     await PrintMeasurementAsync("latest 1000", () => database.SearchAsync(string.Empty, null));
     await PrintSnapshotMeasurementAsync("UI latest 1000", () => database.SearchWithStatsAsync(string.Empty, null));
+    await PrintPageMeasurementAsync("page latest 500", () => database.SearchPageAsync(string.Empty, null));
+    var deepCursor = await ReadPageCursorAsync(path, count / 2);
+    await PrintPageMeasurementAsync("page deep 500", () =>
+        database.SearchPageAsync(string.Empty, null, 500, deepCursor));
+    await PrintPageMeasurementAsync("page ext pdf", () => database.SearchPageAsync("*.pdf", null));
+    await PrintPageMeasurementAsync("page rare", () => database.SearchPageAsync(targetToken, null));
     await PrintMeasurementAsync("unique filename", () => database.SearchAsync(targetToken, null));
     await PrintMeasurementAsync("path + extension", () => database.SearchAsync("Project041 PDF", null));
     await PrintMeasurementAsync("extension glob", () => database.SearchAsync("*.pdf", null));
@@ -447,6 +454,58 @@ static async Task PrintMeasurementAsync(string name, Func<Task<IReadOnlyList<Rec
     Console.WriteLine($"  {name,-18} | median {timings[iterations / 2],8:N2} ms | " +
                       $"max {timings[^1],8:N2} ms | {resultCount,4:N0} rows | " +
                       $"alloc {FormatBytes(allocated / iterations)}/op");
+}
+
+static async Task<SearchPageCursor> ReadPageCursorAsync(string databasePath, int offset)
+{
+    var connectionString = new SqliteConnectionStringBuilder
+    {
+        DataSource = databasePath,
+        Mode = SqliteOpenMode.ReadOnly,
+        Pooling = false
+    }.ToString();
+    await using var connection = new SqliteConnection(connectionString);
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = """
+        SELECT last_seen_utc, id
+        FROM recent_items
+        ORDER BY last_seen_utc DESC, id ASC
+        LIMIT 1 OFFSET $offset;
+        """;
+    command.Parameters.AddWithValue("$offset", offset);
+    await using var reader = await command.ExecuteReaderAsync();
+    if (!await reader.ReadAsync())
+    {
+        throw new InvalidOperationException("Cursor offset is out of range.");
+    }
+    return new SearchPageCursor(
+        DateTimeOffset.Parse(reader.GetString(0), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+        reader.GetInt64(1));
+}
+
+static async Task PrintPageMeasurementAsync(string name, Func<Task<SearchPage>> action)
+{
+    await action();
+    const int iterations = 7;
+    var timings = new double[iterations];
+    var resultCount = 0;
+    long totalMatches = 0;
+    var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+    for (var index = 0; index < iterations; index++)
+    {
+        var started = Stopwatch.StartNew();
+        var page = await action();
+        started.Stop();
+        timings[index] = started.Elapsed.TotalMilliseconds;
+        resultCount = page.Items.Count;
+        totalMatches = page.TotalMatches;
+    }
+    var allocated = GC.GetTotalAllocatedBytes(precise: true) - allocatedBefore;
+    Array.Sort(timings);
+    Console.WriteLine($"  {name,-18} | median {timings[iterations / 2],8:N2} ms | " +
+                      $"max {timings[^1],8:N2} ms | {resultCount,4:N0} rows | " +
+                      $"total {totalMatches,9:N0} | alloc {FormatBytes(allocated / iterations)}/op");
 }
 
 static async Task PrintSnapshotMeasurementAsync(string name, Func<Task<SearchSnapshot>> action)

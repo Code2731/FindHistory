@@ -3920,6 +3920,103 @@ try
         }
     }
 
+    {
+        var pagingRoot = Path.Combine(testRoot, "search-paging");
+        Directory.CreateDirectory(pagingRoot);
+        var pagingDbPath = Path.Combine(pagingRoot, "findhistory.db");
+        var pagingBase = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        RecentItemCandidate PageCandidate(string name, DateTimeOffset time, string extension = "TXT",
+            CollectionSource source = CollectionSource.Recent, RecordConfidence confidence = RecordConfidence.Exact) =>
+            new(Path.Combine(pagingRoot, name), name, extension, "파일",
+                Path.Combine(pagingRoot, name + ".lnk"), time, true, source, confidence);
+        await using (var pagingDatabase = new RecentDatabase(pagingDbPath))
+        {
+            await pagingDatabase.InitializeAsync();
+            await pagingDatabase.UpsertManyAsync(
+            [
+                PageCandidate("page-a.txt", pagingBase.AddMinutes(6)),
+                PageCandidate("page-b.txt", pagingBase.AddMinutes(5)),
+                PageCandidate("page-c.pdf", pagingBase.AddMinutes(4), "PDF"),
+                PageCandidate("page-d.txt", pagingBase.AddMinutes(3)),
+                PageCandidate("page-e.txt", pagingBase.AddMinutes(3)),
+                PageCandidate("page-f.pdf", pagingBase.AddMinutes(2), "PDF"),
+                PageCandidate("page-g.txt", pagingBase.AddMinutes(1))
+            ]);
+            await AssertThrowsAsync(
+                () => pagingDatabase.SearchPageAsync(string.Empty, null, pageSize: 0),
+                "0 페이지 크기를 거부하지 않았습니다.");
+            await AssertThrowsAsync(
+                () => pagingDatabase.SearchPageAsync(string.Empty, null, pageSize: 5001),
+                "최대 페이지 크기를 넘는 값을 거부하지 않았습니다.");
+
+            var firstPage = await pagingDatabase.SearchPageAsync(string.Empty, null, pageSize: 3);
+            Assert(firstPage is { TotalMatches: 7, HasNext: true } &&
+                   firstPage.Items.Select(item => item.DisplayName)
+                       .SequenceEqual(["page-a.txt", "page-b.txt", "page-c.pdf"]) &&
+                   firstPage.NextCursor is { } firstCursor &&
+                   firstCursor.Id == firstPage.Items[^1].Id &&
+                   firstCursor.LastSeen == firstPage.Items[^1].LastSeen,
+                "첫 검색 페이지의 정렬·전체 수·다음 커서가 올바르지 않습니다.");
+            var secondPage = await pagingDatabase.SearchPageAsync(string.Empty, null, 3, firstPage.NextCursor);
+            Assert(secondPage is { TotalMatches: 7, HasNext: true } &&
+                   secondPage.Items.Select(item => item.DisplayName)
+                       .SequenceEqual(["page-d.txt", "page-e.txt", "page-f.pdf"]),
+                "동률 시각 항목을 포함한 두 번째 페이지 순서가 올바르지 않습니다.");
+            var thirdPage = await pagingDatabase.SearchPageAsync(string.Empty, null, 3, secondPage.NextCursor);
+            Assert(thirdPage is { TotalMatches: 7, HasNext: false, NextCursor: null } &&
+                   thirdPage.Items.Select(item => item.DisplayName).SequenceEqual(["page-g.txt"]),
+                "마지막 검색 페이지의 다음 페이지 여부가 올바르지 않습니다.");
+            var beyondPage = await pagingDatabase.SearchPageAsync(string.Empty, null, 3, thirdPage.NextCursor ??
+                new SearchPageCursor(thirdPage.Items[0].LastSeen, thirdPage.Items[0].Id));
+            Assert(beyondPage.Items.Count == 0 && beyondPage.TotalMatches == 7 && !beyondPage.HasNext,
+                "마지막 커서 이후 페이지가 빈 결과로 처리되지 않았습니다.");
+
+            var filteredPage = await pagingDatabase.SearchPageAsync(string.Empty, null, 2,
+                filters: new HistoryFilters(Extension: "pdf"));
+            Assert(filteredPage.TotalMatches == 2 && filteredPage.Items.Count == 2 && !filteredPage.HasNext &&
+                   filteredPage.Items.All(item => item.Extension == "PDF"),
+                "필터 검색 페이지의 전체 일치 수가 올바르지 않습니다.");
+            var missingPage = await pagingDatabase.SearchPageAsync("page-definitely-missing", null, 2);
+            Assert(missingPage.TotalMatches == 0 && missingPage.Items.Count == 0 &&
+                   !missingPage.HasNext && missingPage.NextCursor is null,
+                "결과 없는 검색 페이지의 전체 수·커서가 올바르지 않습니다.");
+
+            await pagingDatabase.UpsertAsync(PageCandidate("page-new.txt", pagingBase.AddMinutes(10)));
+            var pageAfterInsert = await pagingDatabase.SearchPageAsync(string.Empty, null, 3, firstPage.NextCursor);
+            Assert(pageAfterInsert.TotalMatches == 8 && pageAfterInsert.HasNext &&
+                   pageAfterInsert.Items.Select(item => item.DisplayName)
+                       .SequenceEqual(["page-d.txt", "page-e.txt", "page-f.pdf"]),
+                "페이지 사이 새 항목 추가가 기존 커서 페이지를 중복·누락시켰습니다.");
+            await AssertFtsIntegrityAsync(pagingDbPath);
+        }
+
+        var rangePagingPath = Path.Combine(pagingRoot, "range", "findhistory.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(rangePagingPath)!);
+        await using (var rangePagingDatabase = new RecentDatabase(rangePagingPath))
+        {
+            await rangePagingDatabase.InitializeAsync();
+            var rangeStart = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+            var rangeEnd = rangeStart.AddDays(1);
+            await rangePagingDatabase.UpsertAsync(PageCandidate("range-a.txt", rangeStart.AddHours(1)));
+            await rangePagingDatabase.UpsertAsync(PageCandidate("range-a.txt", rangeStart.AddHours(5),
+                source: CollectionSource.JumpList, confidence: RecordConfidence.Estimated));
+            await rangePagingDatabase.UpsertAsync(PageCandidate("range-b.pdf", rangeStart.AddHours(3)));
+            await rangePagingDatabase.UpsertAsync(PageCandidate("range-out.txt", rangeStart.AddDays(2)));
+            var range = new HistoryDateRange(rangeStart, rangeEnd, "페이지 기간");
+            var rangeFirst = await rangePagingDatabase.SearchPageAsync(string.Empty, range, 1);
+            var rangeSecond = await rangePagingDatabase.SearchPageAsync(string.Empty, range, 1, rangeFirst.NextCursor);
+            var rangeAll = await rangePagingDatabase.SearchPageAsync(string.Empty, range, 5);
+            Assert(rangeFirst is { TotalMatches: 2, TotalRangeOpenCount: 3, ContainsEstimated: true, HasNext: true } &&
+                   rangeFirst.Items[0].DisplayName == "range-a.txt" &&
+                   rangeSecond is { TotalMatches: 2, TotalRangeOpenCount: 3, ContainsEstimated: true, HasNext: false } &&
+                   rangeSecond.Items[0].DisplayName == "range-b.pdf" &&
+                   rangeAll is { TotalMatches: 2, TotalRangeOpenCount: 3, ContainsEstimated: true, HasNext: false } &&
+                   rangeAll.Items.Count == 2,
+                "기간 검색 페이지의 전체 일치 수·열기 합계·추정 여부가 올바르지 않습니다.");
+            await AssertFtsIntegrityAsync(rangePagingPath);
+        }
+    }
+
     var disposalDatabase = new RecentDatabase(Path.Combine(testRoot, "dispose-race", "findhistory.db"));
     await disposalDatabase.InitializeAsync();
     var pendingReads = Enumerable.Range(0, 32)
@@ -3941,7 +4038,7 @@ try
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher), 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {

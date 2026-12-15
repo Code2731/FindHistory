@@ -20,6 +20,7 @@ internal static class HeatmapViewModelTests
                     {
                         await VerifyAsync(testRoot);
                         await SavedSearchViewModelTests.VerifyAsync(testRoot);
+                        await PaginationViewModelTests.VerifyAsync(testRoot);
                     }
                     catch (Exception ex) { failure = ex; }
                     finally { application.Shutdown(); }

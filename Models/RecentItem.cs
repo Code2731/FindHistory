@@ -123,6 +123,17 @@ public sealed record SearchSnapshot(
     IReadOnlyList<RecentItem> Items,
     HistoryStats Stats);
 
+public sealed record SearchPageCursor(DateTimeOffset LastSeen, long Id);
+
+public sealed record SearchPage(
+    IReadOnlyList<RecentItem> Items,
+    HistoryStats Stats,
+    long TotalMatches,
+    bool HasNext,
+    SearchPageCursor? NextCursor,
+    long TotalRangeOpenCount = 0,
+    bool ContainsEstimated = false);
+
 public sealed record DailyActivity(
     DateTime Date,
     int OpenCount,

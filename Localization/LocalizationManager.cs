@@ -91,6 +91,10 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["암호화 키를 해독하지 못했습니다. 같은 Windows 사용자 계정에서 실행해야 합니다."] =
                 "Could not decrypt the encryption key. Run under the same Windows user account.",
             ["암호화 키가 비어 있습니다."] = "The encryption key is empty.",
+            ["이전"] = "Previous",
+            ["다음"] = "Next",
+            ["이전 페이지를 불러오는 중…"] = "Loading previous page…",
+            ["다음 페이지를 불러오는 중…"] = "Loading next page…",
             ["자동 보존"] = "Automatic retention",
             ["자동 보존 사용"] = "Enable automatic retention",
             ["앱 실행 중 기준을 넘은 오래된 기록을 정리합니다. 설정을 바꾸면 즉시 한 번 적용하고 이후 주기적으로 확인합니다. Windows 최근 항목과 실제 파일은 삭제하지 않습니다."] =

@@ -47,6 +47,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
 - 파일명·전체 경로·애플리케이션 이름 검색, 여러 검색어 조합, `*`/`?` 와일드카드 지원
+- 최대 100만 건 이상의 기록을 페이지당 500개씩 키셋 커서로 탐색하고, 가상화된 결과표에서 이전/다음 페이지 이동
 - 전체 기간 / 오늘 / 최근 7일 / 최근 30일 / 최근 1년 / 날짜 지정 필터
 - 확장자 필터는 `mp4, mkv, avi`처럼 여러 확장자를 OR 조건으로 지정합니다. 쉼표, 세미콜론, 공백으로 구분합니다. `.pdf`와 `*.txt` 형식도 지원합니다. 대소문자를 구분하지 않습니다.
 - 확장자·저장된 존재 상태·폴더(하위 폴더 포함)·수집원·애플리케이션 이름을 날짜·검색어와 AND 조건으로 조합하고 필터 칩으로 개별 해제합니다. 확장자 칩을 해제하면 확장자 목록 전체를 해제합니다. 저장 검색과 내보내기에도 같은 조건을 적용합니다.
@@ -147,7 +148,7 @@ URI 기록은 Jump List DestList의 HTTP(S) URI 대상만 수집합니다. 표�
 
 **최근 기록** 옆의 **폴더별 보기**를 켜면 현재 표시된 결과를 상위 폴더별로 묶습니다. 그룹 제목에는 폴더 경로와 표시 항목 수를 보여 줍니다. 경로의 대소문자는 구분하지 않습니다. 웹 주소와 기타 경로는 별도 그룹으로 표시합니다. 폴더 항목 자체는 해당 폴더의 상위 폴더에 포함합니다. 그룹 안의 항목 순서는 기존 결과 순서를 유지합니다. 기본값은 꺼짐이며 설정은 재시작 후에도 유지됩니다.
 
-그룹화는 검색 조건과 내보내기 범위를 바꾸지 않습니다. 그룹의 항목 수는 전체 DB 개수가 아니라 화면에 표시된 최대 1,000개 결과 기준입니다. 그룹 접기·펼치기는 아직 제공하지 않습니다.
+그룹화는 검색 조건과 내보내기 범위를 바꾸지 않습니다. 그룹의 항목 수는 전체 DB 개수가 아니라 현재 페이지에 표시된 최대 500개 결과 기준입니다. 그룹 접기·펼치기는 아직 제공하지 않습니다.
 
 ### 프로젝트별 보기
 
@@ -252,7 +253,7 @@ DB 암호화를 켜면 같은 폴더에 DPAPI 보호 키 파일이 생성됩니�
 
 메인 화면의 **데이터 저장소**에서 기록을 유지한 채 DB를 다른 폴더로 옮기거나, 다른 위치의 기존 `findhistory.db`를 선택할 수 있습니다. DB는 실행 파일과 별도로 유지되므로 앱을 업데이트하거나 게시 폴더를 교체해도 기록이 남습니다.
 
-같은 화면에서 전체 기록을 CSV 또는 JSON으로 내보낼 수 있습니다. **현재 결과 CSV/JSON**은 현재 검색어·확장자·존재 상태·폴더·날짜 조건에 맞는 전체 기록을 내보냅니다. 화면의 1,000개 표시 제한은 적용하지 않습니다. 날짜를 선택하면 해당 기간의 열기 이벤트만 포함합니다. 파일별 요약의 최초·최종 기록 시각과 누적 횟수는 전체 기간 값입니다. 날짜를 선택하지 않으면 일치하는 항목의 전체 열기 이력을 포함합니다. 항목별 전체 수집원 목록은 CSV의 `ItemCollectionSources`와 JSON의 `collectionSources`에 포함합니다. 수집원별 상세 집계(열기·정확·추정 횟수, 최초/최종 시각, 앱, 링크 경로)는 CSV의 `ItemCollectionSourceDetails`와 JSON의 `collectionSourceDetails`에 추가로 포함합니다. 기존 필드는 제거하지 않습니다. 빈 결과도 유효한 빈 JSON 또는 헤더만 있는 CSV로 저장합니다. JSON에는 검색 조건과 이력 범위 설명을 포함합니다. CSV는 Excel에서 수식으로 실행될 수 있는 값에 안전 접두사를 붙입니다.
+같은 화면에서 전체 기록을 CSV 또는 JSON으로 내보낼 수 있습니다. **현재 결과 CSV/JSON**은 현재 검색어·확장자·존재 상태·폴더·날짜 조건에 맞는 전체 기록을 내보냅니다. 화면은 페이지당 최대 500개를 표시하지만 내보내기에는 페이지 제한을 적용하지 않습니다. 날짜를 선택하면 해당 기간의 열기 이벤트만 포함합니다. 파일별 요약의 최초·최종 기록 시각과 누적 횟수는 전체 기간 값입니다. 날짜를 선택하지 않으면 일치하는 항목의 전체 열기 이력을 포함합니다. 항목별 전체 수집원 목록은 CSV의 `ItemCollectionSources`와 JSON의 `collectionSources`에 포함합니다. 수집원별 상세 집계(열기·정확·추정 횟수, 최초/최종 시각, 앱, 링크 경로)는 CSV의 `ItemCollectionSourceDetails`와 JSON의 `collectionSourceDetails`에 추가로 포함합니다. 기존 필드는 제거하지 않습니다. 빈 결과도 유효한 빈 JSON 또는 헤더만 있는 CSV로 저장합니다. JSON에는 검색 조건과 이력 범위 설명을 포함합니다. CSV는 Excel에서 수식으로 실행될 수 있는 값에 안전 접두사를 붙입니다.
 
 같은 화면의 **백업 저장**은 SQLite 온라인 백업으로 일관된 백업 파일을 만듭니다. **백업 복원**은 유효한 FindHistory DB인지 먼저 검사하고, 현재 데이터베이스를 고유한 안전 사본으로 보관한 뒤 선택한 백업으로 복원합니다. 백업은 앱 설정 파일과 별개이므로, 저장된 검색 조건을 함께 보존하려면 `%LocalAppData%\FindHistory\settings.json`도 별도로 복사하세요.
 
@@ -274,7 +275,7 @@ FindHistory가 읽는 범위는 Windows의 다음 최근 항목 폴더입니다.
 
 ### 테스트와 성능
 
-DB 저장·검색·기록 삭제·자동 보존·DB 암호화·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
+DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
 
 히트맵 날짜 선택, 저장 검색 적용, 필터 칩 해제와 전체 초기화는 실제 WPF 디스패처와 화면 모델로 검증합니다. 테스트는 임시 DB·설정·감시 폴더를 사용합니다. 사용자 기록과 자동 실행 설정은 변경하지 않습니다.
 
@@ -315,6 +316,8 @@ dotnet run --project benchmarks\FindHistory.Benchmarks -c Release -- --export-co
 2026-12-10 애플리케이션 이름 FTS를 추가한 뒤 재측정에서도 최신 1,000건 **6.37 ms**, UI 스냅샷 **11.97 ms**, 앱 이름 검색 **14.12 ms**, 진단 조회 **1.58 ms**로 유사한 범위를 유지했습니다. 실행 간 편차가 있습니다.
 
 2026-12-11 v1.6 수집원 집계 테이블을 추가한 뒤 10만 건 재측정에서 최신 1,000건 **5.13 ms**, 수집원 목록을 포함한 UI 스냅샷 **12.49 ms**, 최근 7일 이벤트 검색 **23.17 ms**, 히트맵 112일 **60.10 ms**, 진단 조회 **1.43 ms**였습니다. 같은 조건의 10만 건 JSON 내보내기는 중앙값 **6.01 s**, 내보내기 중 대기한 검색은 **14.1 ms**, JSON 크기는 **145.6 MiB**였습니다. 합성 데이터 기준이며 실행 간 편차가 있습니다.
+
+2026-12-15 100만 건 재측정에서는 첫 500개 페이지 **6.05 ms**, 커서 offset 500,000의 깊은 페이지 **5.89 ms**, `*.pdf` 필터 페이지와 전체 일치 수 집계 **16.22 ms**, UI 최신 1,000건 스냅샷 **12.12 ms**, 희귀 검색 페이지 **66.71 ms**였습니다. 10만 건에서는 첫 페이지 **5.70 ms**, 같은 깊이의 페이지 **5.72 ms**, PDF 필터 페이지 **8.22 ms**였습니다. 화면은 페이지당 500개만 바인딩하고 DataGrid 가상화를 사용하므로 100만 건 전체를 메모리에 올리지 않습니다. 상세 표와 해석은 [100만 건 페이징·가상화 성능 보고서](docs/PERFORMANCE_2026-12-15.md)에 기록했습니다.
 
 사용자 기록을 읽지 않고 검색·집계·진단만 측정하려면:
 
@@ -366,6 +369,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
 - Searches file names and full paths with multiple terms and `*`/`?` wildcards
+- Pages through large histories 500 items at a time with keyset cursors and previous/next navigation in the virtualized result grid
 - All time / Today / Last 7 days / Last 30 days / Last year / Specific date filters
 - The extension filter accepts multiple extensions, such as `mp4, mkv, avi`, with OR matching. Separate extensions with commas, semicolons, or spaces. `.pdf` and `*.txt` forms are also supported. Matching is case-insensitive.
 - Combines extension, last recorded existence, folder (including descendants), collection source, and application name with date and search terms using AND matching. Removing the extension chip clears the entire extension list. Saved searches and exports use the same conditions.
@@ -563,7 +567,7 @@ Enable **automatic backups** to back up once per local calendar day while the ap
 
 **Storage space** shows DB, WAL, and SHM file sizes, allocated database space, and free pages. Backup files are excluded. Values are a snapshot; use **Refresh sizes** to update them. **Compact database** uses SQLite `VACUUM` to reclaim space without deleting history. Free pages indicate estimated reclaimable space; the actual file reduction can differ. Search, capture, and export wait during compaction. Extra disk space may be required. Compaction can fail if another program is using the database. History deletion is separate from compaction and is performed from **Delete history** on the main screen.
 
-Export the complete history as CSV or JSON from **Data storage**. **Current results CSV/JSON** exports all matches for the current search text, extension, existence status, folder, and date filters. The 1,000-item display limit does not apply. With a date filter, only events in that range are included. Item summary dates and open counts remain lifetime values. Without a date filter, all events for matching items are included. Each item's complete source list is exported as `ItemCollectionSources` in CSV and `collectionSources` in JSON. Per-source details (open, exact, and estimated counts, first/last-seen times, application, and link path) are added as `ItemCollectionSourceDetails` in CSV and `collectionSourceDetails` in JSON. Existing fields are never removed. Empty results produce a valid empty JSON list or a header-only CSV. JSON includes the selection and event scope. CSV prefixes spreadsheet formula-like values for safer opening in Excel.
+Export the complete history as CSV or JSON from **Data storage**. **Current results CSV/JSON** exports all matches for the current search text, extension, existence status, folder, and date filters. The screen shows up to 500 items per page, but export is not limited to the current page. With a date filter, only events in that range are included. Item summary dates and open counts remain lifetime values. Without a date filter, all events for matching items are included. Each item's complete source list is exported as `ItemCollectionSources` in CSV and `collectionSources` in JSON. Per-source details (open, exact, and estimated counts, first/last-seen times, application, and link path) are added as `ItemCollectionSourceDetails` in CSV and `collectionSourceDetails` in JSON. Existing fields are never removed. Empty results produce a valid empty JSON list or a header-only CSV. JSON includes the selection and event scope. CSV prefixes spreadsheet formula-like values for safer opening in Excel.
 
 Set the desired conditions and choose **Save Search** to name and store them in local settings. Select a saved search to apply it again or delete the selected entry. Relative periods such as Last 7 days are recalculated when applied; a specific date keeps the date selected when it was saved.
 
@@ -587,11 +591,11 @@ Web addresses, UNC paths, network drives, and targets that are themselves links 
 
 Enable **Group by folder** beside **Recent history** to group displayed results by parent folder. Group headers show the folder path and displayed item count. Path matching ignores case. Web addresses and other paths have separate groups. A folder entry belongs to its parent folder's group. Items retain their original order within each group. This setting is off by default and is preserved across restarts.
 
-Grouping does not change search filters or export scope. Group counts describe the displayed results, limited to 1,000 items, not the entire database. Custom project groups and collapsible groups are not supported yet.
+Grouping does not change search filters or export scope. Group counts describe the displayed results on the current page, limited to 500 items, not the entire database. Custom project groups and collapsible groups are not supported yet.
 
 ### Tests and performance
 
-The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, migration, database move/switch, settings persistence, and live file watching.
+The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, paging and virtualization, migration, database move/switch, settings persistence, and live file watching.
 
 Heatmap date selection, saved-search application, individual filter removal, and filter reset are tested with the real WPF dispatcher and view model. Tests use temporary databases, settings, and Recent Items folders. They do not change your history or startup settings.
 
@@ -618,6 +622,8 @@ A December 8, 2026 rerun with collection-source and application data measured **
 After adding application-name FTS on December 10, 2026, the newest 1,000 rows took **6.37 ms**, the UI snapshot **11.97 ms**, application-name search **14.12 ms**, and diagnostics **1.58 ms**, staying in the same range. Results vary between runs.
 
 After adding the v1.6 per-source aggregate table on December 11, 2026, a 100,000-item rerun measured **5.13 ms** for the newest 1,000 rows, **12.49 ms** for the UI snapshot including source lists, **23.17 ms** for a seven-day event search, **60.10 ms** for the 112-day heatmap, and **1.43 ms** for diagnostics. A 100,000-item JSON export took a median **6.01 s**, a queued search during export took **14.1 ms**, and the JSON file was **145.6 MiB**. These are synthetic-data results and vary between runs.
+
+A December 15, 2026 1-million-row rerun measured **6.05 ms** for the first 500-item page, **5.89 ms** for a deep page with cursor offset 500,000, **16.22 ms** for a `*.pdf` filter page including the total-match count, **12.12 ms** for the UI snapshot of the newest 1,000 rows, and **66.71 ms** for a rare search page. At 100,000 rows, the first page took **5.70 ms**, the same-depth page **5.72 ms**, and the PDF filter page **8.22 ms**. The UI binds only 500 rows per page and relies on DataGrid virtualization, so it never materializes the full 1-million-row result set. See the [1-million-row paging and virtualization report](docs/PERFORMANCE_2026-12-15.md) for the full tables and interpretation.
 
 To measure search, aggregation, and diagnostics without reading user history:
 

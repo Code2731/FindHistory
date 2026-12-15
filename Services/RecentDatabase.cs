@@ -1733,6 +1733,74 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    public async Task<SearchPage> SearchPageAsync(
+        string searchText,
+        HistoryDateRange? dateRange,
+        int pageSize = 500,
+        SearchPageCursor? cursor = null,
+        CancellationToken cancellationToken = default,
+        HistoryFilters? filters = null)
+    {
+        ThrowIfDisposed();
+        if (pageSize is < 1 or > 5000)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageSize));
+        }
+        if (dateRange is not null && dateRange.EndUtc <= dateRange.StartUtc)
+        {
+            throw new ArgumentException("날짜 범위가 유효하지 않습니다.", nameof(dateRange));
+        }
+
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            var stats = await GetStatsCoreAsync(connection, cancellationToken);
+            var fetched = await SearchCoreAsync(connection, searchText, null, dateRange, pageSize + 1,
+                cancellationToken, filters, includeSources: true, cursor: cursor);
+            var hasNext = fetched.Count > pageSize;
+            IReadOnlyList<RecentItem> items = hasNext
+                ? fetched.Take(pageSize).ToArray()
+                : fetched;
+            var nextCursor = hasNext && items.Count > 0
+                ? new SearchPageCursor(items[^1].LastSeen, items[^1].Id)
+                : null;
+
+            long totalMatches;
+            long rangeOpenCount = 0;
+            var containsEstimated = false;
+            if (cursor is null && !hasNext)
+            {
+                // The first page already contains every match; avoid a second search/count pass.
+                totalMatches = items.Count;
+                if (dateRange is not null)
+                {
+                    rangeOpenCount = items.Sum(item => (long)item.OpenCount);
+                    containsEstimated = items.Any(item => item.IsEstimatedHistory);
+                }
+            }
+            else if (dateRange is null && !HasHistoryFilter(filters) && string.IsNullOrWhiteSpace(searchText))
+            {
+                totalMatches = stats.UniqueItems;
+            }
+            else
+            {
+                var totals = await CountSearchMatchesCoreAsync(connection, searchText, dateRange,
+                    pageSize + 1, cancellationToken, filters);
+                totalMatches = totals.Count;
+                rangeOpenCount = totals.RangeOpenCount;
+                containsEstimated = totals.ContainsEstimated;
+            }
+
+            return new SearchPage(items, stats, totalMatches, hasNext, nextCursor,
+                rangeOpenCount, containsEstimated);
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
     public async Task<long> CountHistoryDeletionCandidatesAsync(
         string searchText,
         HistoryDateRange? dateRange,
@@ -2963,18 +3031,15 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
-    private async Task<IReadOnlyList<RecentItem>> SearchCoreAsync(
+    private async Task<List<string>> BuildSearchConditionsAsync(
         SqliteConnection connection,
+        SqliteCommand command,
         string searchText,
         DateTimeOffset? since,
-        HistoryDateRange? eventRange,
         int limit,
         CancellationToken cancellationToken,
-        HistoryFilters? filters = null,
-        bool includeSources = false)
+        HistoryFilters? filters)
     {
-        await using var command = connection.CreateCommand();
-
         var conditions = BuildItemFilterConditions(command, filters);
         var query = SearchQueryParser.Parse(searchText);
         ApplyStructuredSearchConditions(command, conditions, query);
@@ -2995,31 +3060,103 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         if (since is not null)
         {
             conditions.Add("r.last_seen_utc >= $sinceUtc");
-            command.Parameters.AddWithValue("$sinceUtc", since.Value.UtcDateTime.ToString("O"));
+            command.Parameters.AddWithValue("$sinceUtc",
+                since.Value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
         }
 
-        var eventJoin = string.Empty;
-        var lastSeenColumn = "r.last_seen_utc";
-        var openCountColumn = "r.open_count";
-        var estimatedColumn = "0";
-        if (eventRange is not null)
+        return conditions;
+    }
+
+    private static (string EventJoin, string LastSeenColumn, string OpenCountColumn, string EstimatedColumn)
+        ApplyEventRangeJoin(SqliteCommand command, HistoryDateRange? eventRange)
+    {
+        if (eventRange is null)
         {
-            eventJoin = """
-                INNER JOIN (
-                    SELECT recent_item_id,
-                           MAX(opened_utc) AS range_last_seen_utc,
-                           COUNT(*) AS range_open_count,
-                           MAX(is_estimated) AS contains_estimated
-                    FROM open_events
-                    WHERE opened_utc >= $rangeStartUtc AND opened_utc < $rangeEndUtc
-                    GROUP BY recent_item_id
-                ) AS range_events ON range_events.recent_item_id = r.id
-                """;
-            lastSeenColumn = "range_events.range_last_seen_utc";
-            openCountColumn = "range_events.range_open_count";
-            estimatedColumn = "range_events.contains_estimated";
-            command.Parameters.AddWithValue("$rangeStartUtc", eventRange.StartUtc.UtcDateTime.ToString("O"));
-            command.Parameters.AddWithValue("$rangeEndUtc", eventRange.EndUtc.UtcDateTime.ToString("O"));
+            return (string.Empty, "r.last_seen_utc", "r.open_count", "0");
+        }
+
+        command.Parameters.AddWithValue("$rangeStartUtc",
+            eventRange.StartUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$rangeEndUtc",
+            eventRange.EndUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+        return ("""
+            INNER JOIN (
+                SELECT recent_item_id,
+                       MAX(opened_utc) AS range_last_seen_utc,
+                       COUNT(*) AS range_open_count,
+                       MAX(is_estimated) AS contains_estimated
+                FROM open_events
+                WHERE opened_utc >= $rangeStartUtc AND opened_utc < $rangeEndUtc
+                GROUP BY recent_item_id
+            ) AS range_events ON range_events.recent_item_id = r.id
+            """,
+            "range_events.range_last_seen_utc",
+            "range_events.range_open_count",
+            "range_events.contains_estimated");
+    }
+
+    private async Task<(long Count, long RangeOpenCount, bool ContainsEstimated)> CountSearchMatchesCoreAsync(
+        SqliteConnection connection,
+        string searchText,
+        HistoryDateRange? eventRange,
+        int limit,
+        CancellationToken cancellationToken,
+        HistoryFilters? filters)
+    {
+        await using var command = connection.CreateCommand();
+        var conditions = await BuildSearchConditionsAsync(connection, command, searchText, null, limit,
+            cancellationToken, filters);
+        var eventSql = ApplyEventRangeJoin(command, eventRange);
+        var where = BuildWhereClause(conditions);
+        if (eventRange is null)
+        {
+            command.CommandText = $"SELECT COUNT(*) FROM recent_items AS r{where};";
+            var count = Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken));
+            return (count, 0, false);
+        }
+
+        command.CommandText = $"""
+            SELECT COUNT(*),
+                   COALESCE(SUM({eventSql.OpenCountColumn}), 0),
+                   COALESCE(MAX({eventSql.EstimatedColumn}), 0)
+            FROM recent_items AS r
+            {eventSql.EventJoin}
+            {where};
+            """;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken))
+        {
+            return (0, 0, false);
+        }
+        return (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2) != 0);
+    }
+
+    private async Task<IReadOnlyList<RecentItem>> SearchCoreAsync(
+        SqliteConnection connection,
+        string searchText,
+        DateTimeOffset? since,
+        HistoryDateRange? eventRange,
+        int limit,
+        CancellationToken cancellationToken,
+        HistoryFilters? filters = null,
+        bool includeSources = false,
+        SearchPageCursor? cursor = null)
+    {
+        await using var command = connection.CreateCommand();
+        var conditions = await BuildSearchConditionsAsync(connection, command, searchText, since, limit,
+            cancellationToken, filters);
+        var eventSql = ApplyEventRangeJoin(command, eventRange);
+        var lastSeenColumn = eventSql.LastSeenColumn;
+        var openCountColumn = eventSql.OpenCountColumn;
+        var estimatedColumn = eventSql.EstimatedColumn;
+        if (cursor is not null)
+        {
+            conditions.Add(
+                $"({lastSeenColumn} < $cursorSeenUtc OR " +
+                $"({lastSeenColumn} = $cursorSeenUtc AND r.id > $cursorId))");
+            command.Parameters.AddWithValue("$cursorSeenUtc",
+                cursor.LastSeen.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("$cursorId", cursor.Id);
         }
 
         var where = conditions.Count == 0 ? string.Empty : $"WHERE {string.Join(" AND ", conditions)}";
@@ -3029,9 +3166,9 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                    {estimatedColumn}, r.collection_source, r.confidence,
                    r.app_id, r.application_name, r.application_source
             FROM recent_items AS r
-            {eventJoin}
+            {eventSql.EventJoin}
             {where}
-            ORDER BY {lastSeenColumn} DESC
+            ORDER BY {lastSeenColumn} DESC, r.id ASC
             LIMIT $limit;
             """;
         command.Parameters.AddWithValue("$limit", limit);
