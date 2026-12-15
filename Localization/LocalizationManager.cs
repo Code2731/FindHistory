@@ -61,6 +61,36 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["앱 실행 중 하루에 한 번 백업합니다. 설정 변경은 1분 이내에 적용됩니다."] = "Back up once a day while the app is running. Settings apply within one minute.",
             ["DB별 보관 개수"] = "Backups per database",
             ["자동 백업만 정리합니다. 수동 백업과 복원 전 안전 사본은 유지합니다."] = "Only automatic backups are pruned. Manual backups and pre-restore safety copies are kept.",
+            ["DB 암호화"] = "Database encryption",
+            ["암호화됨 (SQLCipher · DPAPI 키)"] = "Encrypted (SQLCipher · DPAPI key)",
+            ["암호화되지 않음"] = "Not encrypted",
+            ["SQLCipher로 DB 파일을 암호화합니다. 키는 Windows DPAPI로 보호되어 같은 Windows 사용자 계정에서만 열 수 있습니다. CSV·JSON 내보내기는 평문으로 저장됩니다."] =
+                "Encrypts the database file with SQLCipher. The key is protected with Windows DPAPI and can be opened only by the same Windows user account. CSV and JSON exports are saved as plaintext.",
+            ["암호화된 DB는 같은 폴더의 findhistory.db.key 파일도 함께 보관해야 합니다. 앱에서 DB를 이동하면 키 파일도 함께 이동합니다. 암호화를 끄면 이전에 만든 암호화 백업은 복원할 수 없습니다."] =
+                "An encrypted database requires the findhistory.db.key file in the same folder. Moving the database in the app also moves the key file. Disabling encryption makes previously created encrypted backups unrestorable.",
+            ["DB 암호화 켜기"] = "Enable database encryption",
+            ["DB 암호화 끄기"] = "Disable database encryption",
+            ["현재 DB를 SQLCipher로 암호화합니다.\nDB 파일 전체를 다시 작성하며 작업 중 검색과 수집은 대기합니다.\n암호화 키는 Windows DPAPI로 보호되어 같은 Windows 사용자 계정에서만 열 수 있습니다.\nCSV·JSON 내보내기는 평문으로 저장됩니다.\n\n계속할까요?"] =
+                "Encrypt the current database with SQLCipher.\nThe entire database file is rewritten, and search and capture wait during the operation.\nThe encryption key is protected with Windows DPAPI and works only for the same Windows user account.\nCSV and JSON exports are saved as plaintext.\n\nContinue?",
+            ["DB 암호화를 해제하고 DB 파일을 평문으로 다시 작성합니다.\n이전에 만든 암호화 백업은 더 이상 복원할 수 없습니다.\n\n계속할까요?"] =
+                "Disable database encryption and rewrite the database as plaintext.\nPreviously created encrypted backups can no longer be restored.\n\nContinue?",
+            ["DB가 이미 암호화되어 있습니다."] = "The database is already encrypted.",
+            ["DB를 암호화하는 중…"] = "Encrypting the database…",
+            ["DB 암호화를 켰습니다. 같은 폴더의 findhistory.db.key 파일도 함께 보관하세요."] =
+                "Database encryption enabled. Keep the findhistory.db.key file in the same folder as the database.",
+            ["DB가 암호화되어 있지 않습니다."] = "The database is not encrypted.",
+            ["DB 암호화를 해제하는 중…"] = "Disabling database encryption…",
+            ["DB 암호화를 해제했습니다."] = "Database encryption disabled.",
+            ["암호화된 FindHistory 데이터베이스입니다. 같은 폴더의 키 파일(findhistory.db.key)이 필요합니다."] =
+                "This FindHistory database is encrypted. The findhistory.db.key file is required in the same folder.",
+            ["암호화된 데이터베이스의 키가 일치하지 않거나 데이터베이스가 손상되었습니다."] =
+                "The encryption key does not match or the database is damaged.",
+            ["암호화된 백업은 현재 DB가 암호화된 상태에서만 복원할 수 있습니다. 먼저 DB 암호화를 켜세요."] =
+                "Encrypted backups can be restored only while the current database is encrypted. Enable database encryption first.",
+            ["암호화 키 파일 형식이 올바르지 않습니다."] = "The encryption key file format is invalid.",
+            ["암호화 키를 해독하지 못했습니다. 같은 Windows 사용자 계정에서 실행해야 합니다."] =
+                "Could not decrypt the encryption key. Run under the same Windows user account.",
+            ["암호화 키가 비어 있습니다."] = "The encryption key is empty.",
             ["자동 보존"] = "Automatic retention",
             ["자동 보존 사용"] = "Enable automatic retention",
             ["앱 실행 중 기준을 넘은 오래된 기록을 정리합니다. 설정을 바꾸면 즉시 한 번 적용하고 이후 주기적으로 확인합니다. Windows 최근 항목과 실제 파일은 삭제하지 않습니다."] =
@@ -295,6 +325,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     private static readonly IReadOnlyDictionary<string, string> EnglishPrefixes =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["암호화 키 파일을 찾을 수 없습니다: "] = "Encryption key file not found: ",
+            ["암호화 키 파일을 읽을 수 없습니다: "] = "Could not read the encryption key file: ",
             ["검색 저장 실패: "] = "Could not save search: ",
             ["검색 결과 내보내기 실패: "] = "Could not export search results: ",
             ["저장 검색 삭제 실패: "] = "Could not remove saved search: ",

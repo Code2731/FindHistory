@@ -42,6 +42,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인
 - 선택한 항목 또는 현재 검색 조건에 맞는 기록을 확인 후 FindHistory DB에서 삭제 — Windows 최근 항목·Jump List·레지스트리와 실제 파일은 변경하지 않음
 - 선택적 자동 보존 — 보존 기간(로컬 날짜 기준 최근 N일)과 최대 항목 수(최근 기록 순) 중 하나 이상을 기준으로 오래된 기록을 자동 정리
+- 선택적 DB 암호화 — SQLCipher로 DB 파일을 암호화하고 Windows DPAPI로 보호한 키를 같은 폴더의 `findhistory.db.key` 파일에 보관
 - Jump List 항목의 애플리케이션 이름을 출처 열과 CSV·JSON 내보내기에 표시
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
@@ -180,6 +181,14 @@ URI 기록은 Jump List DestList의 HTTP(S) URI 대상만 수집합니다. 표�
 
 설정을 켜거나 바꾸면 즉시 한 번 적용하고, 앱 실행 중에는 주기적으로 다시 확인합니다. 데이터 저장소 화면의 **지금 정리**로 같은 기준을 확인 후 즉시 실행할 수도 있습니다. 기준을 넘은 항목은 모든 열기 이력과 수집원별 관측 행을 포함해 항목 전체가 삭제되며, 삭제 시각과 대상 경로가 재수집 차단 목록에 기록됩니다. 따라서 원본 바로가기가 그대로여도 같은 항목이 곧바로 다시 수집되지 않지만, 삭제 시각보다 새로운 열기 기록이 확인되면 새 기록으로 다시 추가됩니다. 자동 정리 건수는 로컬 진단 로그에 개수만 기록하며 경로는 기록하지 않습니다. Windows 최근 항목·Jump List·레지스트리·실제 파일은 변경하지 않으며, 삭제한 기록은 앱 안에서 되돌릴 수 없고 백업이 있으면 **백업 복원**으로 되돌릴 수 있습니다.
 
+### DB 암호화
+
+**데이터 저장소 → DB 암호화**에서 **DB 암호화 켜기**를 누르면 현재 FindHistory DB 파일을 SQLCipher 형식으로 다시 작성해 암호화합니다. 기본값은 꺼짐이며 기존 평문 DB는 그대로 사용할 수 있습니다. 암호화를 켜거나 끌 때는 확인 대화상자가 표시되고, DB 파일 전체를 다시 작성하는 동안 검색과 수집은 대기합니다. FTS 검색, 기록 삭제, 자동 보존, 내보내기, 백업, 공간 정리와 DB 이동은 암호화 상태에서도 그대로 동작합니다.
+
+암호화 키는 Windows DPAPI(현재 사용자)로 보호되어 DB 파일 옆의 `findhistory.db.key` 파일에 저장됩니다. 따라서 암호화된 DB는 **같은 Windows 사용자 계정**에서만 열 수 있습니다. 앱의 **현재 DB 이동**은 DB와 키 파일을 함께 이동하지만, 파일 탐색기에서 직접 복사·이동할 때는 `findhistory.db.key`도 함께 옮겨야 합니다. 키 파일에는 평문 키가 기록되지 않습니다.
+
+CSV·JSON 내보내기는 사용자가 선택한 파일에 평문으로 저장됩니다. 암호화된 DB의 백업 파일(`.fhbackup`)은 같은 키로 암호화되어 저장되며, **암호화 백업 복원은 현재 DB가 암호화된 상태에서만** 가능합니다. 현재 DB가 암호화된 상태에서 평문 백업을 복원하면 복원된 DB는 다시 암호화됩니다. **DB 암호화 끄기**는 DB를 평문으로 다시 작성하고 키 파일을 삭제하므로, 그 전에 만든 암호화 백업은 더 이상 복원할 수 없습니다. DPAPI는 같은 PC의 다른 Windows 계정이나 디스크 유출로부터 보호하는 데 도움이 되며, 현재 사용자 권한으로 실행되는 악성 코드나 이미 열린 화면의 내용까지 보호하지는 않습니다.
+
 ### 다운로드
 
 [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` ZIP을 내려받아 압축을 풀고 `FindHistory.exe`를 실행하세요. 공식 ZIP은 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
@@ -221,6 +230,12 @@ ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생�
 %LocalAppData%\FindHistory\findhistory.db
 ```
 
+DB 암호화를 켜면 같은 폴더에 DPAPI 보호 키 파일이 생성됩니다.
+
+```text
+%LocalAppData%\FindHistory\findhistory.db.key
+```
+
 설정 파일 위치:
 
 ```text
@@ -259,7 +274,7 @@ FindHistory가 읽는 범위는 Windows의 다음 최근 항목 폴더입니다.
 
 ### 테스트와 성능
 
-DB 저장·검색·기록 삭제·자동 보존·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
+DB 저장·검색·기록 삭제·자동 보존·DB 암호화·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
 
 히트맵 날짜 선택, 저장 검색 적용, 필터 칩 해제와 전체 초기화는 실제 WPF 디스패처와 화면 모델로 검증합니다. 테스트는 임시 DB·설정·감시 폴더를 사용합니다. 사용자 기록과 자동 실행 설정은 변경하지 않습니다.
 
@@ -346,6 +361,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Shows per-source counts, first/last observations, application, and link path in a details window
 - Deletes the selected item or records matching the current search conditions from the FindHistory database after confirmation, without changing Windows recent items, Jump Lists, the registry, or actual files
 - Opt-in automatic retention removes old records using a retention period (recent local calendar days) and/or a maximum item count (most recently seen first)
+- Optional database encryption encrypts the database file with SQLCipher and stores a Windows DPAPI-protected key in `findhistory.db.key` beside it
 - Shows Jump List application names in the Source column and CSV/JSON exports
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
@@ -470,6 +486,14 @@ Enable **Use automatic retention** in **Data storage → Automatic retention** t
 
 Changes are applied once immediately and checked periodically while the app runs. **Apply now** in Data storage runs the current limits after confirmation. Each matched item is removed entirely, including all open events and per-source observation rows, and its path and deletion time are added to the re-collection guard. Unchanged sources are therefore not re-collected immediately, while a genuinely newer open is added again. Automatic pruning logs only counts, never paths. Windows recent items, Jump Lists, the registry, and actual files are not changed. Removed history cannot be restored inside the app, but a backup can be restored with **Restore Backup**.
 
+### Database encryption
+
+Choose **Enable database encryption** in **Data storage → Database encryption** to rewrite the current FindHistory database in encrypted SQLCipher format. This option is off by default, and existing plaintext databases remain usable as before. Turning encryption on or off shows a confirmation dialog, and search and capture wait while the whole database file is rewritten. FTS search, history deletion, automatic retention, export, backup, compaction, and database move continue to work while encrypted.
+
+The encryption key is protected with Windows DPAPI for the current user and stored in `findhistory.db.key` beside the database. An encrypted database therefore opens only under the **same Windows user account**. **Move current database** in the app moves both the database and its key file; copy or move both files together when using File Explorer. The key file never contains the plaintext key.
+
+CSV and JSON exports are saved as plaintext files at the location you choose. Backups (`.fhbackup`) of an encrypted database are encrypted with the same key, and restoring an encrypted backup requires the current database to be encrypted. Restoring a plaintext backup while the current database is encrypted re-encrypts the restored database. **Disable database encryption** rewrites the database as plaintext and deletes the key file, so encrypted backups created earlier can no longer be restored. DPAPI helps protect data from other Windows accounts and offline disk access; it does not protect against malware running as the current user or content already visible on screen.
+
 ### Download
 
 Download the `win-x64` ZIP attached to the latest release from [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest), extract it, and run `FindHistory.exe`. The official ZIP is self-contained, so no separate .NET runtime installation is required.
@@ -509,6 +533,12 @@ Default database location:
 
 ```text
 %LocalAppData%\FindHistory\findhistory.db
+```
+
+When database encryption is enabled, a DPAPI-protected key file is created beside it:
+
+```text
+%LocalAppData%\FindHistory\findhistory.db.key
 ```
 
 Settings location:
@@ -561,7 +591,7 @@ Grouping does not change search filters or export scope. Group counts describe t
 
 ### Tests and performance
 
-The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, migration, database move/switch, settings persistence, and live file watching.
+The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, migration, database move/switch, settings persistence, and live file watching.
 
 Heatmap date selection, saved-search application, individual filter removal, and filter reset are tested with the real WPF dispatcher and view model. Tests use temporary databases, settings, and Recent Items folders. They do not change your history or startup settings.
 

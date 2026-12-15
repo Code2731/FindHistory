@@ -142,7 +142,9 @@ public partial class App : System.Windows.Application
             {
                 var settingsWindow = new StorageSettingsWindow(_viewModel);
                 settingsWindow.Show();
-                if (e.Args.Contains("--scroll-settings-auto-retention", StringComparer.OrdinalIgnoreCase))
+                if (e.Args.Contains("--scroll-settings-encryption", StringComparer.OrdinalIgnoreCase))
+                    settingsWindow.PrepareEncryptionScreenshot();
+                else if (e.Args.Contains("--scroll-settings-auto-retention", StringComparer.OrdinalIgnoreCase))
                     settingsWindow.PrepareAutoRetentionScreenshot();
                 else if (e.Args.Contains("--scroll-settings-bottom", StringComparer.OrdinalIgnoreCase))
                     settingsWindow.PrepareBottomScreenshot();

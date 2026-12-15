@@ -364,6 +364,29 @@ internal static class SavedSearchViewModelTests
         Check(!restored.AutoRetentionEnabled && restored.AutoRetentionDays == 0 &&
               restored.AutoRetentionMaxItems == 0,
             "자동 보존 통합 테스트 정리가 설정을 되돌리지 않았습니다.");
+
+        Check(!vm.IsDatabaseEncrypted && vm.DatabaseEncryptionStatusText == "암호화되지 않음",
+            "새 DB의 화면 모델 암호화 상태가 올바르지 않습니다.");
+        var encryptionNotifications = new List<string?>();
+        vm.PropertyChanged += (_, e) => encryptionNotifications.Add(e.PropertyName);
+        Check(await vm.EnableDatabaseEncryptionAsync() && vm.IsDatabaseEncrypted &&
+              vm.DatabaseEncryptionStatusText == "암호화됨 (SQLCipher · DPAPI 키)" &&
+              DatabaseKeyFile.Exists(database.DatabasePath) &&
+              encryptionNotifications.Contains(nameof(MainViewModel.IsDatabaseEncrypted)),
+            "화면 모델 DB 암호화 활성화가 상태와 알림을 갱신하지 못했습니다.");
+        var encryptedDiagnostics = await vm.BuildDiagnosticsReportAsync();
+        Check(encryptedDiagnostics.Contains("DB 암호화", StringComparison.Ordinal) &&
+              encryptedDiagnostics.Contains("SQLCipher", StringComparison.Ordinal) &&
+              (await database.SearchAsync("preset", null)).Count == 4,
+            "DB 암호화 후 진단 보고서 또는 검색이 올바르지 않습니다.");
+        Check(await vm.DisableDatabaseEncryptionAsync() && !vm.IsDatabaseEncrypted &&
+              vm.DatabaseEncryptionStatusText == "암호화되지 않음" &&
+              !DatabaseKeyFile.Exists(database.DatabasePath) &&
+              (await database.SearchAsync("preset", null)).Count == 4,
+            "화면 모델 DB 암호화 해제가 상태와 데이터를 올바르게 유지하지 못했습니다.");
+        var decryptedDiagnostics = await vm.BuildDiagnosticsReportAsync();
+        Check(decryptedDiagnostics.Contains("암호화되지 않음", StringComparison.Ordinal),
+            "DB 암호화 해제 후 진단 보고서가 상태를 반영하지 않았습니다.");
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

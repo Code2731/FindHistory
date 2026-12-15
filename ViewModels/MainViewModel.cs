@@ -755,6 +755,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(SelectedLanguage));
         OnPropertyChanged(nameof(RecordingToggleText));
         OnPropertyChanged(nameof(StorageStatisticsText));
+        OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
         if (_initialized)
         {
             ScheduleReload();
@@ -877,6 +878,78 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string DatabasePath => _database.DatabasePath;
 
     public string DatabaseDirectory => Path.GetDirectoryName(DatabasePath) ?? DatabasePath;
+
+    public bool IsDatabaseEncrypted => _database.IsEncrypted;
+
+    public string DatabaseEncryptionStatusText => LocalizationManager.Instance.Translate(
+        IsDatabaseEncrypted ? "암호화됨 (SQLCipher · DPAPI 키)" : "암호화되지 않음");
+
+    public async Task<bool> EnableDatabaseEncryptionAsync()
+    {
+        if (_database.IsEncrypted)
+        {
+            StatusText = LocalizationManager.Instance.Translate("DB가 이미 암호화되어 있습니다.");
+            return false;
+        }
+
+        IsBusy = true;
+        StatusText = LocalizationManager.Instance.Translate("DB를 암호화하는 중…");
+        try
+        {
+            await _database.EnableEncryptionAsync();
+            await RefreshStorageStatisticsAsync();
+            StatusText = LocalizationManager.Instance.Translate(
+                "DB 암호화를 켰습니다. 같은 폴더의 findhistory.db.key 파일도 함께 보관하세요.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Enabling database encryption failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "DB 암호화 실패: {0}", "Database encryption failed: {0}", ex.Message);
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(IsDatabaseEncrypted));
+            OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
+            OnPropertyChanged(nameof(DatabaseSizeText));
+        }
+    }
+
+    public async Task<bool> DisableDatabaseEncryptionAsync()
+    {
+        if (!_database.IsEncrypted)
+        {
+            StatusText = LocalizationManager.Instance.Translate("DB가 암호화되어 있지 않습니다.");
+            return false;
+        }
+
+        IsBusy = true;
+        StatusText = LocalizationManager.Instance.Translate("DB 암호화를 해제하는 중…");
+        try
+        {
+            await _database.DisableEncryptionAsync();
+            await RefreshStorageStatisticsAsync();
+            StatusText = LocalizationManager.Instance.Translate("DB 암호화를 해제했습니다.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Disabling database encryption failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "DB 암호화 해제 실패: {0}", "Disabling database encryption failed: {0}", ex.Message);
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(IsDatabaseEncrypted));
+            OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
+            OnPropertyChanged(nameof(DatabaseSizeText));
+        }
+    }
 
     public bool IsRecordingPaused => _monitor.IsRecordingPaused;
     public string RecordingToggleText => LocalizationManager.Instance.Translate(
@@ -1719,6 +1792,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             .AppendLine(isEnglish ? "[Database]" : "[데이터베이스]")
             .AppendLine($"{Label("경로")}: {DatabasePath}")
             .AppendLine($"{Label("파일 크기")}: {FormatBytes(databaseBytes)}")
+            .AppendLine($"{Label("DB 암호화")}: {DatabaseEncryptionStatusText}")
             .AppendLine($"{Label("고유 항목")}: {database.UniqueItems:N0} {(isEnglish ? "items" : "개")}")
             .AppendLine($"{Label("누적 열기 횟수")}: {database.TotalOpenCount:N0} {(isEnglish ? "opens" : "회")}")
             .AppendLine($"{Label("저장된 날짜 이벤트")}: {database.StoredEvents:N0} {(isEnglish ? "events" : "개")}")
@@ -1783,6 +1857,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(DatabasePath));
         OnPropertyChanged(nameof(DatabaseDirectory));
         OnPropertyChanged(nameof(DatabaseSizeText));
+        OnPropertyChanged(nameof(IsDatabaseEncrypted));
+        OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
     }
 
     private async Task RefreshAsync()

@@ -14,6 +14,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
     private const int MaximumActivitySqlBuckets = 366;
     private string _connectionString;
     private string _databasePath;
+    private string? _activePassword;
     private bool _ftsAvailable;
     private readonly OperationGate _databaseGate;
     private readonly OperationGate _databasePathGate;
@@ -75,12 +76,13 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
     public RecentDatabase(string databasePath)
     {
         _databasePath = Path.GetFullPath(databasePath);
-        _connectionString = BuildConnectionString(_databasePath);
+        _connectionString = BuildConnectionString(_databasePath, null);
         _databaseGate = new OperationGate(() => Volatile.Read(ref _disposeState) != 0);
         _databasePathGate = new OperationGate(() => Volatile.Read(ref _disposeState) != 0);
     }
 
     public string DatabasePath => _databasePath;
+    public bool IsEncrypted => _activePassword is not null;
 
     public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
@@ -147,14 +149,37 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
 
     // Connection pooling stays disabled so MoveToAsync can checkpoint, close every handle,
     // and move the SQLite file without pooled native connections retaining it.
-    private static string BuildConnectionString(string databasePath) =>
-        new SqliteConnectionStringBuilder
+    private static string BuildConnectionString(string databasePath, string? password)
+    {
+        var builder = new SqliteConnectionStringBuilder
         {
             DataSource = databasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Cache = SqliteCacheMode.Shared,
             Pooling = false
-        }.ToString();
+        };
+        if (!string.IsNullOrEmpty(password))
+        {
+            builder.Password = password;
+        }
+        return builder.ToString();
+    }
+
+    private static string BuildReadOnlyConnectionString(string databasePath, string? password)
+    {
+        var builder = new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Cache = SqliteCacheMode.Private,
+            Pooling = false
+        };
+        if (!string.IsNullOrEmpty(password))
+        {
+            builder.Password = password;
+        }
+        return builder.ToString();
+    }
 
     public async Task InitializeAsync()
     {
@@ -162,12 +187,55 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         await _databaseGate.WaitAsync();
         try
         {
+            SetActivePassword(ResolvePasswordForPath(_databasePath));
             await InitializeCoreAsync();
         }
         finally
         {
             _databaseGate.Release();
         }
+    }
+
+    private void SetActivePassword(string? password)
+    {
+        _activePassword = string.IsNullOrEmpty(password) ? null : password;
+        _connectionString = BuildConnectionString(_databasePath, _activePassword);
+    }
+
+    private static bool HasPlaintextSqliteHeader(string databasePath)
+    {
+        try
+        {
+            using var stream = new FileStream(databasePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (stream.Length < 16)
+            {
+                return false;
+            }
+            Span<byte> header = stackalloc byte[16];
+            return stream.Read(header) == 16 && header.SequenceEqual("SQLite format 3\0"u8);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static string? ResolvePasswordForPath(string databasePath)
+    {
+        if (!File.Exists(databasePath) || new FileInfo(databasePath).Length == 0)
+        {
+            return null;
+        }
+        if (HasPlaintextSqliteHeader(databasePath))
+        {
+            return null;
+        }
+        if (!DatabaseKeyFile.Exists(databasePath))
+        {
+            throw new InvalidDataException(
+                "암호화된 FindHistory 데이터베이스입니다. 같은 폴더의 키 파일(findhistory.db.key)이 필요합니다.");
+        }
+        return DatabaseKeyFile.Load(databasePath);
     }
 
     private async Task InitializeCoreAsync(CancellationToken cancellationToken = default)
@@ -1008,13 +1076,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             var temporaryPath = targetPath + $".{Guid.NewGuid():N}.tmp";
             try
             {
-                var readOnlyConnectionString = new SqliteConnectionStringBuilder
-                {
-                    DataSource = _databasePath,
-                    Mode = SqliteOpenMode.ReadOnly,
-                    Cache = SqliteCacheMode.Private,
-                    Pooling = false
-                }.ToString();
+                var readOnlyConnectionString =
+                    BuildReadOnlyConnectionString(_databasePath, _activePassword);
                 await using var connection = new SqliteConnection(readOnlyConnectionString);
                 await connection.OpenAsync(cancellationToken);
                 await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -2020,21 +2083,33 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
                 var sourcePath = _databasePath;
                 var sourceFtsAvailable = _ftsAvailable;
-                var temporaryPath = targetPath + $".{Guid.NewGuid():N}.tmp";
+                var temporaryPath = Path.Combine(Path.GetDirectoryName(targetPath)!,
+                    $".fh-{Guid.NewGuid():N}.tmp");
+                var temporaryKeyPath = DatabaseKeyFile.GetKeyPath(temporaryPath);
+                var targetKeyPath = DatabaseKeyFile.GetKeyPath(targetPath);
                 var targetCreated = false;
                 var pathPersisted = false;
                 try
                 {
-                    await BackupDatabaseFileAsync(sourcePath, temporaryPath, cancellationToken);
-                    await ValidateFindHistoryDatabaseAsync(temporaryPath, cancellationToken);
+                    await CopyDatabaseFileAsync(sourcePath, _activePassword,
+                        temporaryPath, _activePassword, cancellationToken);
+                    await ValidateFindHistoryDatabaseAsync(temporaryPath, _activePassword, cancellationToken);
+                    if (_activePassword is not null)
+                    {
+                        DatabaseKeyFile.Save(temporaryPath, _activePassword);
+                    }
                     File.Move(temporaryPath, targetPath);
                     targetCreated = true;
+                    if (_activePassword is not null)
+                    {
+                        File.Move(temporaryKeyPath, targetKeyPath, overwrite: true);
+                    }
 
                     // The old database remains intact until the new path is persisted and opened.
                     persistNewPath?.Invoke(targetPath);
                     pathPersisted = persistNewPath is not null;
                     _databasePath = targetPath;
-                    _connectionString = BuildConnectionString(_databasePath);
+                    _connectionString = BuildConnectionString(_databasePath, _activePassword);
                     try
                     {
                         await InitializeCoreAsync(cancellationToken);
@@ -2042,7 +2117,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     catch
                     {
                         _databasePath = sourcePath;
-                        _connectionString = BuildConnectionString(sourcePath);
+                        _connectionString = BuildConnectionString(sourcePath, _activePassword);
                         _ftsAvailable = sourceFtsAvailable;
                         throw;
                     }
@@ -2052,6 +2127,7 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     DeleteCheckpointSidecar(temporaryPath);
                     DeleteCheckpointSidecar(temporaryPath + "-wal");
                     DeleteCheckpointSidecar(temporaryPath + "-shm");
+                    DeleteCheckpointSidecar(temporaryKeyPath);
                     if (targetCreated && !pathPersisted &&
                         !string.Equals(_databasePath, targetPath, StringComparison.OrdinalIgnoreCase))
                     {
@@ -2089,11 +2165,14 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 throw new IOException("백업 파일은 현재 데이터베이스와 다른 경로여야 합니다.");
             }
 
-            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            var temporaryPath = targetPath + $".{Guid.NewGuid():N}.tmp";
+            var targetDirectory = Path.GetDirectoryName(targetPath)!;
+            Directory.CreateDirectory(targetDirectory);
+            var temporaryPath = Path.Combine(targetDirectory,
+                $".fh-{Guid.NewGuid():N}.tmp");
             try
             {
-                await BackupDatabaseFileAsync(_databasePath, temporaryPath, cancellationToken);
+                await CopyDatabaseFileAsync(_databasePath, _activePassword,
+                    temporaryPath, _activePassword, cancellationToken);
                 File.Move(temporaryPath, targetPath, overwrite: true);
             }
             finally
@@ -2129,16 +2208,26 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                     throw new IOException("현재 데이터베이스 파일 자체는 복원 원본으로 선택할 수 없습니다.");
                 }
 
-                await ValidateFindHistoryDatabaseAsync(sourcePath, cancellationToken);
+                var sourceIsEncrypted = LooksLikeEncryptedDatabase(sourcePath);
+                if (sourceIsEncrypted && _activePassword is null)
+                {
+                    throw new InvalidDataException(
+                        "암호화된 백업은 현재 DB가 암호화된 상태에서만 복원할 수 있습니다. 먼저 DB 암호화를 켜세요.");
+                }
+                var sourcePassword = sourceIsEncrypted ? _activePassword : null;
+                var targetPassword = _activePassword;
+                await ValidateFindHistoryDatabaseAsync(sourcePath, sourcePassword, cancellationToken);
                 var directory = Path.GetDirectoryName(_databasePath)!;
                 var stagedPath = Path.Combine(directory, $"findhistory-restore-{Guid.NewGuid():N}.tmp");
                 var safetyPath = _databasePath + $".before-restore-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bak";
                 try
                 {
-                    await BackupDatabaseFileAsync(sourcePath, stagedPath, cancellationToken);
-                    await ValidateFindHistoryDatabaseAsync(stagedPath, cancellationToken);
+                    await CopyDatabaseFileAsync(sourcePath, sourcePassword,
+                        stagedPath, targetPassword, cancellationToken);
+                    await ValidateFindHistoryDatabaseAsync(stagedPath, targetPassword, cancellationToken);
                     await CheckpointAsync(cancellationToken);
-                    await BackupDatabaseFileAsync(_databasePath, safetyPath, cancellationToken);
+                    await CopyDatabaseFileAsync(_databasePath, _activePassword,
+                        safetyPath, _activePassword, cancellationToken);
                     File.Move(stagedPath, _databasePath, overwrite: true);
                     DeleteCheckpointSidecar(_databasePath + "-wal");
                     DeleteCheckpointSidecar(_databasePath + "-shm");
@@ -2174,6 +2263,12 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    private static bool LooksLikeEncryptedDatabase(string databasePath)
+    {
+        var file = new FileInfo(databasePath);
+        return file.Exists && file.Length >= 16 && !HasPlaintextSqliteHeader(databasePath);
+    }
+
     private static async Task BackupDatabaseFileAsync(
         string sourcePath, string destinationPath, CancellationToken cancellationToken)
     {
@@ -2198,6 +2293,68 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         await Task.Run(() => source.BackupDatabase(destination), cancellationToken);
     }
 
+    private static async Task CopyDatabaseFileAsync(
+        string sourcePath,
+        string? sourcePassword,
+        string destinationPath,
+        string? destinationPassword,
+        CancellationToken cancellationToken)
+    {
+        if (sourcePassword is null && destinationPassword is null)
+        {
+            await BackupDatabaseFileAsync(sourcePath, destinationPath, cancellationToken);
+            return;
+        }
+
+        if (File.Exists(destinationPath))
+        {
+            File.Delete(destinationPath);
+        }
+
+        var sourceConnectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = sourcePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Private,
+            Pooling = false
+        };
+        if (!string.IsNullOrEmpty(sourcePassword))
+        {
+            sourceConnectionString.Password = sourcePassword;
+        }
+
+        var destinationLiteral = Path.GetFullPath(destinationPath)
+            .Replace('\\', '/').Replace("'", "''");
+        var keyClause = destinationPassword is null
+            ? "KEY ''"
+            : $"KEY '{destinationPassword.Replace("'", "''")}'";
+        await using var source = new SqliteConnection(sourceConnectionString.ToString());
+        await source.OpenAsync(cancellationToken);
+        await using var command = source.CreateCommand();
+        command.CommandText =
+            $"ATTACH DATABASE '{destinationLiteral}' AS exported {keyClause};";
+        await command.ExecuteNonQueryAsync(cancellationToken);
+        try
+        {
+            command.CommandText = "SELECT sqlcipher_export('exported');";
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            command.CommandText = "DETACH DATABASE exported;";
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                command.CommandText = "DETACH DATABASE exported;";
+                await command.ExecuteNonQueryAsync(CancellationToken.None);
+            }
+            catch (SqliteException)
+            {
+            }
+            throw;
+        }
+    }
+
     public async Task UseAsync(string databasePath, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
@@ -2213,12 +2370,15 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             await _databasePathGate.WaitAsync(cancellationToken);
             try
             {
-                await ValidateFindHistoryDatabaseAsync(targetPath, cancellationToken);
+                var targetPassword = ResolvePasswordForPath(targetPath);
+                await ValidateFindHistoryDatabaseAsync(targetPath, targetPassword, cancellationToken);
                 var previousPath = _databasePath;
                 var previousConnectionString = _connectionString;
+                var previousPassword = _activePassword;
                 var previousFtsAvailable = _ftsAvailable;
                 _databasePath = targetPath;
-                _connectionString = BuildConnectionString(_databasePath);
+                _activePassword = targetPassword;
+                _connectionString = BuildConnectionString(_databasePath, _activePassword);
                 try
                 {
                     await InitializeCoreAsync(cancellationToken);
@@ -2226,9 +2386,136 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 catch
                 {
                     _databasePath = previousPath;
+                    _activePassword = previousPassword;
                     _connectionString = previousConnectionString;
                     _ftsAvailable = previousFtsAvailable;
                     throw;
+                }
+            }
+            finally
+            {
+                _databasePathGate.Release();
+            }
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
+    public async Task EnableEncryptionAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await _databasePathGate.WaitAsync(cancellationToken);
+            try
+            {
+                if (_activePassword is not null)
+                {
+                    throw new InvalidOperationException("데이터베이스가 이미 암호화되어 있습니다.");
+                }
+
+                await CheckpointAsync(cancellationToken);
+                var password = DatabaseKeyFile.CreatePassword();
+                var temporaryPath = _databasePath + $".{Guid.NewGuid():N}.encrypt.tmp";
+                var keySaved = false;
+                var swapped = false;
+                try
+                {
+                    // Persist the protected key before replacing the database so a crash after
+                    // the swap never leaves an encrypted file without its key.
+                    DatabaseKeyFile.Save(_databasePath, password);
+                    keySaved = true;
+                    await CopyDatabaseFileAsync(_databasePath, _activePassword,
+                        temporaryPath, password, cancellationToken);
+                    await ValidateFindHistoryDatabaseAsync(temporaryPath, password, cancellationToken);
+                    File.Move(temporaryPath, _databasePath, overwrite: true);
+                    swapped = true;
+                    DeleteCheckpointSidecar(_databasePath + "-wal");
+                    DeleteCheckpointSidecar(_databasePath + "-shm");
+                    _activePassword = password;
+                    _connectionString = BuildConnectionString(_databasePath, _activePassword);
+                    await InitializeCoreAsync(cancellationToken);
+                }
+                catch
+                {
+                    if (swapped)
+                    {
+                        _activePassword = password;
+                        _connectionString = BuildConnectionString(_databasePath, _activePassword);
+                    }
+                    else if (keySaved)
+                    {
+                        DatabaseKeyFile.Delete(_databasePath);
+                    }
+                    throw;
+                }
+                finally
+                {
+                    DeleteCheckpointSidecar(temporaryPath);
+                    DeleteCheckpointSidecar(temporaryPath + "-wal");
+                    DeleteCheckpointSidecar(temporaryPath + "-shm");
+                }
+            }
+            finally
+            {
+                _databasePathGate.Release();
+            }
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
+    public async Task DisableEncryptionAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await _databasePathGate.WaitAsync(cancellationToken);
+            try
+            {
+                if (_activePassword is null)
+                {
+                    throw new InvalidOperationException("데이터베이스가 암호화되어 있지 않습니다.");
+                }
+
+                await CheckpointAsync(cancellationToken);
+                var password = _activePassword;
+                var temporaryPath = _databasePath + $".{Guid.NewGuid():N}.decrypt.tmp";
+                var swapped = false;
+                try
+                {
+                    await CopyDatabaseFileAsync(_databasePath, password,
+                        temporaryPath, null, cancellationToken);
+                    await ValidateFindHistoryDatabaseAsync(temporaryPath, null, cancellationToken);
+                    File.Move(temporaryPath, _databasePath, overwrite: true);
+                    swapped = true;
+                    DeleteCheckpointSidecar(_databasePath + "-wal");
+                    DeleteCheckpointSidecar(_databasePath + "-shm");
+                    _activePassword = null;
+                    _connectionString = BuildConnectionString(_databasePath, null);
+                    await InitializeCoreAsync(cancellationToken);
+                    DatabaseKeyFile.Delete(_databasePath);
+                }
+                catch
+                {
+                    if (swapped)
+                    {
+                        _activePassword = null;
+                        _connectionString = BuildConnectionString(_databasePath, null);
+                    }
+                    throw;
+                }
+                finally
+                {
+                    DeleteCheckpointSidecar(temporaryPath);
+                    DeleteCheckpointSidecar(temporaryPath + "-wal");
+                    DeleteCheckpointSidecar(temporaryPath + "-shm");
                 }
             }
             finally
@@ -2265,7 +2552,11 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
     private static bool TryDeleteDatabaseFiles(string databasePath)
     {
         var succeeded = true;
-        foreach (var path in new[] { databasePath, databasePath + "-wal", databasePath + "-shm" })
+        foreach (var path in new[]
+                 {
+                     databasePath, databasePath + "-wal", databasePath + "-shm",
+                     DatabaseKeyFile.GetKeyPath(databasePath)
+                 })
         {
             try
             {
@@ -2285,14 +2576,23 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
     }
 
     private static async Task ValidateFindHistoryDatabaseAsync(string databasePath,
-        CancellationToken cancellationToken)
+        string? password, CancellationToken cancellationToken)
     {
-        var readOnlyConnectionString = new SqliteConnectionStringBuilder
+        try
         {
-            DataSource = databasePath,
-            Mode = SqliteOpenMode.ReadOnly,
-            Pooling = false
-        }.ToString();
+            await ValidateFindHistoryDatabaseCoreAsync(databasePath, password, cancellationToken);
+        }
+        catch (SqliteException ex)
+        {
+            throw new InvalidDataException(
+                "암호화된 데이터베이스의 키가 일치하지 않거나 데이터베이스가 손상되었습니다.", ex);
+        }
+    }
+
+    private static async Task ValidateFindHistoryDatabaseCoreAsync(string databasePath,
+        string? password, CancellationToken cancellationToken)
+    {
+        var readOnlyConnectionString = BuildReadOnlyConnectionString(databasePath, password);
 
         await using var connection = new SqliteConnection(readOnlyConnectionString);
         await connection.OpenAsync(cancellationToken);

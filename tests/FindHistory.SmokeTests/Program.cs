@@ -3702,6 +3702,224 @@ try
         }
     }
 
+    {
+        var encryptionRoot = Path.Combine(testRoot, "db-encryption");
+        Directory.CreateDirectory(encryptionRoot);
+        var keyRoundtripDatabase = Path.Combine(encryptionRoot, "key-roundtrip.db");
+        var keyPassword = DatabaseKeyFile.CreatePassword();
+        Assert(keyPassword.Length >= 32 && !DatabaseKeyFile.Exists(keyRoundtripDatabase),
+            "DB 암호화 키 생성 또는 초기 상태가 올바르지 않습니다.");
+        DatabaseKeyFile.Save(keyRoundtripDatabase, keyPassword);
+        Assert(DatabaseKeyFile.Exists(keyRoundtripDatabase) &&
+               DatabaseKeyFile.Load(keyRoundtripDatabase) == keyPassword,
+            "DPAPI 보호 DB 암호화 키 저장·복원이 동작하지 않았습니다.");
+        var keyFileText = await File.ReadAllTextAsync(DatabaseKeyFile.GetKeyPath(keyRoundtripDatabase));
+        Assert(!keyFileText.Contains(keyPassword, StringComparison.Ordinal) &&
+               keyFileText.StartsWith("FindHistory.Key.v1", StringComparison.Ordinal),
+            "DB 암호화 키 파일에 평문 키가 저장되었습니다.");
+        var corruptKeyDatabase = Path.Combine(encryptionRoot, "corrupt-key.db");
+        await File.WriteAllTextAsync(DatabaseKeyFile.GetKeyPath(corruptKeyDatabase),
+            "FindHistory.Key.v1\nnot-base64!");
+        await AssertThrowsAsync(() => Task.Run(() => DatabaseKeyFile.Load(corruptKeyDatabase)),
+            "손상된 DB 암호화 키 파일을 해독하지 못했습니다.");
+        await File.WriteAllTextAsync(DatabaseKeyFile.GetKeyPath(corruptKeyDatabase), "wrong\nabcd");
+        await AssertThrowsAsync(() => Task.Run(() => DatabaseKeyFile.Load(corruptKeyDatabase)),
+            "형식이 잘못된 DB 암호화 키 파일을 거부하지 않았습니다.");
+
+        static RecentItemCandidate EncryptionCandidate(string root, string name, DateTimeOffset time,
+            CollectionSource source = CollectionSource.Recent) =>
+            new(Path.Combine(root, name), name, Path.GetExtension(name).TrimStart('.').ToUpperInvariant(),
+                "파일", Path.Combine(root, name + ".lnk"), time, true, source,
+                source == CollectionSource.Recent ? RecordConfidence.Exact : RecordConfidence.Estimated);
+        var encryptionDbPath = Path.Combine(encryptionRoot, "findhistory.db");
+        var backupPlainPath = Path.Combine(encryptionRoot, "plain-before-encryption.fhbackup");
+        var backupEncryptedPath = Path.Combine(encryptionRoot, "encrypted-backup.fhbackup");
+        var movedEncryptedPath = Path.Combine(encryptionRoot, "moved", "findhistory.db");
+        Directory.CreateDirectory(Path.GetDirectoryName(movedEncryptedPath)!);
+        var encryptionTime = new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
+        await using (var encryptionDatabase = new RecentDatabase(encryptionDbPath))
+        {
+            await encryptionDatabase.InitializeAsync();
+            Assert(!encryptionDatabase.IsEncrypted && await ReadHeaderAsync(encryptionDbPath) == "SQLite format 3\0",
+                "새 DB가 기본 평문 형식이 아닙니다.");
+            await encryptionDatabase.UpsertAsync(
+                EncryptionCandidate(encryptionRoot, "encrypted-alpha.txt", encryptionTime));
+            await encryptionDatabase.UpsertAsync(
+                EncryptionCandidate(encryptionRoot, "encrypted-alpha.txt", encryptionTime.AddHours(1),
+                    CollectionSource.JumpList));
+            await encryptionDatabase.UpsertAsync(
+                EncryptionCandidate(encryptionRoot, "encrypted-beta.pdf", encryptionTime.AddMinutes(30)));
+            var statsBeforeEncryption = await encryptionDatabase.GetStatsAsync();
+            var diagnosticsBeforeEncryption = await encryptionDatabase.GetDiagnosticsAsync();
+            await encryptionDatabase.BackupToAsync(backupPlainPath);
+            Assert(await ReadHeaderAsync(backupPlainPath) == "SQLite format 3\0",
+                "암호화 전 평문 백업 헤더가 올바르지 않습니다.");
+
+            await encryptionDatabase.EnableEncryptionAsync();
+            Assert(encryptionDatabase.IsEncrypted && DatabaseKeyFile.Exists(encryptionDbPath),
+                "DB 암호화를 켠 뒤 상태 또는 키 파일이 올바르지 않습니다.");
+            var encryptedHeader = await ReadHeaderAsync(encryptionDbPath);
+            Assert(encryptedHeader != "SQLite format 3\0",
+                "DB 암호화를 켠 뒤 파일이 여전히 평문 SQLite 헤더입니다.");
+            var activePassword = DatabaseKeyFile.Load(encryptionDbPath);
+            await AssertThrowsAsync(async () =>
+            {
+                await using var rawConnection = new SqliteConnection(
+                    $"Data Source={encryptionDbPath};Pooling=False");
+                await rawConnection.OpenAsync();
+                await using var rawCommand = rawConnection.CreateCommand();
+                rawCommand.CommandText = "SELECT COUNT(*) FROM recent_items;";
+                await rawCommand.ExecuteScalarAsync();
+            }, "암호화된 DB가 키 없이 읽혔습니다.");
+            Assert(await encryptionDatabase.GetStatsAsync() == statsBeforeEncryption &&
+                   await encryptionDatabase.GetDiagnosticsAsync() == diagnosticsBeforeEncryption,
+                "DB 암호화 전후 통계가 달라졌습니다.");
+            Assert((await encryptionDatabase.SearchAsync("encrypted-alpha", null)).Count == 1 &&
+                   (await encryptionDatabase.SearchAsync("encrypted-beta", null)).Count == 1,
+                "DB 암호화 후 검색이 동작하지 않습니다.");
+            await AssertFtsIntegrityAsync(encryptionDbPath, activePassword);
+            var encryptedCsvPath = Path.Combine(encryptionRoot, "encrypted-export.csv");
+            var encryptedJsonPath = Path.Combine(encryptionRoot, "encrypted-export.json");
+            await encryptionDatabase.ExportToAsync(encryptedCsvPath, "csv");
+            await encryptionDatabase.ExportSearchToAsync(encryptedJsonPath, "json", "encrypted-alpha", null);
+            Assert(File.ReadAllText(encryptedCsvPath).Contains("encrypted-alpha.txt", StringComparison.Ordinal) &&
+                   (await ReadExportItemsAsync(encryptedJsonPath)).Length == 1,
+                "암호화된 DB의 CSV·JSON 내보내기가 동작하지 않습니다.");
+            await encryptionDatabase.BackupToAsync(backupEncryptedPath);
+            Assert(await ReadHeaderAsync(backupEncryptedPath) != "SQLite format 3\0",
+                "암호화된 DB의 백업이 평문으로 저장되었습니다.");
+            await encryptionDatabase.CompactAsync(encryptionDbPath);
+            Assert(encryptionDatabase.IsEncrypted && DatabaseKeyFile.Exists(encryptionDbPath) &&
+                   (await encryptionDatabase.SearchAsync("encrypted-beta", null)).Count == 1,
+                "암호화된 DB 공간 정리 후 상태 또는 검색이 손상되었습니다.");
+            await AssertFtsIntegrityAsync(encryptionDbPath, activePassword);
+
+            await encryptionDatabase.UpsertAsync(
+                EncryptionCandidate(encryptionRoot, "encrypted-after-backup.txt", encryptionTime.AddHours(2)));
+            var encryptedSafetyPath = await encryptionDatabase.RestoreFromAsync(backupEncryptedPath);
+            Assert(File.Exists(encryptedSafetyPath) && encryptionDatabase.IsEncrypted &&
+                   DatabaseKeyFile.Exists(encryptionDbPath) &&
+                   await ReadHeaderAsync(encryptionDbPath) != "SQLite format 3\0",
+                "암호화 백업 복원 후 암호화 상태가 유지되지 않았습니다.");
+            Assert((await encryptionDatabase.SearchAsync("encrypted-after-backup", null)).Count == 0 &&
+                   (await encryptionDatabase.SearchAsync("encrypted-alpha", null)).Count == 1,
+                "암호화 백업 복원이 데이터를 원래 상태로 되돌리지 않았습니다.");
+            await AssertFtsIntegrityAsync(encryptionDbPath, activePassword);
+
+            await encryptionDatabase.UpsertAsync(
+                EncryptionCandidate(encryptionRoot, "encrypted-after-plain-backup.txt",
+                    encryptionTime.AddHours(3)));
+            var plainIntoSafetyPath = await encryptionDatabase.RestoreFromAsync(backupPlainPath);
+            Assert(File.Exists(plainIntoSafetyPath) && encryptionDatabase.IsEncrypted &&
+                   DatabaseKeyFile.Exists(encryptionDbPath) &&
+                   await ReadHeaderAsync(encryptionDbPath) != "SQLite format 3\0",
+                "평문 백업을 암호화 DB로 복원했을 때 DB가 다시 암호화되지 않았습니다.");
+            Assert((await encryptionDatabase.SearchAsync("encrypted-after-plain-backup", null)).Count == 0 &&
+                   (await encryptionDatabase.SearchAsync("encrypted-beta", null)).Count == 1 &&
+                   (await encryptionDatabase.GetDiagnosticsAsync()).StoredEvents == 3,
+                "평문 백업을 암호화 DB로 복원한 데이터가 올바르지 않습니다.");
+            await AssertFtsIntegrityAsync(encryptionDbPath, activePassword);
+
+            var encryptionPreviousRemoved = await encryptionDatabase.MoveToAsync(movedEncryptedPath);
+            Assert(encryptionPreviousRemoved && encryptionDatabase.IsEncrypted &&
+                   File.Exists(movedEncryptedPath) &&
+                   DatabaseKeyFile.Exists(movedEncryptedPath) &&
+                   !File.Exists(encryptionDbPath) && !DatabaseKeyFile.Exists(encryptionDbPath),
+                "암호화 DB 이동이 본문·키 파일을 함께 이동하지 못했습니다.");
+            Assert(await ReadHeaderAsync(movedEncryptedPath) != "SQLite format 3\0",
+                "이동한 암호화 DB가 평문으로 변했습니다.");
+        }
+
+        var missingKeyDatabasePath = Path.Combine(encryptionRoot, "missing-key.db");
+        File.Copy(movedEncryptedPath, missingKeyDatabasePath);
+        await using (var missingKeyDatabase = new RecentDatabase(missingKeyDatabasePath))
+        {
+            await AssertThrowsAsync(() => missingKeyDatabase.InitializeAsync(),
+                "키 파일 없는 암호화 DB 열기가 실패하지 않았습니다.");
+        }
+
+        await using (var reopenedEncryptedDatabase = new RecentDatabase(movedEncryptedPath))
+        {
+            await reopenedEncryptedDatabase.InitializeAsync();
+            Assert(reopenedEncryptedDatabase.IsEncrypted &&
+                   (await reopenedEncryptedDatabase.SearchAsync("encrypted-alpha", null)).Count == 1,
+                "암호화 DB를 다시 열어 검색하지 못했습니다.");
+            await AssertFtsIntegrityAsync(movedEncryptedPath,
+                DatabaseKeyFile.Load(movedEncryptedPath));
+
+            var autoEncryptionSettings =
+                new AppSettingsService(Path.Combine(encryptionRoot, "as.json"));
+            autoEncryptionSettings.SetAutoBackup(true, 2);
+            var autoEncryptionDirectory = Path.Combine(encryptionRoot, "ab");
+            await using (var encryptedAutoBackup = new AutoBackupService(
+                             reopenedEncryptedDatabase, autoEncryptionSettings, logger,
+                             autoEncryptionDirectory, () => encryptionTime))
+            {
+                await encryptedAutoBackup.CheckAsync();
+                var encryptedAutoBackupFile =
+                    Directory.GetFiles(autoEncryptionDirectory, "*.fhbackup").Single();
+                Assert(await ReadHeaderAsync(encryptedAutoBackupFile) != "SQLite format 3\0",
+                    "자동 백업이 암호화된 DB를 평문으로 저장했습니다.");
+            }
+
+            var failedEncryptedMovePath = Path.Combine(encryptionRoot, "failed-encrypted-move",
+                "findhistory.db");
+            Directory.CreateDirectory(Path.GetDirectoryName(failedEncryptedMovePath)!);
+            await AssertThrowsAsync(() => reopenedEncryptedDatabase.MoveToAsync(
+                    failedEncryptedMovePath, _ => throw new IOException("설정 저장 실패")),
+                "암호화 DB 이동의 설정 저장 실패가 전파되지 않았습니다.");
+            Assert(!File.Exists(failedEncryptedMovePath) &&
+                   !DatabaseKeyFile.Exists(failedEncryptedMovePath) &&
+                   File.Exists(movedEncryptedPath) && DatabaseKeyFile.Exists(movedEncryptedPath) &&
+                   reopenedEncryptedDatabase.IsEncrypted &&
+                   (await reopenedEncryptedDatabase.SearchAsync("encrypted-alpha", null)).Count == 1,
+                "암호화 DB 이동 실패 후 원본·키 파일이 손상되었거나 대상 키 파일이 남았습니다.");
+
+            var plaintextSecondPath = Path.Combine(encryptionRoot, "plain-second.db");
+            await using (var plaintextSecond = new RecentDatabase(plaintextSecondPath))
+            {
+                await plaintextSecond.InitializeAsync();
+                await plaintextSecond.UpsertAsync(
+                    EncryptionCandidate(encryptionRoot, "plain-second.txt", encryptionTime));
+            }
+            await reopenedEncryptedDatabase.UseAsync(plaintextSecondPath);
+            Assert(!reopenedEncryptedDatabase.IsEncrypted &&
+                   (await reopenedEncryptedDatabase.SearchAsync("plain-second", null)).Count == 1,
+                "암호화 DB에서 평문 DB로 전환하지 못했습니다.");
+            await AssertThrowsAsync(() => reopenedEncryptedDatabase.RestoreFromAsync(backupEncryptedPath),
+                "평문 DB에서 암호화 백업 복원이 거부되지 않았습니다.");
+            Assert(!reopenedEncryptedDatabase.IsEncrypted &&
+                   (await reopenedEncryptedDatabase.SearchAsync("plain-second", null)).Count == 1,
+                "거부된 암호화 백업 복원이 평문 DB를 변경했습니다.");
+            await reopenedEncryptedDatabase.UseAsync(movedEncryptedPath);
+            Assert(reopenedEncryptedDatabase.IsEncrypted &&
+                   (await reopenedEncryptedDatabase.SearchAsync("encrypted-alpha", null)).Count == 1,
+                "평문 DB에서 암호화 DB로 다시 전환하지 못했습니다.");
+
+            await reopenedEncryptedDatabase.DisableEncryptionAsync();
+            Assert(!reopenedEncryptedDatabase.IsEncrypted &&
+                   !DatabaseKeyFile.Exists(movedEncryptedPath) &&
+                   await ReadHeaderAsync(movedEncryptedPath) == "SQLite format 3\0" &&
+                   (await reopenedEncryptedDatabase.SearchAsync("encrypted-alpha", null)).Count == 1 &&
+                   (await reopenedEncryptedDatabase.SearchAsync("encrypted-beta", null)).Count == 1,
+                "DB 암호화 해제 후 평문 DB·키 정리·검색이 올바르지 않습니다.");
+            Assert((await reopenedEncryptedDatabase.GetDiagnosticsAsync()).StoredEvents == 3,
+                "DB 암호화 해제 후 이벤트 통계가 달라졌습니다.");
+            await AssertFtsIntegrityAsync(movedEncryptedPath);
+            await reopenedEncryptedDatabase.ExportToAsync(
+                Path.Combine(encryptionRoot, "plain-after-decrypt.json"), "json");
+        }
+        await using (var reopenedPlainDatabase = new RecentDatabase(movedEncryptedPath))
+        {
+            await reopenedPlainDatabase.InitializeAsync();
+            Assert(!reopenedPlainDatabase.IsEncrypted &&
+                   (await reopenedPlainDatabase.SearchAsync("encrypted-beta", null)).Count == 1,
+                "암호화 해제한 DB를 다시 열지 못했습니다.");
+            await AssertThrowsAsync(() => reopenedPlainDatabase.RestoreFromAsync(backupEncryptedPath),
+                "암호화 키가 삭제된 평문 DB에서 암호화 백업 복원이 거부되지 않았습니다.");
+        }
+    }
+
     var disposalDatabase = new RecentDatabase(Path.Combine(testRoot, "dispose-race", "findhistory.db"));
     await disposalDatabase.InitializeAsync();
     var pendingReads = Enumerable.Range(0, 32)
@@ -3723,7 +3941,7 @@ try
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher), 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {
@@ -3767,13 +3985,31 @@ static async Task<long> ReadScalarLongAsync(string databasePath, string sql)
     return Convert.ToInt64(await command.ExecuteScalarAsync());
 }
 
-static async Task AssertFtsIntegrityAsync(string databasePath)
+static async Task AssertFtsIntegrityAsync(string databasePath, string? password = null)
 {
-    await using var connection = new SqliteConnection($"Data Source={databasePath};Pooling=False");
+    var builder = new SqliteConnectionStringBuilder
+    {
+        DataSource = databasePath,
+        Mode = SqliteOpenMode.ReadWrite,
+        Pooling = false
+    };
+    if (!string.IsNullOrEmpty(password))
+    {
+        builder.Password = password;
+    }
+    await using var connection = new SqliteConnection(builder.ToString());
     await connection.OpenAsync();
     await using var command = connection.CreateCommand();
     command.CommandText = "INSERT INTO recent_items_fts(recent_items_fts) VALUES('integrity-check');";
     await command.ExecuteNonQueryAsync();
+}
+
+static async Task<string> ReadHeaderAsync(string path)
+{
+    await using var stream = File.OpenRead(path);
+    var buffer = new byte[16];
+    var read = await stream.ReadAsync(buffer);
+    return Encoding.ASCII.GetString(buffer, 0, read);
 }
 
 static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan timeout)

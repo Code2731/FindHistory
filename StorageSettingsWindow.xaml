@@ -27,6 +27,8 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="14" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="14" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="18" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -109,7 +111,47 @@
                        Foreground="#A9D8E9" FontSize="11" TextWrapping="Wrap" />
         </Border>
 
-        <Border Grid.Row="8" Background="{StaticResource SurfaceBrush}"
+        <Border x:Name="DatabaseEncryptionCard" Grid.Row="8" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="16,13">
+            <StackPanel>
+                <TextBlock Text="{loc:Translate 'DB 암호화'}" FontSize="14" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding DatabaseEncryptionStatusText}" Style="{StaticResource SecondaryText}"
+                           FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{loc:Translate 'SQLCipher로 DB 파일을 암호화합니다. 키는 Windows DPAPI로 보호되어 같은 Windows 사용자 계정에서만 열 수 있습니다. CSV·JSON 내보내기는 평문으로 저장됩니다.'}"
+                           Style="{StaticResource SecondaryText}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock Text="{loc:Translate '암호화된 DB는 같은 폴더의 findhistory.db.key 파일도 함께 보관해야 합니다. 앱에서 DB를 이동하면 키 파일도 함께 이동합니다. 암호화를 끄면 이전에 만든 암호화 백업은 복원할 수 없습니다.'}"
+                           Style="{StaticResource TertiaryText}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="{loc:Translate 'DB 암호화 켜기'}" Click="OnEnableEncryptionClick">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDatabaseEncrypted}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="{loc:Translate 'DB 암호화 끄기'}" Click="OnDisableEncryptionClick">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDatabaseEncrypted}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="10" Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <Grid>
@@ -132,7 +174,7 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="10" Background="{StaticResource SurfaceBrush}"
+        <Border Grid.Row="12" Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <Grid>
@@ -168,7 +210,7 @@
             </Grid>
         </Border>
 
-        <Border Grid.Row="12" Background="{StaticResource SurfaceBrush}"
+        <Border Grid.Row="14" Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <StackPanel>
@@ -193,7 +235,7 @@
             </StackPanel>
         </Border>
 
-        <Border x:Name="AutoRetentionCard" Grid.Row="14" Background="{StaticResource SurfaceBrush}"
+        <Border x:Name="AutoRetentionCard" Grid.Row="16" Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <StackPanel>
@@ -230,7 +272,7 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="16" Background="{StaticResource SurfaceBrush}"
+        <Border Grid.Row="18" Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <StackPanel>
@@ -249,7 +291,7 @@
             </StackPanel>
         </Border>
 
-        <StackPanel Grid.Row="18">
+        <StackPanel Grid.Row="20">
         <Border Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13" Margin="0,0,0,18">

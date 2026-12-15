@@ -321,6 +321,58 @@ public partial class StorageSettingsWindow : Window
         finally { IsEnabled = true; }
     }
 
+    private async void OnEnableEncryptionClick(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            this,
+            T("현재 DB를 SQLCipher로 암호화합니다.\n" +
+              "DB 파일 전체를 다시 작성하며 작업 중 검색과 수집은 대기합니다.\n" +
+              "암호화 키는 Windows DPAPI로 보호되어 같은 Windows 사용자 계정에서만 열 수 있습니다.\n" +
+              "CSV·JSON 내보내기는 평문으로 저장됩니다.\n\n계속할까요?"),
+            T("DB 암호화"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        IsEnabled = false;
+        try
+        {
+            var succeeded = await _viewModel.EnableDatabaseEncryptionAsync();
+            System.Windows.MessageBox.Show(this, _viewModel.StatusText, T("DB 암호화"),
+                MessageBoxButton.OK, succeeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private async void OnDisableEncryptionClick(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            this,
+            T("DB 암호화를 해제하고 DB 파일을 평문으로 다시 작성합니다.\n" +
+              "이전에 만든 암호화 백업은 더 이상 복원할 수 없습니다.\n\n계속할까요?"),
+            T("DB 암호화"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        IsEnabled = false;
+        try
+        {
+            var succeeded = await _viewModel.DisableDatabaseEncryptionAsync();
+            System.Windows.MessageBox.Show(this, _viewModel.StatusText, T("DB 암호화"),
+                MessageBoxButton.OK, succeeded ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
     private async void OnApplyRetentionClick(object sender, RoutedEventArgs e)
     {
         var answer = System.Windows.MessageBox.Show(
@@ -376,6 +428,13 @@ public partial class StorageSettingsWindow : Window
     {
         UpdateLayout();
         AutoRetentionCard.BringIntoView();
+        UpdateLayout();
+    }
+
+    internal void PrepareEncryptionScreenshot()
+    {
+        UpdateLayout();
+        DatabaseEncryptionCard.BringIntoView();
         UpdateLayout();
     }
 }
