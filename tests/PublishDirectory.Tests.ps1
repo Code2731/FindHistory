@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../scripts/Remove-OldArtifacts.ps1')
 . (Join-Path $PSScriptRoot '../scripts/New-ReleaseZip.ps1')
 . (Join-Path $PSScriptRoot '../scripts/Get-ProjectVersion.ps1')
+. (Join-Path $PSScriptRoot '../scripts/Assert-PeArchitecture.ps1')
 $workspace = Join-Path (Split-Path -Parent $PSScriptRoot) ('artifacts/publish-test-' + [Guid]::NewGuid().ToString('N'))
 try {
     $source = Join-Path $workspace 'artifacts/payload'
@@ -179,7 +180,38 @@ try {
     if ($removed -ne 2 -or ($remaining -join ',') -ne 'release-v1.0.2,release-v1.0.3') {
         throw "Artifact retention failed: removed=$removed remaining=$($remaining -join ',')"
     }
-    Write-Output 'PASS: replacement, backup, hashes, invalid input, data protection, rollback, restore-failure report, process scope, version, ZIP contents, relative paths, retention, hidden artifacts.'
+
+    function New-FakePeImage {
+        param([string]$Path, [uint16]$Machine)
+        $bytes = [byte[]]::new(0x100)
+        $bytes[0] = 0x4D
+        $bytes[1] = 0x5A
+        [BitConverter]::GetBytes([int]0x40).CopyTo($bytes, 0x3c)
+        [BitConverter]::GetBytes([uint32]0x00004550).CopyTo($bytes, 0x40)
+        [BitConverter]::GetBytes([uint16]$Machine).CopyTo($bytes, 0x44)
+        [IO.File]::WriteAllBytes($Path, $bytes)
+    }
+    $fakeX64 = Join-Path $workspace 'artifacts/fake-x64.exe'
+    $fakeArm64 = Join-Path $workspace 'artifacts/fake-arm64.exe'
+    New-FakePeImage -Path $fakeX64 -Machine ([uint16]0x8664)
+    New-FakePeImage -Path $fakeArm64 -Machine ([uint16]0xAA64)
+    if ((Get-PeMachine -Path $fakeX64) -ne 0x8664 -or
+        (Get-PeMachine -Path $fakeArm64) -ne 0xAA64) {
+        throw 'PE machine parsing failed.'
+    }
+    Assert-PeArchitecture -Path $fakeX64 -RuntimeIdentifier win-x64
+    Assert-PeArchitecture -Path $fakeArm64 -RuntimeIdentifier win-arm64
+    $rejected = $false
+    try { Assert-PeArchitecture -Path $fakeX64 -RuntimeIdentifier win-arm64 }
+    catch { $rejected = $true }
+    if (!$rejected) { throw 'Accepted a mismatched PE architecture.' }
+    $invalidPe = Join-Path $workspace 'artifacts/invalid-pe.exe'
+    [IO.File]::WriteAllText($invalidPe, 'not-pe')
+    $rejected = $false
+    try { Get-PeMachine -Path $invalidPe | Out-Null }
+    catch { $rejected = $true }
+    if (!$rejected) { throw 'Accepted an invalid PE image.' }
+    Write-Output 'PASS: replacement, backup, hashes, invalid input, data protection, rollback, restore-failure report, process scope, version, ZIP contents, relative paths, retention, hidden artifacts, PE architecture.'
 }
 finally {
     Remove-Item Function:\Move-Item -ErrorAction SilentlyContinue

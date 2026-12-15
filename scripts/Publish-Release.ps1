@@ -10,6 +10,7 @@ $artifacts = Join-Path $workspace 'artifacts'
 . (Join-Path $PSScriptRoot 'Remove-OldArtifacts.ps1')
 . (Join-Path $PSScriptRoot 'New-ReleaseZip.ps1')
 . (Join-Path $PSScriptRoot 'Get-ProjectVersion.ps1')
+. (Join-Path $PSScriptRoot 'Assert-PeArchitecture.ps1')
 $lockPath = Join-Path $artifacts 'publish.lock'
 $lockStream = $null
 try {
@@ -33,21 +34,32 @@ try {
         $version = Get-ProjectVersion -ProjectPath (Join-Path $workspace 'FindHistory.csproj')
         $runId = [Guid]::NewGuid().ToString('N')
         $release = Join-Path $artifacts "release-v$version-$runId"
-        $payload = Join-Path $release 'win-x64'
-        dotnet publish FindHistory.csproj -c Release -r win-x64 --self-contained true -o $payload
-        if ($LASTEXITCODE -ne 0) { throw 'Windows x64 publish failed.' }
-        $zipName = "FindHistory-v$version-win-x64.zip"
-        $zip = Join-Path $release $zipName
-        New-ReleaseZip -SourceDirectory $payload -DestinationPath $zip
-        $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-        [IO.File]::WriteAllText((Join-Path $release "FindHistory-v$version-win-x64.sha256"),
-            "$hash  $zipName`n", [Text.UTF8Encoding]::new($false))
-        Update-PublishDirectory -WorkspaceRoot $workspace -SourceDirectory $payload | Format-List
+        $payloads = @{}
+        $releaseZips = @()
+        foreach ($runtime in @('win-x64', 'win-arm64')) {
+            $payload = Join-Path $release $runtime
+            dotnet publish FindHistory.csproj -c Release -r $runtime --self-contained true -o $payload
+            if ($LASTEXITCODE -ne 0) { throw "Windows $runtime publish failed." }
+            Assert-PeArchitecture -Path (Join-Path $payload 'FindHistory.exe') -RuntimeIdentifier $runtime
+            Assert-PeArchitecture -Path (Join-Path $payload 'e_sqlcipher.dll') -RuntimeIdentifier $runtime
+            $zipName = "FindHistory-v$version-$runtime.zip"
+            $zip = Join-Path $release $zipName
+            New-ReleaseZip -SourceDirectory $payload -DestinationPath $zip
+            $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            [IO.File]::WriteAllText((Join-Path $release "FindHistory-v$version-$runtime.sha256"),
+                "$hash  $zipName`n", [Text.UTF8Encoding]::new($false))
+            $payloads[$runtime] = $payload
+            $releaseZips += $zip
+            Write-Output "Release ZIP ($runtime): $zip"
+        }
+        # Keep the primary publish directory on the existing x64 payload. ARM64 is packaged
+        # alongside it so a release can attach both without changing the running deployment.
+        Update-PublishDirectory -WorkspaceRoot $workspace -SourceDirectory $payloads['win-x64'] | Format-List
         $removedStages = Remove-OldArtifacts -ArtifactsRoot $artifacts -Pattern 'publish-stage-*' -Keep 0
         $removedBackups = Remove-OldArtifacts -ArtifactsRoot $artifacts -Pattern 'publish-before-update-*' -Keep $KeepBackups
         $removedReleases = Remove-OldArtifacts -ArtifactsRoot $artifacts -Pattern 'release-v*' -Keep $KeepReleases
         Write-Output "Retention: removed $removedStages stale stage(s), $removedBackups backup(s), $removedReleases release(s)."
-        Write-Output "Release ZIP: $zip"
+        Write-Output "Release ZIPs: $($releaseZips -join ', ')"
         Write-Output 'Local packaging completed. GitHub publishing is a separate, explicitly requested step.'
     }
     finally { Pop-Location }

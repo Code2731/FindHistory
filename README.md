@@ -194,10 +194,13 @@ CSV·JSON 내보내기는 사용자가 선택한 파일에 평문으로 저장�
 
 [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` ZIP을 내려받아 압축을 풀고 `FindHistory.exe`를 실행하세요. 공식 ZIP은 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
 
+Windows 11 ARM64용 네이티브 `win-arm64` 빌드도 생성할 수 있습니다. 릴리스 준비 스크립트는 `win-x64`와 `win-arm64` ZIP·SHA-256을 함께 만들며, `publish` 폴더는 기존 x64 배포본을 유지합니다. ARM64 실제 장치 실행 확인은 아직 대기 중이므로, 공식 릴리스에 포함되기 전에는 소스의 [ARM64 게시 명령](#소스에서-실행)으로 만들 수 있습니다.
+
 ### 요구 사항
 
 - Windows 10 또는 Windows 11
 - 공식 `win-x64` ZIP: 별도 런타임 불필요
+- Windows 11 ARM64: 소스에서 `win-arm64` 네이티브 게시본 빌드 지원, 실제 ARM64 장치 실행 확인은 대기 중
 - 소스에서 실행/빌드: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - 프레임워크 종속 게시본 실행: .NET 10 Desktop Runtime
 
@@ -217,7 +220,11 @@ pwsh -File scripts/Publish-Release.ps1
 
 생성된 `publish/FindHistory.exe`를 실행합니다. 창의 닫기 버튼은 앱을 시스템 트레이로 보냅니다. 완전히 종료하려면 트레이의 FindHistory 아이콘을 우클릭하고 **종료**를 선택하세요.
 
-스크립트는 Release 빌드와 전체 회귀 테스트를 실행합니다. 런타임 포함 Windows x64 ZIP과 SHA-256을 `artifacts`의 고유한 배포 폴더에 생성합니다. `publish`도 같은 배포본으로 갱신합니다. 기존 `publish`는 `artifacts/publish-before-update-*`에 보관합니다. 교체 전 전체 파일 해시를 확인합니다. DB나 `settings.json`이 배포 폴더에 있으면 중단합니다. GitHub 릴리즈는 자동 게시하지 않습니다.
+스크립트는 Release 빌드와 전체 회귀 테스트를 실행하고, 런타임 포함 `win-x64`와 `win-arm64` ZIP·SHA-256을 `artifacts`의 고유한 배포 폴더에 생성합니다. 두 게시본의 `FindHistory.exe`와 `e_sqlcipher.dll` PE 아키텍처를 확인합니다. `publish`는 기존과 같이 x64 배포본으로 갱신하며, ARM64는 릴리즈 첨부용으로 함께 패키징합니다. 기존 `publish`는 `artifacts/publish-before-update-*`에 보관합니다. 교체 전 전체 파일 해시를 확인합니다. DB나 `settings.json`이 배포 폴더에 있으면 중단합니다. GitHub 릴리즈는 자동 게시하지 않습니다. ARM64 네이티브 빌드만 따로 만들려면:
+
+```powershell
+dotnet publish FindHistory.csproj -c Release -r win-arm64 --self-contained true -o publish-arm64
+```
 
 ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생성 후 엔트리 수와 이름을 페이로드와 대조합니다.
 
@@ -502,10 +509,13 @@ CSV and JSON exports are saved as plaintext files at the location you choose. Ba
 
 Download the `win-x64` ZIP attached to the latest release from [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest), extract it, and run `FindHistory.exe`. The official ZIP is self-contained, so no separate .NET runtime installation is required.
 
+A native `win-arm64` build can also be produced for Windows 11 ARM64. The release preparation script creates `win-x64` and `win-arm64` ZIP and SHA-256 files together, while the `publish` directory keeps the existing x64 deployment. On-device ARM64 execution is still awaiting confirmation, so until it is included in an official release, build it from source with the [ARM64 publish command](#run-from-source).
+
 ### Requirements
 
 - Windows 10 or Windows 11
 - Official `win-x64` ZIP: no separate runtime required
+- Windows 11 ARM64: source-built native `win-arm64` publishing is supported; on-device validation is still pending
 - To run or build from source: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - To run a framework-dependent publish: .NET 10 Desktop Runtime
 
@@ -525,7 +535,11 @@ pwsh -File scripts/Publish-Release.ps1
 
 Run `publish/FindHistory.exe`. Closing the main window sends the app to the system tray. To quit completely, right-click the FindHistory tray icon and choose **Exit**.
 
-The script runs the Release build and full regression suite. It creates a self-contained Windows x64 ZIP and SHA-256 file in a unique release directory under `artifacts`. It also updates `publish` with the same payload. The previous directory is kept under `artifacts/publish-before-update-*`. All staged file hashes are verified before replacement. Database files or `settings.json` in the payload or existing publish directory stop the update. The script does not publish a GitHub release.
+The script runs the Release build and full regression suite, then creates self-contained `win-x64` and `win-arm64` ZIP and SHA-256 files in a unique release directory under `artifacts`. It verifies the PE architecture of both `FindHistory.exe` and `e_sqlcipher.dll`. The `publish` directory keeps the x64 deployment, while ARM64 is packaged alongside it for release attachments. The previous directory is kept under `artifacts/publish-before-update-*`. All staged file hashes are verified before replacement. Database files or `settings.json` in the payload or existing publish directory stop the update. The script does not publish a GitHub release. To build only the native ARM64 payload:
+
+```powershell
+dotnet publish FindHistory.csproj -c Release -r win-arm64 --self-contained true -o publish-arm64
+```
 
 The ZIP includes every payload file, including hidden files, and its entry count and names are compared with the payload after creation.
 

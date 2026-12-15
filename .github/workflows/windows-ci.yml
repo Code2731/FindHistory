@@ -22,6 +22,13 @@ jobs:
         run: dotnet run --project tests/FindHistory.SmokeTests/FindHistory.SmokeTests.csproj -c Release --no-build
       - name: Run Jump List probe self-test
         run: dotnet run --project prototypes/FindHistory.JumpListProbe/FindHistory.JumpListProbe.csproj -c Release --no-build -- --self-test
+      - name: Publish ARM64 and verify native architecture
+        shell: pwsh
+        run: |
+          dotnet publish FindHistory.csproj -c Release -r win-arm64 --self-contained true -o artifacts/ci-arm64
+          . ./scripts/Assert-PeArchitecture.ps1
+          Assert-PeArchitecture -Path artifacts/ci-arm64/FindHistory.exe -RuntimeIdentifier win-arm64
+          Assert-PeArchitecture -Path artifacts/ci-arm64/e_sqlcipher.dll -RuntimeIdentifier win-arm64
       - name: Test publish directory replacement
         shell: pwsh
         run: ./tests/PublishDirectory.Tests.ps1
