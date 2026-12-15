@@ -59,7 +59,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택
 - 창을 닫은 뒤에도 시스템 트레이에서 백그라운드 기록
 - 선택적인 Windows 로그인 시 자동 실행
-- 감시 상태·DB 통계·수집원별 통계·애플리케이션별 통계·마지막 오류를 확인하는 진단 창
+- 감시 상태·DB 통계·수집원별 통계·애플리케이션별 통계·마지막 오류를 확인하는 진단 창과 DB 무결성 검사·검색 인덱스 재구축 로컬 복구 도구
 - 14일 보관 및 파일 크기 회전을 적용한 로컬 진단 로그
 - SQLite FTS5 및 검색 인덱스를 사용한 대량 기록 검색
 - 네트워크 계정이나 클라우드 연결 없이 로컬에서 동작
@@ -190,6 +190,12 @@ URI 기록은 Jump List DestList의 HTTP(S) URI 대상만 수집합니다. 표�
 
 CSV·JSON 내보내기는 사용자가 선택한 파일에 평문으로 저장됩니다. 암호화된 DB의 백업 파일(`.fhbackup`)은 같은 키로 암호화되어 저장되며, **암호화 백업 복원은 현재 DB가 암호화된 상태에서만** 가능합니다. 현재 DB가 암호화된 상태에서 평문 백업을 복원하면 복원된 DB는 다시 암호화됩니다. **DB 암호화 끄기**는 DB를 평문으로 다시 작성하고 키 파일을 삭제하므로, 그 전에 만든 암호화 백업은 더 이상 복원할 수 없습니다. DPAPI는 같은 PC의 다른 Windows 계정이나 디스크 유출로부터 보호하는 데 도움이 되며, 현재 사용자 권한으로 실행되는 악성 코드나 이미 열린 화면의 내용까지 보호하지는 않습니다.
 
+### 로컬 복구 도구
+
+**진단** 창의 **로컬 복구 도구**에서 **무결성 검사**를 누르면 SQLite `PRAGMA quick_check`와 FTS5 외부 콘텐츠 인덱스의 실제 일치 검사(`integrity-check`, rank 1)를 실행하고, 결과를 스키마 버전·암호화 상태·키 파일 존재 여부와 함께 표시합니다. 검사는 DB 기록을 변경하지 않으며 이 컴퓨터에서만 실행되고 경로나 기록 내용을 외부로 보내지 않습니다.
+
+**검색 인덱스 재구축**은 확인 대화상자 후 검색 인덱스 테이블과 갱신 트리거를 다시 만들고 `recent_items`의 현재 기록에서 인덱스를 재구축한 뒤 무결성을 검증합니다. 기록과 원본 파일은 삭제하지 않으며, 재구축 중에는 DB 작업이 대기할 수 있습니다. 암호화된 DB에서도 동작합니다. 무결성 검사가 실패하면 먼저 백업을 확인하고, 기록 손상이 의심되면 **데이터 저장소**의 **백업 복원**이나 **공간 정리**를 검토하세요. 복구 도구는 자동으로 데이터를 복원하거나 파일을 되살리지 않습니다.
+
 ### 다운로드
 
 [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` ZIP을 내려받아 압축을 풀고 `FindHistory.exe`를 실행하세요. 공식 ZIP은 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
@@ -282,7 +288,7 @@ FindHistory가 읽는 범위는 Windows의 다음 최근 항목 폴더입니다.
 
 ### 테스트와 성능
 
-DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
+DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색·복구 도구·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
 
 히트맵 날짜 선택, 저장 검색 적용, 필터 칩 해제와 전체 초기화는 실제 WPF 디스패처와 화면 모델로 검증합니다. 테스트는 임시 DB·설정·감시 폴더를 사용합니다. 사용자 기록과 자동 실행 설정은 변경하지 않습니다.
 
@@ -389,7 +395,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Exports the complete history and per-open events to CSV or JSON
 - Keeps recording in the system tray after the window is closed
 - Optional background startup at Windows sign-in
-- Diagnostics window for watcher health, database statistics, collection-source statistics, application statistics, and the latest error
+- Diagnostics window for watcher health, database statistics, collection-source statistics, application statistics, and the latest error, plus local database integrity check and search index rebuild recovery tools
 - Local diagnostic logs with 14-day retention and size-based rotation
 - Uses SQLite FTS5 and dedicated indexes for large histories
 - Works locally without an account or cloud connection
@@ -505,6 +511,12 @@ The encryption key is protected with Windows DPAPI for the current user and stor
 
 CSV and JSON exports are saved as plaintext files at the location you choose. Backups (`.fhbackup`) of an encrypted database are encrypted with the same key, and restoring an encrypted backup requires the current database to be encrypted. Restoring a plaintext backup while the current database is encrypted re-encrypts the restored database. **Disable database encryption** rewrites the database as plaintext and deletes the key file, so encrypted backups created earlier can no longer be restored. DPAPI helps protect data from other Windows accounts and offline disk access; it does not protect against malware running as the current user or content already visible on screen.
 
+### Local recovery tools
+
+In the **Diagnostics** window's **Local recovery tools** panel, choose **Check integrity** to run SQLite `PRAGMA quick_check` and the FTS5 external-content consistency check (`integrity-check`, rank 1), then show the result together with the schema version, encryption state, and key-file presence. The check does not modify database records, runs only on this computer, and never sends paths or record contents off the machine.
+
+**Rebuild search index** asks for confirmation, recreates the search-index table and update triggers, rebuilds the index from the current `recent_items` records, and verifies integrity. It never deletes history or original files; database operations may wait while it runs. It also works on encrypted databases. If the integrity check fails, inspect a backup first; for suspected record damage, consider **Restore Backup** or **Compact database** in **Data storage**. The recovery tools do not automatically restore data or restore deleted files.
+
 ### Download
 
 Download the `win-x64` ZIP attached to the latest release from [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest), extract it, and run `FindHistory.exe`. The official ZIP is self-contained, so no separate .NET runtime installation is required.
@@ -609,7 +621,7 @@ Grouping does not change search filters or export scope. Group counts describe t
 
 ### Tests and performance
 
-The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, paging and virtualization, migration, database move/switch, settings persistence, and live file watching.
+The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, paging and virtualization, local recovery tools, migration, database move/switch, settings persistence, and live file watching.
 
 Heatmap date selection, saved-search application, individual filter removal, and filter reset are tested with the real WPF dispatcher and view model. Tests use temporary databases, settings, and Recent Items folders. They do not change your history or startup settings.
 

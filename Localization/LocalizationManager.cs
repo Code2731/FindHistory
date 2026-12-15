@@ -61,6 +61,19 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["앱 실행 중 하루에 한 번 백업합니다. 설정 변경은 1분 이내에 적용됩니다."] = "Back up once a day while the app is running. Settings apply within one minute.",
             ["DB별 보관 개수"] = "Backups per database",
             ["자동 백업만 정리합니다. 수동 백업과 복원 전 안전 사본은 유지합니다."] = "Only automatic backups are pruned. Manual backups and pre-restore safety copies are kept.",
+            ["로컬 복구 도구"] = "Local recovery tools",
+            ["DB 무결성 검사와 검색 인덱스 재구축은 이 컴퓨터에서만 실행됩니다."] =
+                "Database integrity checks and search index rebuilds run only on this computer.",
+            ["무결성 검사"] = "Check integrity",
+            ["검색 인덱스 재구축"] = "Rebuild search index",
+            ["DB 무결성을 검사하는 중…"] = "Checking database integrity…",
+            ["검색 인덱스를 재구축하는 중…"] = "Rebuilding search index…",
+            ["검색 인덱스를 DB 기록에서 다시 만듭니다.\n기록과 원본 파일은 삭제하지 않으며, 인덱스 크기에 따라 시간이 걸릴 수 있습니다.\n\n계속할까요?"] =
+                "Rebuild the search index from database records.\nHistory and original files are not deleted; this may take time depending on index size.\n\nContinue?",
+            ["통과"] = "Passed",
+            ["정상"] = "OK",
+            ["암호화됨 · 키 파일 있음"] = "Encrypted · key file present",
+            ["암호화됨 · 키 파일 없음"] = "Encrypted · key file missing",
             ["DB 암호화"] = "Database encryption",
             ["암호화됨 (SQLCipher · DPAPI 키)"] = "Encrypted (SQLCipher · DPAPI key)",
             ["암호화되지 않음"] = "Not encrypted",
@@ -329,6 +342,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
     private static readonly IReadOnlyDictionary<string, string> EnglishPrefixes =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["검색 인덱스 재구축 실패: "] = "Search index rebuild failed: ",
+            ["DB 무결성 검사 실패: "] = "Database integrity check failed: ",
             ["암호화 키 파일을 찾을 수 없습니다: "] = "Encryption key file not found: ",
             ["암호화 키 파일을 읽을 수 없습니다: "] = "Could not read the encryption key file: ",
             ["검색 저장 실패: "] = "Could not save search: ",

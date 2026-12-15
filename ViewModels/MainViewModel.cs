@@ -974,6 +974,70 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public async Task<string> CheckDatabaseIntegrityAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var report = await _database.CheckIntegrityAsync(cancellationToken);
+            _log.Information(
+                $"Database integrity check completed: databaseOk={report.QuickCheckPassed}, " +
+                $"searchIndexOk={report.SearchIndexPassed}, encrypted={report.IsEncrypted}.");
+            var databaseText = report.QuickCheckPassed
+                ? LocalizationManager.Instance.Translate("통과")
+                : LocalizationManager.Instance.Format("실패: {0}", "Failed: {0}", report.QuickCheckMessage);
+            var indexText = report.SearchIndexPassed
+                ? LocalizationManager.Instance.Translate("정상")
+                : LocalizationManager.Instance.Format("오류: {0}", "Error: {0}",
+                    report.SearchIndexError ?? string.Empty);
+            var encryptionText = report.IsEncrypted
+                ? LocalizationManager.Instance.Translate(
+                    report.KeyFilePresent ? "암호화됨 · 키 파일 있음" : "암호화됨 · 키 파일 없음")
+                : LocalizationManager.Instance.Translate("암호화되지 않음");
+            var result = LocalizationManager.Instance.Format(
+                "DB 무결성: {0} · 검색 인덱스: {1} · 암호화: {2} · 스키마 v{3}",
+                "Database integrity: {0} · Search index: {1} · Encryption: {2} · Schema v{3}",
+                databaseText, indexText, encryptionText, report.SchemaVersion);
+            StatusText = result;
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Database integrity check failed.", ex);
+            var result = LocalizationManager.Instance.Format(
+                "DB 무결성 검사 실패: {0}", "Database integrity check failed: {0}", ex.Message);
+            StatusText = result;
+            return result;
+        }
+    }
+
+    public async Task<string> RebuildSearchIndexAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            IsBusy = true;
+            StatusText = LocalizationManager.Instance.Translate("검색 인덱스를 재구축하는 중…");
+            var itemCount = await _database.RebuildSearchIndexAsync(cancellationToken);
+            _log.Information($"Search index rebuild completed: {itemCount} items.");
+            var result = LocalizationManager.Instance.Format(
+                "검색 인덱스 재구축 완료 · 항목 {0:N0}개",
+                "Search index rebuilt · {0:N0} items", itemCount);
+            StatusText = result;
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Search index rebuild failed.", ex);
+            var result = LocalizationManager.Instance.Format(
+                "검색 인덱스 재구축 실패: {0}", "Search index rebuild failed: {0}", ex.Message);
+            StatusText = result;
+            return result;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public bool IsRecordingPaused => _monitor.IsRecordingPaused;
     public string RecordingToggleText => LocalizationManager.Instance.Translate(
         IsRecordingPaused ? "기록 다시 시작" : "기록 일시정지");

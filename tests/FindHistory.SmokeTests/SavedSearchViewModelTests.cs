@@ -55,6 +55,17 @@ internal static class SavedSearchViewModelTests
         Check(diagnosticsReport.Contains("[애플리케이션]", StringComparison.Ordinal) &&
               diagnosticsReport.Contains("Demo App", StringComparison.Ordinal),
             "진단 보고서에 애플리케이션별 통계가 없습니다.");
+        var integrityText = await vm.CheckDatabaseIntegrityAsync();
+        Check(integrityText.Contains("DB 무결성: 통과", StringComparison.Ordinal) &&
+              integrityText.Contains("검색 인덱스: 정상", StringComparison.Ordinal) &&
+              integrityText.Contains("암호화되지 않음", StringComparison.Ordinal) &&
+              integrityText.Contains("스키마 v7", StringComparison.Ordinal),
+            "화면 모델 DB 무결성 검사 요약이 올바르지 않습니다.");
+        var rebuildText = await vm.RebuildSearchIndexAsync();
+        Check(rebuildText.Contains("검색 인덱스 재구축 완료", StringComparison.Ordinal) &&
+              rebuildText.Contains("항목 4개", StringComparison.Ordinal) &&
+              (await database.SearchAsync("preset", null)).Count == 4,
+            "화면 모델 검색 인덱스 재구축이 데이터를 유지하지 못했습니다.");
         var notifications = new List<string?>();
         Func<bool>? consistent = null;
         var intermediateState = false;
@@ -374,6 +385,10 @@ internal static class SavedSearchViewModelTests
               DatabaseKeyFile.Exists(database.DatabasePath) &&
               encryptionNotifications.Contains(nameof(MainViewModel.IsDatabaseEncrypted)),
             "화면 모델 DB 암호화 활성화가 상태와 알림을 갱신하지 못했습니다.");
+        var encryptedIntegrityText = await vm.CheckDatabaseIntegrityAsync();
+        Check(encryptedIntegrityText.Contains("암호화됨 · 키 파일 있음", StringComparison.Ordinal) &&
+              encryptedIntegrityText.Contains("검색 인덱스: 정상", StringComparison.Ordinal),
+            "화면 모델 암호화 DB 무결성 검사 요약이 올바르지 않습니다.");
         var encryptedDiagnostics = await vm.BuildDiagnosticsReportAsync();
         Check(encryptedDiagnostics.Contains("DB 암호화", StringComparison.Ordinal) &&
               encryptedDiagnostics.Contains("SQLCipher", StringComparison.Ordinal) &&

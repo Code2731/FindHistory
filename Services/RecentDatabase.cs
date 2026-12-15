@@ -1498,6 +1498,92 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
     }
 
+    public async Task<DatabaseIntegrityReport> CheckIntegrityAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            var messages = new List<string>();
+            await using (var quickCheckCommand = connection.CreateCommand())
+            {
+                quickCheckCommand.CommandText = "PRAGMA quick_check;";
+                await using var reader = await quickCheckCommand.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    if (!reader.IsDBNull(0))
+                    {
+                        messages.Add(reader.GetString(0));
+                    }
+                }
+            }
+
+            var quickCheckPassed = messages.Count == 1 &&
+                                   string.Equals(messages[0], "ok", StringComparison.OrdinalIgnoreCase);
+            string? searchIndexError = null;
+            try
+            {
+                await using var ftsCommand = connection.CreateCommand();
+                ftsCommand.CommandText =
+                    "INSERT INTO recent_items_fts(recent_items_fts, rank) VALUES('integrity-check', 1);";
+                await ftsCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+            catch (SqliteException ex)
+            {
+                searchIndexError = ex.Message;
+            }
+
+            await using var versionCommand = connection.CreateCommand();
+            versionCommand.CommandText = "PRAGMA user_version;";
+            var schemaVersion = Convert.ToInt32(await versionCommand.ExecuteScalarAsync(cancellationToken));
+            return new DatabaseIntegrityReport(
+                quickCheckPassed,
+                messages.Count == 0 ? "ok" : string.Join("; ", messages),
+                searchIndexError is null,
+                searchIndexError,
+                IsEncrypted,
+                DatabaseKeyFile.Exists(_databasePath),
+                schemaVersion);
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
+    public async Task<long> RebuildSearchIndexAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _databaseGate.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = await OpenAsync(cancellationToken);
+            var rebuilt = await EnsureSearchIndexAsync(connection, cancellationToken, forceRebuild: true);
+            if (!rebuilt)
+            {
+                _ftsAvailable = false;
+                throw new InvalidOperationException("검색 인덱스를 재구축하지 못했습니다.");
+            }
+
+            await using (var verifyCommand = connection.CreateCommand())
+            {
+                verifyCommand.CommandText =
+                    "INSERT INTO recent_items_fts(recent_items_fts, rank) VALUES('integrity-check', 1);";
+                await verifyCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+            _ftsAvailable = true;
+            await using var countCommand = connection.CreateCommand();
+            countCommand.CommandText = "SELECT COUNT(*) FROM recent_items;";
+            return Convert.ToInt64(await countCommand.ExecuteScalarAsync(cancellationToken));
+        }
+        finally
+        {
+            _databaseGate.Release();
+        }
+    }
+
     public async Task<IReadOnlyList<SourceDiagnostics>> GetSourceDiagnosticsAsync(
         CancellationToken cancellationToken = default)
     {
@@ -3697,10 +3783,22 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
     }
 
     private static async Task<bool> EnsureSearchIndexAsync(SqliteConnection connection,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool forceRebuild = false)
     {
         try
         {
+            if (forceRebuild)
+            {
+                await using var forceDropCommand = connection.CreateCommand();
+                forceDropCommand.CommandText = """
+                    DROP TRIGGER IF EXISTS recent_items_fts_ai;
+                    DROP TRIGGER IF EXISTS recent_items_fts_ad;
+                    DROP TRIGGER IF EXISTS recent_items_fts_au;
+                    DROP TABLE IF EXISTS recent_items_fts;
+                    """;
+                await forceDropCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+
             await using var existsCommand = connection.CreateCommand();
             existsCommand.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='recent_items_fts';";
             var alreadyExists = Convert.ToInt32(await existsCommand.ExecuteScalarAsync(cancellationToken)) == 1;

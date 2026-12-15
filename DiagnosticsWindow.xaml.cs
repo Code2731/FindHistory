@@ -8,11 +8,73 @@ public partial class DiagnosticsWindow : Window
 {
     private readonly MainViewModel _viewModel;
     private Task? _refreshTask;
+    private bool _recoveryBusy;
 
     public DiagnosticsWindow(MainViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        UpdateRecoveryButtons();
+    }
+
+    private void UpdateRecoveryButtons()
+    {
+        IntegrityButton.IsEnabled = !_recoveryBusy;
+        RebuildIndexButton.IsEnabled = !_recoveryBusy;
+    }
+
+    private async void OnIntegrityCheckClick(object sender, RoutedEventArgs e)
+    {
+        if (_recoveryBusy)
+        {
+            return;
+        }
+
+        _recoveryBusy = true;
+        UpdateRecoveryButtons();
+        RecoveryStatusText.Text = LocalizationManager.Instance.Translate("DB 무결성을 검사하는 중…");
+        try
+        {
+            RecoveryStatusText.Text = await _viewModel.CheckDatabaseIntegrityAsync();
+        }
+        finally
+        {
+            _recoveryBusy = false;
+            UpdateRecoveryButtons();
+        }
+    }
+
+    private async void OnRebuildSearchIndexClick(object sender, RoutedEventArgs e)
+    {
+        if (_recoveryBusy)
+        {
+            return;
+        }
+
+        var answer = System.Windows.MessageBox.Show(
+            this,
+            LocalizationManager.Instance.Translate(
+                "검색 인덱스를 DB 기록에서 다시 만듭니다.\n" +
+                "기록과 원본 파일은 삭제하지 않으며, 인덱스 크기에 따라 시간이 걸릴 수 있습니다.\n\n계속할까요?"),
+            LocalizationManager.Instance.Translate("검색 인덱스 재구축"),
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _recoveryBusy = true;
+        UpdateRecoveryButtons();
+        RecoveryStatusText.Text = LocalizationManager.Instance.Translate("검색 인덱스를 재구축하는 중…");
+        try
+        {
+            RecoveryStatusText.Text = await _viewModel.RebuildSearchIndexAsync();
+        }
+        finally
+        {
+            _recoveryBusy = false;
+            UpdateRecoveryButtons();
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e) => await RefreshReportAsync();

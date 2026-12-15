@@ -2728,7 +2728,9 @@ try
            sanitizedRetention.AutoRetentionMaxItems == 0,
         "잘못된 자동 보존 설정 파일 값이 정규화되지 않았습니다.");
     LocalizationManager.Instance.SetLanguage(reloadedSettings.Language);
-    Assert(LocalizationManager.Instance.Translate("최근 기록") == "Recent history",
+    Assert(LocalizationManager.Instance.Translate("최근 기록") == "Recent history" &&
+           LocalizationManager.Instance.Translate("무결성 검사") == "Check integrity" &&
+           LocalizationManager.Instance.Translate("검색 인덱스 재구축") == "Rebuild search index",
         "영어 번역을 불러오지 못했습니다.");
     Assert(LocalizationManager.Instance.Translate("검색 실패: test") == "Search failed: test",
         "동적 상태 메시지를 영어로 번역하지 못했습니다.");
@@ -3758,6 +3760,17 @@ try
             await encryptionDatabase.EnableEncryptionAsync();
             Assert(encryptionDatabase.IsEncrypted && DatabaseKeyFile.Exists(encryptionDbPath),
                 "DB 암호화를 켠 뒤 상태 또는 키 파일이 올바르지 않습니다.");
+            var encryptedIntegrity = await encryptionDatabase.CheckIntegrityAsync();
+            Assert(encryptedIntegrity is
+                   { QuickCheckPassed: true, SearchIndexPassed: true, IsEncrypted: true,
+                     KeyFilePresent: true, SchemaVersion: 7 },
+                "암호화된 DB의 무결성·키 파일 상태가 올바르지 않습니다.");
+            Assert(await encryptionDatabase.RebuildSearchIndexAsync() == 2 &&
+                   await encryptionDatabase.CheckIntegrityAsync() is
+                       { QuickCheckPassed: true, SearchIndexPassed: true, IsEncrypted: true,
+                         KeyFilePresent: true } &&
+                   (await encryptionDatabase.SearchAsync("encrypted-alpha", null)).Count == 1,
+                "암호화된 DB의 검색 인덱스 재구축 또는 검색이 올바르지 않습니다.");
             var encryptedHeader = await ReadHeaderAsync(encryptionDbPath);
             Assert(encryptedHeader != "SQLite format 3\0",
                 "DB 암호화를 켠 뒤 파일이 여전히 평문 SQLite 헤더입니다.");
@@ -4017,6 +4030,65 @@ try
         }
     }
 
+    {
+        var recoveryRoot = Path.Combine(testRoot, "recovery-tools");
+        Directory.CreateDirectory(recoveryRoot);
+        var recoveryDbPath = Path.Combine(recoveryRoot, "findhistory.db");
+        var recoveryTime = new DateTimeOffset(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
+        static RecentItemCandidate RecoveryCandidate(string root, string name, string extension,
+            DateTimeOffset time) =>
+            new(Path.Combine(root, name), name, extension, "파일",
+                Path.Combine(root, name + ".lnk"), time, true);
+        await using (var recoveryDatabase = new RecentDatabase(recoveryDbPath))
+        {
+            await recoveryDatabase.InitializeAsync();
+            await recoveryDatabase.UpsertManyAsync(
+            [
+                RecoveryCandidate(recoveryRoot, "recovery-alpha.txt", "TXT", recoveryTime),
+                RecoveryCandidate(recoveryRoot, "recovery-beta.pdf", "PDF", recoveryTime.AddMinutes(1))
+            ]);
+            var healthyReport = await recoveryDatabase.CheckIntegrityAsync();
+            Assert(healthyReport is
+                   { QuickCheckPassed: true, QuickCheckMessage: "ok", SearchIndexPassed: true,
+                     SearchIndexError: null, IsEncrypted: false, KeyFilePresent: false,
+                     SchemaVersion: 7 },
+                "정상 DB의 무결성·검색 인덱스 상태가 올바르지 않습니다.");
+            Assert((await recoveryDatabase.SearchAsync("recovery-alpha", null)).Count == 1,
+                "정상 DB의 검색 인덱스가 항목을 찾지 못했습니다.");
+        }
+
+        await using (var corruptConnection = new SqliteConnection(
+                         $"Data Source={recoveryDbPath};Pooling=False"))
+        {
+            await corruptConnection.OpenAsync();
+            await using var corruptCommand = corruptConnection.CreateCommand();
+            // Remove the delete trigger and drop a row without updating FTS so the index becomes stale.
+            corruptCommand.CommandText = """
+                DROP TRIGGER recent_items_fts_ad;
+                DELETE FROM recent_items WHERE display_name = 'recovery-alpha.txt';
+                """;
+            await corruptCommand.ExecuteNonQueryAsync();
+        }
+
+        await using (var repairDatabase = new RecentDatabase(recoveryDbPath))
+        {
+            await repairDatabase.InitializeAsync();
+            var brokenReport = await repairDatabase.CheckIntegrityAsync();
+            Assert(brokenReport is { QuickCheckPassed: true, SearchIndexPassed: false } &&
+                   !string.IsNullOrWhiteSpace(brokenReport.SearchIndexError),
+                "손상된 검색 인덱스를 무결성 검사가 감지하지 못했습니다.");
+            var rebuiltCount = await repairDatabase.RebuildSearchIndexAsync();
+            Assert(rebuiltCount == 1,
+                "검색 인덱스 재구축이 현재 DB 항목 수를 반환하지 않았습니다.");
+            var repairedReport = await repairDatabase.CheckIntegrityAsync();
+            Assert(repairedReport is { QuickCheckPassed: true, SearchIndexPassed: true } &&
+                   (await repairDatabase.SearchAsync("recovery-beta", null)).Count == 1 &&
+                   (await repairDatabase.SearchAsync("recovery-alpha", null)).Count == 0,
+                "검색 인덱스 재구축 후 무결성 검사 또는 검색 결과가 올바르지 않습니다.");
+            await AssertFtsIntegrityAsync(recoveryDbPath);
+        }
+    }
+
     var disposalDatabase = new RecentDatabase(Path.Combine(testRoot, "dispose-race", "findhistory.db"));
     await disposalDatabase.InitializeAsync();
     var pendingReads = Enumerable.Range(0, 32)
@@ -4038,7 +4110,7 @@ try
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {
@@ -4097,7 +4169,8 @@ static async Task AssertFtsIntegrityAsync(string databasePath, string? password 
     await using var connection = new SqliteConnection(builder.ToString());
     await connection.OpenAsync();
     await using var command = connection.CreateCommand();
-    command.CommandText = "INSERT INTO recent_items_fts(recent_items_fts) VALUES('integrity-check');";
+    command.CommandText =
+        "INSERT INTO recent_items_fts(recent_items_fts, rank) VALUES('integrity-check', 1);";
     await command.ExecuteNonQueryAsync();
 }
 
