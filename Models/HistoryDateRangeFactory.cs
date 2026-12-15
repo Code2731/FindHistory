@@ -1,3 +1,5 @@
+using FindHistory.Localization;
+
 namespace FindHistory.Models;
 
 public static class HistoryDateRangeFactory
@@ -12,7 +14,8 @@ public static class HistoryDateRangeFactory
         var end = DateTime.SpecifyKind(endLocal, DateTimeKind.Unspecified);
         if (end <= start)
         {
-            throw new ArgumentOutOfRangeException(nameof(endLocal), "종료 시각은 시작 시각보다 늦어야 합니다.");
+            throw new ArgumentOutOfRangeException(nameof(endLocal),
+                LocalizationManager.Instance.Translate("종료 시각은 시작 시각보다 늦어야 합니다."));
         }
 
         var zone = timeZone ?? TimeZoneInfo.Local;

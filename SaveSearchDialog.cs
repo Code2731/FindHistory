@@ -23,6 +23,9 @@ internal sealed class SaveSearchDialog : Window
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ShowInTaskbar = false;
+        SetResourceReference(BackgroundProperty, "PageBrush");
+        SetResourceReference(ForegroundProperty, "TextBrush");
+        SourceInitialized += (_, _) => ThemeManager.ApplyWindowChrome(this);
         _nameBox = new System.Windows.Controls.TextBox
         {
             Margin = new Thickness(0, 10, 0, 2),
@@ -34,18 +37,18 @@ internal sealed class SaveSearchDialog : Window
         _validationMessage = new TextBlock
         {
             Margin = new Thickness(0, 2, 0, 10),
-            Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(248, 113, 113)),
             MinHeight = 18
         };
-        var content = new StackPanel { Margin = new Thickness(20) };
-        content.Children.Add(new TextBlock
+        _validationMessage.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
+        var description = new TextBlock
         {
             Text = LocalizationManager.Instance.Translate(
                 "현재 검색 조건에 이름을 붙여 저장합니다. 이름은 최대 64자이며 중복할 수 없습니다."),
-            Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(185, 185, 196))
-        });
+            TextWrapping = TextWrapping.Wrap
+        };
+        description.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
+        var content = new StackPanel { Margin = new Thickness(20) };
+        content.Children.Add(description);
         content.Children.Add(_nameBox);
         content.Children.Add(_validationMessage);
         var buttons = new StackPanel

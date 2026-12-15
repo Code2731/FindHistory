@@ -111,6 +111,51 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["검색"] = "Search",
             ["기간"] = "Period",
             ["검색 결과"] = "Search results",
+            ["종료 시각은 시작 시각보다 늦어야 합니다."] = "End time must be later than start time.",
+            ["제외 폴더 경로가 비어 있습니다."] = "Excluded folder path is empty.",
+            ["제외 폴더는 전체 경로로 지정해야 합니다."] = "Excluded folders must be absolute paths.",
+            ["제외 폴더는 최대 50개까지 설정할 수 있습니다."] = "You can set up to 50 excluded folders.",
+            ["실행 파일 경로를 찾지 못했습니다."] = "Could not find the executable path.",
+            ["DB 암호화 키가 비어 있습니다."] = "The database encryption key is empty.",
+            ["저장 검색 이름을 입력해야 합니다."] = "Enter a saved search name.",
+            ["같은 이름의 저장 검색이 이미 있습니다."] = "A saved search with this name already exists.",
+            ["내보낼 항목이 없습니다."] = "There are no items to export.",
+            ["내보내기 날짜 범위가 유효하지 않습니다."] = "The export date range is invalid.",
+            ["내보내기 형식은 CSV 또는 JSON이어야 합니다."] = "The export format must be CSV or JSON.",
+            ["내보내기 파일은 현재 데이터베이스와 다른 경로여야 합니다."] =
+                "The export file must be in a different path from the current database.",
+            ["공간 정리 준비 중 데이터베이스가 변경되었습니다."] =
+                "The database changed while preparing compaction.",
+            ["다른 프로그램이 DB를 사용 중입니다. 잠시 후 다시 시도하세요."] =
+                "Another program is using the database. Try again shortly.",
+            ["검색 인덱스를 재구축하지 못했습니다."] = "Could not rebuild the search index.",
+            ["날짜 범위가 유효하지 않습니다."] = "The date range is invalid.",
+            ["삭제할 항목이 없습니다."] = "There are no items to delete.",
+            ["보존 기간 또는 최대 항목 수가 필요합니다."] =
+                "A retention period or maximum item limit is required.",
+            ["선택한 위치에 findhistory.db가 이미 있습니다."] =
+                "The selected location already contains findhistory.db.",
+            ["자동 백업 준비 중 데이터베이스가 변경되었습니다."] =
+                "The database changed while preparing the automatic backup.",
+            ["백업 파일은 현재 데이터베이스와 다른 경로여야 합니다."] =
+                "The backup file must be in a different path from the current database.",
+            ["백업 파일을 찾을 수 없습니다."] = "The backup file was not found.",
+            ["현재 데이터베이스 파일 자체는 복원 원본으로 선택할 수 없습니다."] =
+                "The current database file cannot be selected as the restore source.",
+            ["선택한 데이터베이스 파일을 찾을 수 없습니다."] = "The selected database file was not found.",
+            ["데이터베이스가 이미 암호화되어 있습니다."] = "The database is already encrypted.",
+            ["데이터베이스가 암호화되어 있지 않습니다."] = "The database is not encrypted.",
+            ["FindHistory 데이터베이스 형식이 아닙니다."] = "This is not a FindHistory database.",
+            ["선택한 DB에 recent_item_sources 테이블이 없습니다."] =
+                "The selected database does not contain the recent_item_sources table.",
+            ["선택한 DB에 deleted_items 테이블이 없습니다."] =
+                "The selected database does not contain the deleted_items table.",
+            ["기록 삭제에는 항목 선택 또는 검색 조건이 필요합니다."] =
+                "Deleting history requires a selected item or search conditions.",
+            ["삭제 날짜 범위가 유효하지 않습니다."] = "The deletion date range is invalid.",
+            ["폴더 필터 경로가 유효하지 않습니다."] = "The folder filter path is invalid.",
+            ["최근 항목 감시기가 종료되었습니다."] = "The recent items monitor has stopped.",
+            ["DB 경로 설정 저장 실패"] = "Could not save database path setting",
             ["이전"] = "Previous",
             ["다음"] = "Next",
             ["이전 페이지를 불러오는 중…"] = "Loading previous page…",
@@ -340,6 +385,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["Windows 시작 시 백그라운드 실행이 켜졌습니다."] = "Run at Windows startup is enabled.",
             ["Windows 시작 시 실행이 꺼졌습니다."] = "Run at Windows startup is disabled.",
             ["일부 추정"] = "partly estimated",
+            ["이전 기록 일부 추정"] = "some earlier history estimated",
             ["폴더"] = "Folder",
             ["바로 가기"] = "Shortcut",
             ["웹"] = "Web",

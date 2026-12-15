@@ -1,5 +1,6 @@
 using Microsoft.Win32;
 using System.Reflection;
+using FindHistory.Localization;
 
 namespace FindHistory.Services;
 
@@ -26,7 +27,8 @@ public sealed class AutoStartService
             return;
         }
 
-        var processPath = Environment.ProcessPath ?? throw new InvalidOperationException("실행 파일 경로를 찾지 못했습니다.");
+        var processPath = Environment.ProcessPath ?? throw new InvalidOperationException(
+            LocalizationManager.Instance.Translate("실행 파일 경로를 찾지 못했습니다."));
         var entryAssembly = Assembly.GetEntryAssembly()?.Location;
         var isDotnetHost = Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
         var command = isDotnetHost && !string.IsNullOrWhiteSpace(entryAssembly)

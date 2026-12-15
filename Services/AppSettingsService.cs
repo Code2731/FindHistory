@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FindHistory.Localization;
 using FindHistory.Models;
 
 namespace FindHistory.Services;
@@ -88,7 +89,8 @@ public sealed class AppSettingsService
         {
             if (project is null || project.Id == Guid.Empty || string.IsNullOrWhiteSpace(project.Name) ||
                 project.Name.Trim().Length > 64)
-                throw new ArgumentException("프로젝트 이름은 1~64자여야 합니다. 프로젝트 ID도 필요합니다.");
+                throw new ArgumentException(LocalizationManager.Instance.Translate(
+                    "프로젝트 이름은 1~64자여야 합니다. 프로젝트 ID도 필요합니다."));
             var normalized = project with
             {
                 Name = project.Name.Trim(), Folder = ExcludedFolderPathRules.Normalize([project.Folder]).Single()
@@ -96,9 +98,11 @@ public sealed class AppSettingsService
             if (result.Any(existing => existing.Id == normalized.Id ||
                     string.Equals(existing.Name, normalized.Name, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(existing.Folder, normalized.Folder, StringComparison.OrdinalIgnoreCase)))
-                throw new ArgumentException("프로젝트 이름과 기준 폴더는 중복될 수 없습니다.");
+                throw new ArgumentException(LocalizationManager.Instance.Translate(
+                    "프로젝트 이름과 기준 폴더는 중복될 수 없습니다."));
             result.Add(normalized);
-            if (result.Count > 30) throw new ArgumentException("프로젝트는 최대 30개까지 설정할 수 있습니다.");
+            if (result.Count > 30) throw new ArgumentException(
+                LocalizationManager.Instance.Translate("프로젝트는 최대 30개까지 설정할 수 있습니다."));
         }
         return result.ToArray();
     }
@@ -184,8 +188,8 @@ public sealed class AppSettingsService
         if (maxItems is < 0 or > MaxAutoRetentionItems)
             throw new ArgumentOutOfRangeException(nameof(maxItems));
         if (enabled && days == 0 && maxItems == 0)
-            throw new ArgumentException(
-                "자동 보존을 사용하려면 보존 기간 또는 최대 항목 수를 설정해야 합니다.");
+            throw new ArgumentException(LocalizationManager.Instance.Translate(
+                "자동 보존을 사용하려면 보존 기간 또는 최대 항목 수 중 하나를 선택해야 합니다."));
         var updatedSettings = _settings with
         {
             AutoRetentionEnabled = enabled,
@@ -234,19 +238,24 @@ public sealed class AppSettingsService
         var name = savedSearch.Name?.Trim();
         if (string.IsNullOrWhiteSpace(name))
         {
-            throw new ArgumentException("저장 검색 이름을 입력해야 합니다.", nameof(savedSearch));
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("저장 검색 이름을 입력해야 합니다."), nameof(savedSearch));
         }
         if (name.Length > MaxSavedSearchNameLength)
         {
-            throw new ArgumentException(
-                $"저장 검색 이름은 {MaxSavedSearchNameLength}자 이하여야 합니다.", nameof(savedSearch));
+            throw new ArgumentException(LocalizationManager.Instance.Format(
+                "저장 검색 이름은 {0}자 이하여야 합니다.",
+                "Saved search names can have up to {0} characters.",
+                MaxSavedSearchNameLength), nameof(savedSearch));
         }
 
         var searches = _settings.SavedSearches.ToList();
         if (searches.Any(existing => string.Equals(existing.Name?.Trim(), name,
                 StringComparison.OrdinalIgnoreCase)))
         {
-            throw new ArgumentException("같은 이름의 저장 검색이 이미 있습니다.", nameof(savedSearch));
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("같은 이름의 저장 검색이 이미 있습니다."),
+                nameof(savedSearch));
         }
         if (searches.Count >= MaxSavedSearches)
         {
@@ -279,7 +288,8 @@ public sealed class AppSettingsService
         {
             using var stream = new FileStream(_settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             var settings = JsonSerializer.Deserialize<AppSettings>(stream, SettingsJsonOptions)
-                           ?? throw new InvalidDataException("설정 파일이 비어 있거나 유효하지 않습니다.");
+                           ?? throw new InvalidDataException(
+                               LocalizationManager.Instance.Translate("설정 파일이 비어 있거나 유효하지 않습니다."));
             var projectGrouping = settings.ProjectGroupingEnabled;
             var folderGrouping = !projectGrouping && settings.FolderGroupingEnabled;
             var applicationGrouping = !projectGrouping && !folderGrouping &&

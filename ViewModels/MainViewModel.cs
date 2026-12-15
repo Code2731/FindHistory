@@ -370,7 +370,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         using var dialog = new System.Windows.Forms.FolderBrowserDialog
         {
-            Description = "이 폴더와 하위 폴더의 기록을 검색합니다",
+            Description = LocalizationManager.Instance.Translate(
+                "이 폴더와 하위 폴더의 기록을 검색합니다"),
             UseDescriptionForTitle = true,
             SelectedPath = FolderFilter
         };
@@ -392,7 +393,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (!_settings.AddSavedSearch(savedSearch))
             {
-                StatusText = $"저장 검색은 최대 {AppSettingsService.MaxSavedSearches}개까지 보관할 수 있습니다.";
+                StatusText = LocalizationManager.Instance.Format(
+                    "저장 검색은 최대 {0}개까지 보관할 수 있습니다.",
+                    "You can save up to {0} searches.", AppSettingsService.MaxSavedSearches);
                 return;
             }
 
@@ -1226,7 +1229,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                return "크기 확인 불가";
+                return LocalizationManager.Instance.Translate("크기 확인 불가");
             }
         }
     }
@@ -1509,7 +1512,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             catch (Exception refreshException)
             {
                 _log.Error("Database moved, but the UI refresh failed.", refreshException);
-                StatusText = $"DB를 새 위치로 옮겼지만 화면 갱신에 실패했습니다: {refreshException.Message}";
+                StatusText = LocalizationManager.Instance.Format(
+                    "DB를 새 위치로 옮겼지만 화면 갱신에 실패했습니다: {0}",
+                    "The database moved, but the view could not refresh: {0}",
+                    LocalizationManager.Instance.Translate(refreshException.Message));
                 return true;
             }
 
@@ -1527,12 +1533,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             var recoveryDetails = new List<string>();
             if (!settingsRestored)
             {
-                recoveryDetails.Add("DB 경로 설정 저장 실패");
+                recoveryDetails.Add(LocalizationManager.Instance.Translate("DB 경로 설정 저장 실패"));
             }
-            StatusText = $"데이터베이스 이동 실패: {ex.Message}" +
-                         (recoveryDetails.Count == 0
-                             ? string.Empty
-                             : $" ({string.Join("; ", recoveryDetails)}). 현재 DB 경로: {actualPath}");
+            var recoverySuffix = recoveryDetails.Count == 0
+                ? string.Empty
+                : LocalizationManager.Instance.Format(
+                    " ({0}). 현재 DB 경로: {1}", " ({0}). Current database path: {1}",
+                    string.Join("; ", recoveryDetails), actualPath);
+            StatusText = LocalizationManager.Instance.Format(
+                "데이터베이스 이동 실패: {0}{1}", "Database move failed: {0}{1}",
+                LocalizationManager.Instance.Translate(ex.Message), recoverySuffix);
             return false;
         }
         finally
@@ -1794,16 +1804,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             var recoveryDetails = new List<string>();
             if (rollbackError is not null)
             {
-                recoveryDetails.Add($"DB 원복 실패: {rollbackError}");
+                recoveryDetails.Add(LocalizationManager.Instance.Format(
+                    "DB 원복 실패: {0}", "Database rollback failed: {0}", rollbackError));
             }
             if (!settingsRestored)
             {
-                recoveryDetails.Add("DB 경로 설정 저장 실패");
+                recoveryDetails.Add(LocalizationManager.Instance.Translate("DB 경로 설정 저장 실패"));
             }
-            StatusText = $"데이터베이스를 열 수 없습니다: {ex.Message}" +
-                         (recoveryDetails.Count == 0
-                             ? string.Empty
-                             : $" ({string.Join("; ", recoveryDetails)}). 현재 DB 경로: {actualPath}");
+            var recoverySuffix = recoveryDetails.Count == 0
+                ? string.Empty
+                : LocalizationManager.Instance.Format(
+                    " ({0}). 현재 DB 경로: {1}", " ({0}). Current database path: {1}",
+                    string.Join("; ", recoveryDetails), actualPath);
+            StatusText = LocalizationManager.Instance.Format(
+                "데이터베이스를 열 수 없습니다: {0}{1}", "Could not open database: {0}{1}",
+                LocalizationManager.Instance.Translate(ex.Message), recoverySuffix);
             return false;
         }
         finally
@@ -2505,12 +2520,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             Process.Start(new ProcessStartInfo(SelectedItem.TargetPath) { UseShellExecute = true });
-            StatusText = $"{SelectedItem.DisplayName} 열기";
+            StatusText = LocalizationManager.Instance.Format(
+                "{0} 열기", "Open {0}", SelectedItem.DisplayName);
         }
         catch (Exception ex)
         {
             _log.Error("Opening a recent item failed.", ex);
-            StatusText = $"열 수 없습니다: {ex.Message}";
+            StatusText = LocalizationManager.Instance.Format(
+                "열 수 없습니다: {0}", "Could not open: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
         }
     }
 
@@ -2526,7 +2544,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (WebUriRules.IsWebAddress(SelectedItem.TargetPath))
             {
                 Process.Start(new ProcessStartInfo(SelectedItem.TargetPath) { UseShellExecute = true });
-                StatusText = $"{SelectedItem.DisplayName} 웹 주소 열기";
+                StatusText = LocalizationManager.Instance.Format(
+                    "{0} 웹 주소 열기", "Open web address {0}", SelectedItem.DisplayName);
             }
             else if (Directory.Exists(SelectedItem.TargetPath))
             {
@@ -2538,13 +2557,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
             else
             {
-                StatusText = "파일 위치를 찾을 수 없습니다.";
+                StatusText = LocalizationManager.Instance.Translate("파일 위치를 찾을 수 없습니다.");
             }
         }
         catch (Exception ex)
         {
             _log.Error("Revealing a recent item failed.", ex);
-            StatusText = $"위치를 열 수 없습니다: {ex.Message}";
+            StatusText = LocalizationManager.Instance.Format(
+                "위치를 열 수 없습니다: {0}", "Could not open location: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
         }
     }
 
@@ -2569,7 +2590,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             : utc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
     private static string FormatDuration(TimeSpan? duration) =>
-        duration is null ? "기록 없음" : $"{duration.Value.TotalMilliseconds:N0} ms";
+        duration is null
+            ? LocalizationManager.Instance.Translate("기록 없음")
+            : $"{duration.Value.TotalMilliseconds:N0} ms";
 
     private static string FormatError(MonitorDiagnostics monitor) =>
         monitor.LastErrorUtc is null
@@ -2592,7 +2615,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     {
         if (bytes is null)
         {
-            return "확인 불가";
+            return LocalizationManager.Instance.Translate("확인 불가");
         }
         if (bytes >= 1024L * 1024L * 1024L)
         {

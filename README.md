@@ -28,6 +28,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 ### 주요 기능
 
 - 메인 화면에서 한국어/영어 UI와 화면 테마(다크·라이트)를 선택하고 설정에 즉시 저장
+- 모든 화면·대화상자·상태 메시지·검증 및 복구 오류를 한국어와 영어로 제공
 - 키보드 포커스 강조와 검색·필터·테마·결과표의 접근성 이름(스크린 리더) 지원
 - 앱 시작 시 기존 Windows 최근 항목 가져오기
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상과 HTTP(S) URI 대상을 추정 기록으로 수집
@@ -370,6 +371,7 @@ Your history is not sent to an external server. It remains in the database file 
 ### Features
 
 - Switch the interface between Korean and English and choose the dark or light color theme from the main window; both choices are saved locally
+- All screens, dialogs, status messages, and validation/recovery errors are available in Korean and English
 - Keyboard focus highlighting and accessibility names for the search box, filters, theme selector, and result grid
 - Imports existing Windows Recent Items at startup
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes

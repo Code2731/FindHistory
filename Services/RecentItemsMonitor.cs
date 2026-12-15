@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using FindHistory.Localization;
 using FindHistory.Models;
 
 namespace FindHistory.Services;
@@ -722,7 +723,9 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
                 _watcherRecoveryCount++;
             }
             RecordError("File watcher failed; starting recovery scan.", exception);
-            MonitorError?.Invoke(this, $"{exception.Message} 전체 스캔으로 감시를 복구합니다.");
+            MonitorError?.Invoke(this, LocalizationManager.Instance.Format(
+                "{0} 전체 스캔으로 감시를 복구합니다.",
+                "Recovering monitoring with a full scan: {0}", exception.Message));
             DisposeWatcher();
             _lifetimeCancellation.Token.ThrowIfCancellationRequested();
             StartWatcherIfAvailable();
@@ -735,7 +738,8 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         catch (Exception ex)
         {
             RecordError("File watcher recovery failed.", ex);
-            MonitorError?.Invoke(this, $"감시 복구 실패: {ex.Message}");
+            MonitorError?.Invoke(this, LocalizationManager.Instance.Format(
+                "감시 복구 실패: {0}", "Watcher recovery failed: {0}", ex.Message));
         }
         finally
         {
@@ -919,7 +923,8 @@ public sealed class RecentItemsMonitor : IDisposable, IAsyncDisposable
         ObjectDisposedException.ThrowIf(_resourcesDisposed, this);
         if (Volatile.Read(ref _stopping) != 0)
         {
-            throw new OperationCanceledException("최근 항목 감시기가 종료되었습니다.");
+            throw new OperationCanceledException(
+                LocalizationManager.Instance.Translate("최근 항목 감시기가 종료되었습니다."));
         }
     }
 

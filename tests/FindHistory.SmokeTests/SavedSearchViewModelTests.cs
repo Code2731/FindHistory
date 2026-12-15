@@ -363,6 +363,13 @@ internal static class SavedSearchViewModelTests
             Check(vm.ThemeOptions.Single(option => option.Code == "dark").Label == "Dark" &&
                   vm.ThemeOptions.Single(option => option.Code == "light").Label == "Light",
                 "영어 테마 선택 목록이 번역되지 않았습니다.");
+            var englishDiagnosticsReport = await vm.BuildDiagnosticsReportAsync();
+            Check(englishDiagnosticsReport.Contains("FindHistory Diagnostics", StringComparison.Ordinal) &&
+                  englishDiagnosticsReport.Contains("Not recorded", StringComparison.Ordinal) &&
+                  !englishDiagnosticsReport.Contains("기록 없음", StringComparison.Ordinal) &&
+                  !englishDiagnosticsReport.Contains("최근 항목 감시", StringComparison.Ordinal) &&
+                  !englishDiagnosticsReport.Contains("개 항목", StringComparison.Ordinal),
+                "영어 진단 보고서에 번역되지 않은 문구가 남아 있습니다.");
         }
         finally
         {

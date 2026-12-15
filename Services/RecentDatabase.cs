@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FindHistory.Localization;
 using FindHistory.Models;
 using Microsoft.Data.Sqlite;
 
@@ -232,8 +233,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
         if (!DatabaseKeyFile.Exists(databasePath))
         {
-            throw new InvalidDataException(
-                "암호화된 FindHistory 데이터베이스입니다. 같은 폴더의 키 파일(findhistory.db.key)이 필요합니다.");
+            throw new InvalidDataException(LocalizationManager.Instance.Translate(
+                "암호화된 FindHistory 데이터베이스입니다. 같은 폴더의 키 파일(findhistory.db.key)이 필요합니다."));
         }
         return DatabaseKeyFile.Load(databasePath);
     }
@@ -249,8 +250,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 await schemaVersionCommand.ExecuteScalarAsync(cancellationToken));
             if (existingVersion > CurrentSchemaVersion)
             {
-                throw new InvalidDataException(
-                    $"데이터베이스 스키마 버전 {existingVersion}은 이 앱에서 지원하지 않습니다 (최대 {CurrentSchemaVersion}).");
+                throw new InvalidDataException(LocalizationManager.Instance.Format(
+                    "데이터베이스 스키마 버전 {0}은 이 앱에서 지원하지 않습니다 (최대 {1}).",
+                    "Database schema version {0} is not supported by this app (maximum {1}).",
+                    existingVersion, CurrentSchemaVersion));
             }
         }
         await using var command = connection.CreateCommand();
@@ -389,8 +392,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var version = Convert.ToInt32(await versionCommand.ExecuteScalarAsync(cancellationToken));
         if (version > CurrentSchemaVersion)
         {
-            throw new InvalidDataException(
-                $"데이터베이스 스키마 버전 {version}은 이 앱에서 지원하지 않습니다 (최대 {CurrentSchemaVersion}).");
+            throw new InvalidDataException(LocalizationManager.Instance.Format(
+                "데이터베이스 스키마 버전 {0}은 이 앱에서 지원하지 않습니다 (최대 {1}).",
+                "Database schema version {0} is not supported by this app (maximum {1}).",
+                version, CurrentSchemaVersion));
         }
         if (version == CurrentSchemaVersion)
         {
@@ -1031,7 +1036,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var distinctIds = itemIds.Distinct().ToArray();
         if (distinctIds.Length == 0)
         {
-            throw new ArgumentException("내보낼 항목이 없습니다.", nameof(itemIds));
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("내보낼 항목이 없습니다."), nameof(itemIds));
         }
 
         return ExportCoreAsync(destinationPath, format, distinctIds, cancellationToken);
@@ -1042,7 +1048,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         if (dateRange is not null && dateRange.EndUtc <= dateRange.StartUtc)
-            throw new ArgumentException("내보내기 날짜 범위가 유효하지 않습니다.", nameof(dateRange));
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("내보내기 날짜 범위가 유효하지 않습니다."), nameof(dateRange));
         var selection = new HistoryExportSelection(searchText, dateRange, filters);
         return Task.Run(() => ExportCoreAsync(destinationPath, format, null, cancellationToken, selection),
             cancellationToken);
@@ -1060,7 +1067,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var normalizedFormat = format.Trim().TrimStart('.').ToLowerInvariant();
         if (normalizedFormat is not ("csv" or "json"))
         {
-            throw new ArgumentOutOfRangeException(nameof(format), "내보내기 형식은 CSV 또는 JSON이어야 합니다.");
+            throw new ArgumentOutOfRangeException(nameof(format),
+                LocalizationManager.Instance.Translate("내보내기 형식은 CSV 또는 JSON이어야 합니다."));
         }
 
         await _databasePathGate.WaitAsync(cancellationToken);
@@ -1069,7 +1077,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             ThrowIfDisposed();
             if (string.Equals(targetPath, _databasePath, StringComparison.OrdinalIgnoreCase))
             {
-                throw new IOException("내보내기 파일은 현재 데이터베이스와 다른 경로여야 합니다.");
+                throw new IOException(LocalizationManager.Instance.Translate(
+                    "내보내기 파일은 현재 데이터베이스와 다른 경로여야 합니다."));
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
@@ -1413,7 +1422,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             {
                 if (!string.Equals(Path.GetFullPath(expectedDatabasePath), _databasePath,
                         StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("공간 정리 준비 중 데이터베이스가 변경되었습니다.");
+                    throw new IOException(LocalizationManager.Instance.Translate(
+                        "공간 정리 준비 중 데이터베이스가 변경되었습니다."));
                 await using var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
                 await CheckpointForCompactionAsync(connection, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1437,7 +1447,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false) || reader.GetInt64(0) != 0)
-            throw new IOException("다른 프로그램이 DB를 사용 중입니다. 잠시 후 다시 시도하세요.");
+            throw new IOException(LocalizationManager.Instance.Translate(
+                "다른 프로그램이 DB를 사용 중입니다. 잠시 후 다시 시도하세요."));
     }
 
     private async Task<DatabaseStorageStatistics> ReadStorageStatisticsAsync(SqliteConnection connection,
@@ -1564,7 +1575,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             if (!rebuilt)
             {
                 _ftsAvailable = false;
-                throw new InvalidOperationException("검색 인덱스를 재구축하지 못했습니다.");
+                throw new InvalidOperationException(
+                    LocalizationManager.Instance.Translate("검색 인덱스를 재구축하지 못했습니다."));
             }
 
             await using (var verifyCommand = connection.CreateCommand())
@@ -1834,7 +1846,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
         if (dateRange is not null && dateRange.EndUtc <= dateRange.StartUtc)
         {
-            throw new ArgumentException("날짜 범위가 유효하지 않습니다.", nameof(dateRange));
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("날짜 범위가 유효하지 않습니다."), nameof(dateRange));
         }
 
         await _databaseGate.WaitAsync(cancellationToken);
@@ -1931,7 +1944,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var distinctIds = itemIds.Distinct().ToArray();
         if (distinctIds.Length == 0)
         {
-            throw new ArgumentException("삭제할 항목이 없습니다.", nameof(itemIds));
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("삭제할 항목이 없습니다."), nameof(itemIds));
         }
 
         return DeleteHistoryCoreAsync(
@@ -1951,7 +1965,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
         if (olderThanUtc is null && maxItems == 0)
         {
-            throw new ArgumentException("보존 기간 또는 최대 항목 수가 필요합니다.");
+            throw new ArgumentException(LocalizationManager.Instance.Translate(
+                "보존 기간 또는 최대 항목 수가 필요합니다."));
         }
 
         return DeleteHistoryCoreAsync(
@@ -2231,7 +2246,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
                 }
                 if (File.Exists(targetPath))
                 {
-                    throw new IOException("선택한 위치에 findhistory.db가 이미 있습니다.");
+                    throw new IOException(LocalizationManager.Instance.Translate(
+                        "선택한 위치에 findhistory.db가 이미 있습니다."));
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
@@ -2313,10 +2329,12 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         {
             if (expectedDatabasePath is not null && !string.Equals(
                     expectedDatabasePath, _databasePath, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("자동 백업 준비 중 데이터베이스가 변경되었습니다.");
+                throw new IOException(LocalizationManager.Instance.Translate(
+                    "자동 백업 준비 중 데이터베이스가 변경되었습니다."));
             if (string.Equals(targetPath, _databasePath, StringComparison.OrdinalIgnoreCase))
             {
-                throw new IOException("백업 파일은 현재 데이터베이스와 다른 경로여야 합니다.");
+                throw new IOException(LocalizationManager.Instance.Translate(
+                    "백업 파일은 현재 데이터베이스와 다른 경로여야 합니다."));
             }
 
             var targetDirectory = Path.GetDirectoryName(targetPath)!;
@@ -2348,7 +2366,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var sourcePath = Path.GetFullPath(backupPath);
         if (!File.Exists(sourcePath))
         {
-            throw new FileNotFoundException("백업 파일을 찾을 수 없습니다.", sourcePath);
+            throw new FileNotFoundException(
+                LocalizationManager.Instance.Translate("백업 파일을 찾을 수 없습니다."), sourcePath);
         }
 
         await _databaseGate.WaitAsync(cancellationToken);
@@ -2359,14 +2378,15 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             {
                 if (string.Equals(sourcePath, _databasePath, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new IOException("현재 데이터베이스 파일 자체는 복원 원본으로 선택할 수 없습니다.");
+                    throw new IOException(LocalizationManager.Instance.Translate(
+                        "현재 데이터베이스 파일 자체는 복원 원본으로 선택할 수 없습니다."));
                 }
 
                 var sourceIsEncrypted = LooksLikeEncryptedDatabase(sourcePath);
                 if (sourceIsEncrypted && _activePassword is null)
                 {
-                    throw new InvalidDataException(
-                        "암호화된 백업은 현재 DB가 암호화된 상태에서만 복원할 수 있습니다. 먼저 DB 암호화를 켜세요.");
+                    throw new InvalidDataException(LocalizationManager.Instance.Translate(
+                        "암호화된 백업은 현재 DB가 암호화된 상태에서만 복원할 수 있습니다. 먼저 DB 암호화를 켜세요."));
                 }
                 var sourcePassword = sourceIsEncrypted ? _activePassword : null;
                 var targetPassword = _activePassword;
@@ -2515,7 +2535,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var targetPath = Path.GetFullPath(databasePath);
         if (!File.Exists(targetPath))
         {
-            throw new FileNotFoundException("선택한 데이터베이스 파일을 찾을 수 없습니다.", targetPath);
+            throw new FileNotFoundException(
+                LocalizationManager.Instance.Translate("선택한 데이터베이스 파일을 찾을 수 없습니다."), targetPath);
         }
 
         await _databaseGate.WaitAsync(cancellationToken);
@@ -2568,7 +2589,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             {
                 if (_activePassword is not null)
                 {
-                    throw new InvalidOperationException("데이터베이스가 이미 암호화되어 있습니다.");
+                    throw new InvalidOperationException(
+                        LocalizationManager.Instance.Translate("데이터베이스가 이미 암호화되어 있습니다."));
                 }
 
                 await CheckpointAsync(cancellationToken);
@@ -2635,7 +2657,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             {
                 if (_activePassword is null)
                 {
-                    throw new InvalidOperationException("데이터베이스가 암호화되어 있지 않습니다.");
+                    throw new InvalidOperationException(
+                        LocalizationManager.Instance.Translate("데이터베이스가 암호화되어 있지 않습니다."));
                 }
 
                 await CheckpointAsync(cancellationToken);
@@ -2738,8 +2761,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         }
         catch (SqliteException ex)
         {
-            throw new InvalidDataException(
-                "암호화된 데이터베이스의 키가 일치하지 않거나 데이터베이스가 손상되었습니다.", ex);
+            throw new InvalidDataException(LocalizationManager.Instance.Translate(
+                "암호화된 데이터베이스의 키가 일치하지 않거나 데이터베이스가 손상되었습니다."), ex);
         }
     }
 
@@ -2755,15 +2778,18 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var tableCount = Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
         if (tableCount != 1)
         {
-            throw new InvalidDataException("FindHistory 데이터베이스 형식이 아닙니다.");
+            throw new InvalidDataException(
+                LocalizationManager.Instance.Translate("FindHistory 데이터베이스 형식이 아닙니다."));
         }
 
         command.CommandText = "PRAGMA user_version;";
         var schemaVersion = Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
         if (schemaVersion > CurrentSchemaVersion)
         {
-            throw new InvalidDataException(
-                $"선택한 데이터베이스의 스키마 버전 {schemaVersion}은 지원되지 않습니다.");
+            throw new InvalidDataException(LocalizationManager.Instance.Format(
+                "선택한 데이터베이스의 스키마 버전 {0}은 지원되지 않습니다.",
+                "The selected database schema version {0} is not supported.",
+                schemaVersion));
         }
 
         command.CommandText = "PRAGMA table_info(recent_items);";
@@ -2796,8 +2822,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         var missingColumns = requiredColumns.Where(column => !columns.Contains(column)).ToArray();
         if (missingColumns.Length > 0)
         {
-            throw new InvalidDataException(
-                $"선택한 DB의 recent_items 테이블에 필수 열이 없습니다: {string.Join(", ", missingColumns)}");
+            throw new InvalidDataException(LocalizationManager.Instance.Format(
+                "선택한 DB의 recent_items 테이블에 필수 열이 없습니다: {0}",
+                "Selected database is missing required recent_items columns: {0}",
+                string.Join(", ", missingColumns)));
         }
 
         if (schemaVersion < 6)
@@ -2809,7 +2837,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='recent_item_sources';";
         if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) != 1)
         {
-            throw new InvalidDataException("선택한 DB에 recent_item_sources 테이블이 없습니다.");
+            throw new InvalidDataException(
+                LocalizationManager.Instance.Translate("선택한 DB에 recent_item_sources 테이블이 없습니다."));
         }
 
         command.CommandText = "PRAGMA table_info(recent_item_sources);";
@@ -2833,9 +2862,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             .ToArray();
         if (missingSourceColumns.Length > 0)
         {
-            throw new InvalidDataException(
-                "선택한 DB의 recent_item_sources 테이블에 필수 열이 없습니다: " +
-                string.Join(", ", missingSourceColumns));
+            throw new InvalidDataException(LocalizationManager.Instance.Format(
+                "선택한 DB의 recent_item_sources 테이블에 필수 열이 없습니다: {0}",
+                "Selected database is missing required recent_item_sources columns: {0}",
+                string.Join(", ", missingSourceColumns)));
         }
 
         if (schemaVersion < 7)
@@ -2847,7 +2877,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='deleted_items';";
         if (Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken)) != 1)
         {
-            throw new InvalidDataException("선택한 DB에 deleted_items 테이블이 없습니다.");
+            throw new InvalidDataException(
+                LocalizationManager.Instance.Translate("선택한 DB에 deleted_items 테이블이 없습니다."));
         }
 
         command.CommandText = "PRAGMA table_info(deleted_items);";
@@ -2866,9 +2897,10 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             .ToArray();
         if (missingDeletedColumns.Length > 0)
         {
-            throw new InvalidDataException(
-                "선택한 DB의 deleted_items 테이블에 필수 열이 없습니다: " +
-                string.Join(", ", missingDeletedColumns));
+            throw new InvalidDataException(LocalizationManager.Instance.Format(
+                "선택한 DB의 deleted_items 테이블에 필수 열이 없습니다: {0}",
+                "Selected database is missing required deleted_items columns: {0}",
+                string.Join(", ", missingDeletedColumns)));
         }
     }
 
@@ -2892,8 +2924,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
             return;
         }
 
-        throw new ArgumentException(
-            "기록 삭제에는 항목 선택 또는 검색 조건이 필요합니다.", nameof(filters));
+        throw new ArgumentException(LocalizationManager.Instance.Translate(
+            "기록 삭제에는 항목 선택 또는 검색 조건이 필요합니다."), nameof(filters));
     }
 
     private static bool HasHistoryFilter(HistoryFilters? filters) =>
@@ -2913,7 +2945,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
     {
         if (dateRange is not null && dateRange.EndUtc <= dateRange.StartUtc)
         {
-            throw new ArgumentException("삭제 날짜 범위가 유효하지 않습니다.", nameof(dateRange));
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("삭제 날짜 범위가 유효하지 않습니다."), nameof(dateRange));
         }
 
         var conditions = BuildItemFilterConditions(command, filters);
@@ -3351,7 +3384,8 @@ public sealed class RecentDatabase : IDisposable, IAsyncDisposable
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or
                                    PathTooLongException or System.Security.SecurityException)
         {
-            throw new ArgumentException("폴더 필터 경로가 유효하지 않습니다.", nameof(folderPath), ex);
+            throw new ArgumentException(
+                LocalizationManager.Instance.Translate("폴더 필터 경로가 유효하지 않습니다."), nameof(folderPath), ex);
         }
     }
 

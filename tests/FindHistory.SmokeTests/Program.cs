@@ -4116,8 +4116,9 @@ try
     await AssertThrowsAsync(() => disposalDatabase.SearchAsync(string.Empty, null),
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
+    await VerifyLocalizationCoverageAsync(testRoot);
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·영어 번역 감사, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {
@@ -4150,6 +4151,93 @@ static async Task AssertThrowsAsync(Func<Task> action, string message)
     }
 
     throw new InvalidOperationException(message);
+}
+
+static async Task VerifyLocalizationCoverageAsync(string testRoot)
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+    while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "FindHistory.sln")))
+    {
+        directory = directory.Parent;
+    }
+
+    var previousLanguage = LocalizationManager.Instance.Language;
+    LocalizationManager.Instance.SetLanguage("en");
+    try
+    {
+        if (directory is not null)
+        {
+            var translatedKeys = 0;
+            foreach (var path in Directory.EnumerateFiles(directory.FullName, "*.xaml",
+                         SearchOption.TopDirectoryOnly))
+            {
+                var text = await File.ReadAllTextAsync(path);
+                foreach (System.Text.RegularExpressions.Match match in
+                         System.Text.RegularExpressions.Regex.Matches(text, @"loc:Translate\s+'([^']*)'"))
+                {
+                    var key = System.Net.WebUtility.HtmlDecode(match.Groups[1].Value);
+                    Assert(LocalizationManager.Instance.Translate(key) != key,
+                        $"XAML 문구의 영어 번역이 누락되었습니다: {Path.GetFileName(path)}");
+                    translatedKeys++;
+                }
+            }
+            Assert(translatedKeys > 0, "XAML 번역 감사 대상 문구를 찾지 못했습니다.");
+        }
+
+        var englishSettings = new AppSettingsService(Path.Combine(testRoot, "english-errors.json"));
+        Exception? blankSavedSearchName = null;
+        try
+        {
+            englishSettings.AddSavedSearch(
+                new SavedSearch(Guid.NewGuid(), " ", "search", "txt", null, "", null, null, false));
+        }
+        catch (Exception ex)
+        {
+            blankSavedSearchName = ex;
+        }
+        Assert(blankSavedSearchName?.Message.StartsWith("Enter a saved search name.",
+                   StringComparison.Ordinal) == true,
+            "저장 검색 이름 검증 오류가 영어로 번역되지 않았습니다.");
+        Exception? relativeExcludedFolder = null;
+        try
+        {
+            ExcludedFolderPathRules.Normalize(["relative"]);
+        }
+        catch (Exception ex)
+        {
+            relativeExcludedFolder = ex;
+        }
+        Assert(relativeExcludedFolder?.Message.StartsWith(
+                   "Excluded folders must be absolute paths.", StringComparison.Ordinal) == true,
+            "제외 폴더 검증 오류가 영어로 번역되지 않았습니다.");
+        Exception? invalidFolderFilter = null;
+        await using (var englishDatabase = new RecentDatabase(Path.Combine(testRoot, "english-errors.db")))
+        {
+            await englishDatabase.InitializeAsync();
+            try
+            {
+                await englishDatabase.SearchWithStatsAsync("test", null,
+                    filters: new HistoryFilters(Folder: "invalid\0folder"));
+            }
+            catch (Exception ex)
+            {
+                invalidFolderFilter = ex;
+            }
+        }
+        Assert(invalidFolderFilter?.Message.StartsWith(
+                   "The folder filter path is invalid.", StringComparison.Ordinal) == true,
+            "폴더 필터 오류가 영어로 번역되지 않았습니다.");
+        Assert(LocalizationManager.Instance.Translate("데이터베이스가 이미 암호화되어 있습니다.") ==
+               "The database is already encrypted." &&
+               LocalizationManager.Instance.Translate("이전 기록 일부 추정") == "some earlier history estimated" &&
+               LocalizationManager.Instance.Translate("기록 삭제에는 항목 선택 또는 검색 조건이 필요합니다.") ==
+               "Deleting history requires a selected item or search conditions.",
+            "복구·암호화·요약 문구의 영어 번역이 누락되었습니다.");
+    }
+    finally
+    {
+        LocalizationManager.Instance.SetLanguage(previousLanguage);
+    }
 }
 
 static async Task<long> ReadScalarLongAsync(string databasePath, string sql)
