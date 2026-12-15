@@ -65,6 +65,7 @@ public partial class App : System.Windows.Application
                 screenshotSettingsIndex >= 0 && screenshotSettingsIndex + 1 < e.Args.Length
                     ? e.Args[screenshotSettingsIndex + 1] : null);
             LocalizationManager.Instance.SetLanguage(settings.Language);
+            ThemeManager.Apply(settings.Theme);
             var databaseIndex = Array.FindIndex(e.Args,
                 arg => arg.Equals("--database", StringComparison.OrdinalIgnoreCase));
             var databasePath = databaseIndex >= 0 && databaseIndex + 1 < e.Args.Length

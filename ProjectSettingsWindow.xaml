@@ -4,7 +4,7 @@
         xmlns:loc="clr-namespace:FindHistory.Localization"
         Title="{loc:Translate '프로젝트 관리'}" Width="660" Height="570"
         MinWidth="540" MinHeight="500" WindowStartupLocation="CenterOwner"
-        ShowInTaskbar="False" Background="{StaticResource PageBrush}">
+        ShowInTaskbar="False" Background="{DynamicResource PageBrush}">
     <Grid Margin="24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -19,8 +19,8 @@
         </StackPanel>
         <ListBox x:Name="ProjectList" Grid.Row="1" ItemsSource="{Binding Projects}"
                  SelectionChanged="OnProjectSelected" Margin="0,16,0,16"
-                 Background="{StaticResource SurfaceBrush}" Foreground="{StaticResource TextBrush}"
-                 BorderBrush="{StaticResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                 Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
+                 BorderBrush="{DynamicResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -32,7 +32,7 @@
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="ItemBorder" Property="Background" Value="{StaticResource AccentContainerBrush}" />
+                                        <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource AccentContainerBrush}" />
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>

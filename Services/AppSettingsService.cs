@@ -31,6 +31,7 @@ public sealed class AppSettingsService
         : Path.GetFullPath(Environment.ExpandEnvironmentVariables(_settings.DatabasePath));
 
     public string Language => _settings.Language;
+    public string Theme => _settings.Theme;
 
     public bool FolderGroupingEnabled => _settings.FolderGroupingEnabled;
     public bool ProjectGroupingEnabled => _settings.ProjectGroupingEnabled;
@@ -209,6 +210,14 @@ public sealed class AppSettingsService
         _settings = updatedSettings;
     }
 
+    public void SetTheme(string theme)
+    {
+        var normalized = ThemeManager.Normalize(theme);
+        var updatedSettings = _settings with { Theme = normalized };
+        Save(updatedSettings);
+        _settings = updatedSettings;
+    }
+
     public void SetDatabasePath(string databasePath)
     {
         var fullPath = Path.GetFullPath(databasePath);
@@ -285,6 +294,7 @@ public sealed class AppSettingsService
                 ProjectGroupingEnabled = projectGrouping,
                 FolderGroupingEnabled = folderGrouping,
                 ApplicationGroupingEnabled = applicationGrouping,
+                Theme = ThemeManager.Normalize(settings.Theme),
                 AutoRetentionEnabled = settings.AutoRetentionEnabled &&
                                         (autoRetentionDays > 0 || autoRetentionMaxItems > 0),
                 AutoRetentionDays = autoRetentionDays,
@@ -314,6 +324,7 @@ public sealed class AppSettingsService
     {
         public List<SavedSearch> SavedSearches { get; init; } = [];
         public string Language { get; init; } = "ko";
+        public string Theme { get; init; } = ThemeManager.Dark;
         public bool AutoBackupEnabled { get; init; }
         public int AutoBackupRetention { get; init; } = 7;
         public bool AutoRetentionEnabled { get; init; }

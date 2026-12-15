@@ -8,6 +8,7 @@ public partial class ItemDetailsWindow : Window
     public ItemDetailsWindow(string title, string report)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => FindHistory.Services.ThemeManager.ApplyWindowChrome(this);
         Title = title;
         ReportTextBox.Text = report;
     }

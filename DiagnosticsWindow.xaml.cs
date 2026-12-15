@@ -14,6 +14,7 @@ public partial class DiagnosticsWindow : Window
     {
         InitializeComponent();
         _viewModel = viewModel;
+        SourceInitialized += (_, _) => FindHistory.Services.ThemeManager.ApplyWindowChrome(this);
         UpdateRecoveryButtons();
     }
 

@@ -6,7 +6,7 @@
         Icon="Assets/findhistory.ico"
         MinHeight="620" MinWidth="920"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource PageBrush}"
+        Background="{DynamicResource PageBrush}"
         PreviewKeyDown="OnPreviewKeyDown">
     <Grid Margin="28,24,28,22">
         <Grid.RowDefinitions>
@@ -33,12 +33,14 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="10" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <StackPanel VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="FindHistory" FontSize="24" FontWeight="SemiBold" />
-                    <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}"
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1" CornerRadius="6" Padding="7,3" Margin="10,0,0,0"
                             VerticalAlignment="Center" ToolTip="{Binding AppBuildVersion}">
                         <TextBlock Text="{Binding AppVersionText}" Style="{StaticResource SecondaryText}"
@@ -49,17 +51,17 @@
                            Style="{StaticResource SecondaryText}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" />
             </StackPanel>
 
-            <Border Grid.Column="1" Background="{StaticResource SurfaceBrush}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+            <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                     CornerRadius="18" Padding="12,7" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,8,0">
                         <Ellipse.Style>
                             <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="#D9A441" />
+                                <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsMonitorHealthy}" Value="True">
-                                        <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
+                                        <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -73,20 +75,25 @@
                 </StackPanel>
             </Border>
 
-            <ComboBox Grid.Column="3" Width="112" VerticalContentAlignment="Center"
+            <ComboBox Grid.Column="3" Width="104" VerticalContentAlignment="Center"
                       ItemsSource="{Binding LanguageOptions}" DisplayMemberPath="Label"
                       SelectedValuePath="Code" SelectedValue="{Binding SelectedLanguage, Mode=TwoWay}"
-                      ToolTip="{loc:Translate '언어'}" />
+                      ToolTip="{loc:Translate '언어'}" AutomationProperties.Name="{loc:Translate '언어'}" />
 
-            <Button Grid.Column="5" Content="{loc:Translate '진단'}" Style="{StaticResource QuietButton}"
+            <ComboBox Grid.Column="5" Width="104" VerticalContentAlignment="Center"
+                      ItemsSource="{Binding ThemeOptions}" DisplayMemberPath="Label"
+                      SelectedValuePath="Code" SelectedValue="{Binding SelectedTheme, Mode=TwoWay}"
+                      ToolTip="{loc:Translate '화면 테마'}" AutomationProperties.Name="{loc:Translate '화면 테마'}" />
+
+            <Button Grid.Column="7" Content="{loc:Translate '진단'}" Style="{StaticResource QuietButton}"
                     Click="OnDiagnosticsClick" ToolTip="{loc:Translate '감시 상태와 로그 정보를 확인합니다'}" />
 
-            <Button Grid.Column="7" Content="{loc:Translate '데이터 저장소'}" Click="OnDatabaseSettingsClick"
+            <Button Grid.Column="9" Content="{loc:Translate '데이터 저장소'}" Click="OnDatabaseSettingsClick"
                     ToolTip="{loc:Translate '데이터베이스 위치를 이동하거나 기존 DB를 선택합니다'}" />
         </Grid>
 
-        <Border Grid.Row="2" CornerRadius="12" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="12">
+        <Border Grid.Row="2" CornerRadius="12" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="12">
             <StackPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -103,6 +110,7 @@
                     <TextBox x:Name="SearchBox"
                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                              FontSize="17" Padding="16,12,82,12"
+                             AutomationProperties.Name="{loc:Translate '검색'}"
                              ToolTip="{loc:Translate '고급 검색: ext:pdf app:&quot;Sample Player&quot; source:jumplist exists:false after:2026-09-01'}" />
                     <TextBlock Text="{loc:Translate '파일명이나 경로 검색 (예: *.mp4)'}" FontSize="16"
                                IsHitTestVisible="False" Margin="17,0,0,0" VerticalAlignment="Center">
@@ -117,7 +125,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <Border Background="#2A2A32" BorderBrush="{StaticResource BorderBrush}"
+                    <Border Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1" CornerRadius="5" Padding="7,3"
                             HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
                         <TextBlock Text="Ctrl K" Style="{StaticResource TertiaryText}" FontSize="11" />
@@ -126,17 +134,19 @@
 
                 <ComboBox Grid.Column="2" ItemsSource="{Binding DateRanges}"
                           SelectedItem="{Binding SelectedDateRange}"
-                          VerticalContentAlignment="Center">
+                          VerticalContentAlignment="Center"
+                          AutomationProperties.Name="{loc:Translate '기간'}">
                     <ComboBox.ItemTemplate>
                         <DataTemplate>
-                            <TextBlock Text="{Binding Label}" Foreground="{StaticResource TextBrush}"
+                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextBrush}"
                                        FontWeight="SemiBold" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
                 <DatePicker Grid.Column="4" Width="150"
                             SelectedDate="{Binding SpecificDate, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                            SelectedDateFormat="Short" ToolTip="{loc:Translate '조회할 날짜를 선택합니다'}">
+                            SelectedDateFormat="Short" ToolTip="{loc:Translate '조회할 날짜를 선택합니다'}"
+                            AutomationProperties.Name="{loc:Translate '조회할 날짜를 선택합니다'}">
                     <DatePicker.Style>
                         <Style TargetType="DatePicker" BasedOn="{StaticResource {x:Type DatePicker}}">
                             <Setter Property="Visibility" Value="Collapsed" />
@@ -155,17 +165,21 @@
                                Style="{StaticResource SecondaryText}" />
                     <TextBox Width="160" FontSize="12" Padding="10,7" MinHeight="36"
                              Text="{Binding ExtensionFilter, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="{loc:Translate '확장자'}"
                              ToolTip="{loc:Translate '예: mp4, mkv, avi · 쉼표, 세미콜론 또는 공백으로 구분하세요'}" />
                     <ComboBox Width="180" Margin="10,0,0,0" MinHeight="36"
                               ItemsSource="{Binding ExistenceOptions}"
-                              SelectedItem="{Binding SelectedExistence}" />
+                              SelectedItem="{Binding SelectedExistence}"
+                              AutomationProperties.Name="{loc:Translate '상태'}" />
                     <ComboBox Width="160" Margin="10,0,0,0" MinHeight="36"
                               ItemsSource="{Binding SourceOptions}"
                               SelectedItem="{Binding SelectedSource}"
+                              AutomationProperties.Name="{loc:Translate '출처'}"
                               ToolTip="{loc:Translate '수집원으로 결과를 필터링합니다'}" />
                     <ComboBox Width="170" Margin="10,0,0,0" MinHeight="36"
                               ItemsSource="{Binding ApplicationOptions}"
                               SelectedItem="{Binding SelectedApplication}"
+                              AutomationProperties.Name="{loc:Translate '앱'}"
                               ToolTip="{loc:Translate '애플리케이션 이름으로 결과를 필터링합니다'}" />
                     <Button Content="{loc:Translate '폴더 선택'}" Margin="10,0,0,0" Command="{Binding ChooseFolderCommand}"
                             ToolTip="{loc:Translate '선택한 폴더와 하위 폴더의 기록을 검색합니다'}" />
@@ -187,7 +201,7 @@
                         <DataTemplate>
                             <Button Content="{Binding Label}" ToolTip="{Binding Label}"
                                     MaxWidth="650" Margin="0,6,6,0" Padding="10,5" MinHeight="28"
-                                    FontSize="11" Background="{StaticResource AccentContainerBrush}"
+                                    FontSize="11" Background="{DynamicResource AccentContainerBrush}"
                                     Command="{Binding DataContext.RemoveFilterCommand,
                                         RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}" />
@@ -197,8 +211,8 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="4" CornerRadius="12" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="16,13">
+        <Border Grid.Row="4" CornerRadius="12" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="16,13">
             <Border.Resources>
                 <Style x:Key="ActivityCellStyle" TargetType="Button"
                        BasedOn="{StaticResource {x:Type Button}}">
@@ -208,29 +222,29 @@
                     <Setter Property="MinHeight" Value="14" />
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="1" />
-                    <Setter Property="Background" Value="#24242B" />
+                    <Setter Property="Background" Value="{DynamicResource HeatmapLevel0Brush}" />
                     <Setter Property="BorderBrush" Value="Transparent" />
                     <Setter Property="BorderThickness" Value="1" />
                     <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                     <Setter Property="ToolTipService.ShowDuration" Value="12000" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Level}" Value="1">
-                            <Setter Property="Background" Value="#17384A" />
+                            <Setter Property="Background" Value="{DynamicResource HeatmapLevel1Brush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Level}" Value="2">
-                            <Setter Property="Background" Value="#1E516A" />
+                            <Setter Property="Background" Value="{DynamicResource HeatmapLevel2Brush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Level}" Value="3">
-                            <Setter Property="Background" Value="#28708F" />
+                            <Setter Property="Background" Value="{DynamicResource HeatmapLevel3Brush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Level}" Value="4">
-                            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsToday}" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource SecondaryTextBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource SecondaryTextBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             <Setter Property="BorderThickness" Value="2" />
                         </DataTrigger>
                     </Style.Triggers>
@@ -306,12 +320,12 @@
                 <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="{loc:Translate '적음'}" Style="{StaticResource TertiaryText}"
                                FontSize="10" VerticalAlignment="Center" Margin="0,0,5,0" />
-                    <Border Width="12" Height="12" CornerRadius="3" Background="#24242B" Margin="1" />
-                    <Border Width="12" Height="12" CornerRadius="3" Background="#17384A" Margin="1" />
-                    <Border Width="12" Height="12" CornerRadius="3" Background="#1E516A" Margin="1" />
-                    <Border Width="12" Height="12" CornerRadius="3" Background="#28708F" Margin="1" />
+                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource HeatmapLevel0Brush}" Margin="1" />
+                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource HeatmapLevel1Brush}" Margin="1" />
+                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource HeatmapLevel2Brush}" Margin="1" />
+                    <Border Width="12" Height="12" CornerRadius="3" Background="{DynamicResource HeatmapLevel3Brush}" Margin="1" />
                     <Border Width="12" Height="12" CornerRadius="3"
-                            Background="{StaticResource AccentBrush}" Margin="1" />
+                            Background="{DynamicResource AccentBrush}" Margin="1" />
                     <TextBlock Text="{loc:Translate '많음'}" Style="{StaticResource TertiaryText}"
                                FontSize="10" VerticalAlignment="Center" Margin="5,0,0,0" />
                 </StackPanel>
@@ -360,14 +374,15 @@
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="8" CornerRadius="12" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
+        <Border Grid.Row="8" CornerRadius="12" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" ClipToBounds="True">
             <Grid>
                 <DataGrid x:Name="ResultsGrid"
+                          AutomationProperties.Name="{loc:Translate '검색 결과'}"
                           ItemsSource="{Binding ResultsView}" SelectedItem="{Binding SelectedItem}"
                           AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                           GridLinesVisibility="None" SelectionMode="Single" SelectionUnit="FullRow"
-                          Background="Transparent" Foreground="{StaticResource TextBrush}"
+                          Background="Transparent" Foreground="{DynamicResource TextBrush}"
                           BorderThickness="0" RowHeaderWidth="0" RowHeight="62"
                           ColumnHeaderHeight="38" MouseDoubleClick="OnResultDoubleClick"
                           HorizontalScrollBarVisibility="Disabled"
@@ -385,18 +400,18 @@
                             </GroupStyle.Panel>
                             <GroupStyle.HeaderTemplate>
                                 <DataTemplate>
-                                    <Border Background="{StaticResource AccentContainerBrush}" Padding="14,8"
-                                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                                    <Border Background="{DynamicResource AccentContainerBrush}" Padding="14,8"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}"
-                                                       Foreground="{StaticResource TextBrush}" FontSize="12"
+                                                       Foreground="{DynamicResource TextBrush}" FontSize="12"
                                                        FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Grid.Column="1" Text="{Binding ItemCount, StringFormat='({0:N0})'}"
-                                                       Foreground="{StaticResource SecondaryTextBrush}" FontSize="12" Margin="12,0,0,0" />
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" Margin="12,0,0,0" />
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -404,49 +419,40 @@
                         </GroupStyle>
                     </DataGrid.GroupStyle>
                     <DataGrid.Resources>
-                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}"
-                                         Color="#143246" />
-                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}"
-                                         Color="#143246" />
-                        <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}"
-                                         Color="#F5F5F7" />
-                        <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}"
-                                         Color="#F5F5F7" />
                         <Style TargetType="DataGridRow">
                             <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                             <Setter Property="BorderThickness" Value="0,0,0,1" />
-                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                             <Style.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter Property="Background" Value="{StaticResource AccentContainerBrush}" />
-                                    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource AccentContainerBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                                 </Trigger>
                             </Style.Triggers>
                         </Style>
                         <Style TargetType="DataGridCell">
                             <Setter Property="Background" Value="Transparent" />
-                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                             <Setter Property="BorderThickness" Value="0" />
                             <Setter Property="Padding" Value="14,0" />
                             <Setter Property="VerticalContentAlignment" Value="Center" />
-                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                             <Style.Triggers>
                                 <Trigger Property="IsSelected" Value="True">
                                     <Setter Property="Background"
-                                            Value="{StaticResource AccentContainerBrush}" />
-                                    <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                            Value="{DynamicResource AccentContainerBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                                 </Trigger>
                             </Style.Triggers>
                         </Style>
                         <Style TargetType="DataGridColumnHeader">
-                            <Setter Property="Background" Value="#131318" />
-                            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}" />
+                            <Setter Property="Background" Value="{DynamicResource TableHeaderBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
                             <Setter Property="BorderThickness" Value="0,0,0,1" />
-                            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                             <Setter Property="Padding" Value="14,0" />
                             <Setter Property="FontSize" Value="12" />
                             <Setter Property="FontWeight" Value="SemiBold" />
@@ -536,7 +542,7 @@
             <Button Grid.Column="1" Content="{loc:Translate '상세'}" Click="OnItemDetailsClick"
                     ToolTip="{loc:Translate '선택한 항목의 수집원별 상세 정보를 확인합니다'}" />
             <Button Grid.Column="3" Content="{loc:Translate '기록 삭제'}"
-                    Style="{StaticResource QuietButton}" Foreground="{StaticResource DangerTextBrush}"
+                    Style="{StaticResource QuietButton}" Foreground="{DynamicResource DangerTextBrush}"
                     Command="{Binding DeleteHistoryCommand}"
                     ToolTip="{loc:Translate '선택한 항목 또는 현재 검색 조건에 맞는 기록을 FindHistory DB에서 삭제합니다'}" />
             <Button Grid.Column="5" Content="{loc:Translate '위치 열기'}" Command="{Binding RevealCommand}" />

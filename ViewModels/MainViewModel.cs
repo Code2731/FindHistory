@@ -64,6 +64,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private IReadOnlyList<RetentionLimitOption> _autoRetentionItemOptions = [];
     private IReadOnlyList<SavedSearch> _savedSearches;
     private SavedSearch? _selectedSavedSearch;
+    private IReadOnlyList<ThemeOption> _themeOptions = [];
 
     public IReadOnlyList<LanguageOption> LanguageOptions { get; } =
         [new("ko", "한국어"), new("en", "English")];
@@ -90,6 +91,53 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public record LanguageOption(string Code, string Label);
+
+    public IReadOnlyList<ThemeOption> ThemeOptions
+    {
+        get => _themeOptions;
+        private set => SetField(ref _themeOptions, value);
+    }
+
+    public string SelectedTheme
+    {
+        get => _settings.Theme;
+        set
+        {
+            if (value is null)
+            {
+                return;
+            }
+
+            var normalized = ThemeManager.Normalize(value);
+            if (string.Equals(normalized, _settings.Theme, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            try
+            {
+                _settings.SetTheme(normalized);
+                ThemeManager.Apply(normalized);
+                StatusText = LocalizationManager.Instance.Translate("화면 테마를 변경했습니다.");
+            }
+            catch (Exception ex)
+            {
+                _log.Error("Saving the theme setting failed.", ex);
+                StatusText = LocalizationManager.Instance.Format(
+                    "화면 테마 설정 저장 실패: {0}",
+                    "Could not save color theme setting: {0}", ex.Message);
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public record ThemeOption(string Code, string Label);
+
+    private static IReadOnlyList<ThemeOption> BuildThemeOptions() =>
+    [
+        new(ThemeManager.Dark, LocalizationManager.Instance.Translate("다크")),
+        new(ThemeManager.Light, LocalizationManager.Instance.Translate("라이트"))
+    ];
 
     public string AppBuildVersion { get; } = typeof(MainViewModel).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
@@ -580,6 +628,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _autoRetention = autoRetention;
         LocalizationManager.Instance.SetLanguage(_settings.Language);
         DateRanges = BuildDateRanges();
+        ThemeOptions = BuildThemeOptions();
         ExistenceOptions = BuildExistenceOptions();
         AutoRetentionDayOptions = BuildAutoRetentionDayOptions(_settings.AutoRetentionDays);
         AutoRetentionItemOptions = BuildAutoRetentionItemOptions(_settings.AutoRetentionMaxItems);
@@ -748,6 +797,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var selectedExists = SelectedExistence.Exists;
         var selectedSource = SelectedSource.Source;
         DateRanges = BuildDateRanges();
+        ThemeOptions = BuildThemeOptions();
         ExistenceOptions = BuildExistenceOptions();
         SourceOptions = BuildSourceOptions();
         AutoRetentionDayOptions = BuildAutoRetentionDayOptions(_settings.AutoRetentionDays);

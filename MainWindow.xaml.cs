@@ -1,8 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Interop;
-using System.Runtime.InteropServices;
 using FindHistory.Localization;
+using FindHistory.Services;
 using FindHistory.ViewModels;
 
 namespace FindHistory;
@@ -17,7 +16,13 @@ public partial class MainWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         SourceInitialized += OnSourceInitialized;
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        Closed += OnClosed;
     }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => ThemeManager.ApplyWindowChrome(this);
+
+    private void OnClosed(object? sender, EventArgs e) => ThemeManager.ThemeChanged -= OnThemeChanged;
 
     private void OnResultDoubleClick(object sender, MouseButtonEventArgs e)
     {
@@ -101,15 +106,6 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private void OnSourceInitialized(object? sender, EventArgs e)
-    {
-        var handle = new WindowInteropHelper(this).Handle;
-        var enabled = 1;
-        var darkModeAttribute = Environment.OSVersion.Version.Build >= 18985 ? 20 : 19;
-        DwmSetWindowAttribute(handle, darkModeAttribute, ref enabled, sizeof(int));
-    }
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr windowHandle, int attribute,
-        ref int attributeValue, int attributeSize);
+    private void OnSourceInitialized(object? sender, EventArgs e) =>
+        ThemeManager.ApplyWindowChrome(this);
 }

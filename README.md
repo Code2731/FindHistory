@@ -27,7 +27,8 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 ### 주요 기능
 
-- 메인 화면에서 한국어/영어 UI를 선택하고 설정에 저장
+- 메인 화면에서 한국어/영어 UI와 화면 테마(다크·라이트)를 선택하고 설정에 즉시 저장
+- 키보드 포커스 강조와 검색·필터·테마·결과표의 접근성 이름(스크린 리더) 지원
 - 앱 시작 시 기존 Windows 최근 항목 가져오기
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상과 HTTP(S) URI 대상을 추정 기록으로 수집
 - 시작 시, 수동 새로고침, 레지스트리 변경 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
@@ -190,6 +191,12 @@ URI 기록은 Jump List DestList의 HTTP(S) URI 대상만 수집합니다. 표�
 
 CSV·JSON 내보내기는 사용자가 선택한 파일에 평문으로 저장됩니다. 암호화된 DB의 백업 파일(`.fhbackup`)은 같은 키로 암호화되어 저장되며, **암호화 백업 복원은 현재 DB가 암호화된 상태에서만** 가능합니다. 현재 DB가 암호화된 상태에서 평문 백업을 복원하면 복원된 DB는 다시 암호화됩니다. **DB 암호화 끄기**는 DB를 평문으로 다시 작성하고 키 파일을 삭제하므로, 그 전에 만든 암호화 백업은 더 이상 복원할 수 없습니다. DPAPI는 같은 PC의 다른 Windows 계정이나 디스크 유출로부터 보호하는 데 도움이 되며, 현재 사용자 권한으로 실행되는 악성 코드나 이미 열린 화면의 내용까지 보호하지는 않습니다.
 
+### 화면 테마와 접근성
+
+메인 화면 상단의 **화면 테마**에서 **다크**와 **라이트**를 선택할 수 있습니다. 기본값은 다크이며 선택 즉시 모든 열린 창의 배경·텍스트·강조색·히트맵·데이터 표·경고 영역이 바뀌고, 메인 창과 대화상자의 제목 표시줄도 테마에 맞춰 갱신됩니다. 선택은 `settings.json`에 저장되어 재시작 후에도 유지됩니다.
+
+버튼·입력창·콤보박스는 키보드 포커스가 있을 때 강조 테두리가 표시됩니다. 검색창(`Ctrl+K`), 기간·상태·출처·앱·테마·언어 선택, 확장자 입력, 결과표는 스크린 리더용 접근성 이름을 제공하고, 히트맵 날짜 셀은 날짜별 기록 툴팁을 접근성 이름으로도 사용합니다. 테마 색상은 텍스트와 배경의 대비를 확보하도록 구성했습니다.
+
 ### 로컬 복구 도구
 
 **진단** 창의 **로컬 복구 도구**에서 **무결성 검사**를 누르면 SQLite `PRAGMA quick_check`와 FTS5 외부 콘텐츠 인덱스의 실제 일치 검사(`integrity-check`, rank 1)를 실행하고, 결과를 스키마 버전·암호화 상태·키 파일 존재 여부와 함께 표시합니다. 검사는 DB 기록을 변경하지 않으며 이 컴퓨터에서만 실행되고 경로나 기록 내용을 외부로 보내지 않습니다.
@@ -288,7 +295,7 @@ FindHistory가 읽는 범위는 Windows의 다음 최근 항목 폴더입니다.
 
 ### 테스트와 성능
 
-DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색·복구 도구·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
+DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색·복구 도구·테마 설정·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
 
 히트맵 날짜 선택, 저장 검색 적용, 필터 칩 해제와 전체 초기화는 실제 WPF 디스패처와 화면 모델로 검증합니다. 테스트는 임시 DB·설정·감시 폴더를 사용합니다. 사용자 기록과 자동 실행 설정은 변경하지 않습니다.
 
@@ -362,7 +369,8 @@ Your history is not sent to an external server. It remains in the database file 
 
 ### Features
 
-- Switch the interface between Korean and English from the main window. The choice is saved locally.
+- Switch the interface between Korean and English and choose the dark or light color theme from the main window; both choices are saved locally
+- Keyboard focus highlighting and accessibility names for the search box, filters, theme selector, and result grid
 - Imports existing Windows Recent Items at startup
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes
 - Collects Windows Open/Save dialog MRU entries as estimated records at startup, on manual refresh, and when the registry changes
@@ -511,6 +519,12 @@ The encryption key is protected with Windows DPAPI for the current user and stor
 
 CSV and JSON exports are saved as plaintext files at the location you choose. Backups (`.fhbackup`) of an encrypted database are encrypted with the same key, and restoring an encrypted backup requires the current database to be encrypted. Restoring a plaintext backup while the current database is encrypted re-encrypts the restored database. **Disable database encryption** rewrites the database as plaintext and deletes the key file, so encrypted backups created earlier can no longer be restored. DPAPI helps protect data from other Windows accounts and offline disk access; it does not protect against malware running as the current user or content already visible on screen.
 
+### Color theme and accessibility
+
+Use the **Color theme** selector at the top of the main window to choose **Dark** or **Light**. Dark is the default. The selection applies immediately across all open windows to backgrounds, text, accents, the heatmap, tables, and warning areas, and the main window and dialog title bars follow the theme. The choice is saved in `settings.json` and restored on restart.
+
+Buttons, text boxes, and combo boxes show an accent border when they receive keyboard focus. The search box (`Ctrl+K`), period/status/source/application/theme/language selectors, extension input, and result grid provide accessibility names for screen readers, and heatmap date cells use their per-date tooltips as accessibility names. Theme colors are chosen for readable text-to-background contrast.
+
 ### Local recovery tools
 
 In the **Diagnostics** window's **Local recovery tools** panel, choose **Check integrity** to run SQLite `PRAGMA quick_check` and the FTS5 external-content consistency check (`integrity-check`, rank 1), then show the result together with the schema version, encryption state, and key-file presence. The check does not modify database records, runs only on this computer, and never sends paths or record contents off the machine.
@@ -621,7 +635,7 @@ Grouping does not change search filters or export scope. Group counts describe t
 
 ### Tests and performance
 
-The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, paging and virtualization, local recovery tools, migration, database move/switch, settings persistence, and live file watching.
+The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, paging and virtualization, local recovery tools, theme settings, migration, database move/switch, settings persistence, and live file watching.
 
 Heatmap date selection, saved-search application, individual filter removal, and filter reset are tested with the real WPF dispatcher and view model. Tests use temporary databases, settings, and Recent Items folders. They do not change your history or startup settings.
 

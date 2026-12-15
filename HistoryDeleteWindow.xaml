@@ -7,7 +7,7 @@
         Icon="Assets/findhistory.ico"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PageBrush}">
+        Background="{DynamicResource PageBrush}">
     <Grid Margin="26,22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -28,13 +28,13 @@
                        TextWrapping="Wrap" Margin="0,6,0,0" />
         </StackPanel>
 
-        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <StackPanel>
                 <RadioButton x:Name="SelectedItemRadio" GroupName="DeleteScope"
                              Content="{loc:Translate '선택한 항목'}"
-                             Foreground="{StaticResource TextBrush}"
+                             Foreground="{DynamicResource TextBrush}"
                              FontWeight="SemiBold"
                              Checked="OnScopeChanged" />
                 <TextBlock x:Name="SelectedItemText" Margin="24,4,0,0"
@@ -43,7 +43,7 @@
 
                 <RadioButton x:Name="FilterRadio" GroupName="DeleteScope"
                              Content="{loc:Translate '현재 검색 조건'}"
-                             Foreground="{StaticResource TextBrush}"
+                             Foreground="{DynamicResource TextBrush}"
                              FontWeight="SemiBold" Margin="0,16,0,0"
                              Checked="OnScopeChanged" />
                 <TextBlock x:Name="FilterSummaryText" Margin="24,4,0,0"
@@ -53,17 +53,17 @@
                            Style="{StaticResource TertiaryText}" FontSize="11"
                            TextWrapping="Wrap" />
                 <TextBlock x:Name="DateRangeWarningText" Margin="24,6,0,0"
-                           Foreground="{StaticResource DangerTextBrush}" FontSize="11"
+                           Foreground="{DynamicResource DangerTextBrush}" FontSize="11"
                            TextWrapping="Wrap" Visibility="Collapsed" />
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="4" Background="{StaticResource DangerSurfaceBrush}"
-                BorderBrush="{StaticResource DangerBrush}" BorderThickness="1"
+        <Border Grid.Row="4" Background="{DynamicResource DangerSurfaceBrush}"
+                BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <StackPanel>
                 <TextBlock Text="{loc:Translate '삭제한 기록은 복구할 수 없습니다.'}"
-                           Foreground="{StaticResource DangerTextBrush}"
+                           Foreground="{DynamicResource DangerTextBrush}"
                            FontWeight="SemiBold" />
                 <TextBlock Text="{loc:Translate '같은 파일을 다시 열면 새 기록으로 추가됩니다. FindHistory 백업이 있으면 복원할 수 있습니다.'}"
                            Style="{StaticResource SecondaryText}" FontSize="11"

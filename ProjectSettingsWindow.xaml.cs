@@ -14,6 +14,7 @@ public partial class ProjectSettingsWindow : Window
     public ProjectSettingsWindow(MainViewModel viewModel)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => FindHistory.Services.ThemeManager.ApplyWindowChrome(this);
         _viewModel = viewModel;
         DataContext = viewModel;
     }

@@ -104,6 +104,13 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["암호화 키를 해독하지 못했습니다. 같은 Windows 사용자 계정에서 실행해야 합니다."] =
                 "Could not decrypt the encryption key. Run under the same Windows user account.",
             ["암호화 키가 비어 있습니다."] = "The encryption key is empty.",
+            ["다크"] = "Dark",
+            ["라이트"] = "Light",
+            ["화면 테마"] = "Color theme",
+            ["화면 테마를 변경했습니다."] = "Color theme changed.",
+            ["검색"] = "Search",
+            ["기간"] = "Period",
+            ["검색 결과"] = "Search results",
             ["이전"] = "Previous",
             ["다음"] = "Next",
             ["이전 페이지를 불러오는 중…"] = "Loading previous page…",

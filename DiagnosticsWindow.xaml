@@ -7,7 +7,7 @@
         Icon="Assets/findhistory.ico"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource PageBrush}"
+        Background="{DynamicResource PageBrush}"
         Loaded="OnLoaded">
     <Grid Margin="26,22">
         <Grid.RowDefinitions>
@@ -26,19 +26,19 @@
                        Style="{StaticResource SecondaryText}" FontSize="13" Margin="0,5,0,0" />
         </StackPanel>
 
-        <Border Grid.Row="2" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="4">
             <TextBox x:Name="ReportTextBox"
                      IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                      FontFamily="Cascadia Mono,Consolas" FontSize="12.5"
                      Padding="14" BorderThickness="0" Background="Transparent"
-                     Foreground="{StaticResource TextBrush}" />
+                     Foreground="{DynamicResource TextBrush}" />
         </Border>
 
-        <Border Grid.Row="4" Background="{StaticResource SurfaceBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+        <Border Grid.Row="4" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="14,11">
             <Grid>
                 <Grid.ColumnDefinitions>

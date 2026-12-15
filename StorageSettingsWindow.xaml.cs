@@ -14,6 +14,7 @@ public partial class StorageSettingsWindow : Window
         InitializeComponent();
         _viewModel = viewModel;
         DataContext = viewModel;
+        SourceInitialized += (_, _) => FindHistory.Services.ThemeManager.ApplyWindowChrome(this);
         Loaded += async (_, _) => await _viewModel.RefreshStorageStatisticsAsync();
     }
 

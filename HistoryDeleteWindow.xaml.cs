@@ -25,6 +25,7 @@ public partial class HistoryDeleteWindow : Window
         string? dateRangeWarning = null)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => FindHistory.Services.ThemeManager.ApplyWindowChrome(this);
         _dateRangeWarning = dateRangeWarning;
         DateRangeWarningText.Text = dateRangeWarning ?? string.Empty;
 

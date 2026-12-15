@@ -66,6 +66,26 @@ internal static class SavedSearchViewModelTests
               rebuildText.Contains("항목 4개", StringComparison.Ordinal) &&
               (await database.SearchAsync("preset", null)).Count == 4,
             "화면 모델 검색 인덱스 재구축이 데이터를 유지하지 못했습니다.");
+        Check(restored.Theme == "dark" && vm.SelectedTheme == "dark" &&
+              vm.ThemeOptions.Any(option => option.Code == "dark" && option.Label == "다크") &&
+              vm.ThemeOptions.Any(option => option.Code == "light" && option.Label == "라이트"),
+            "기본 테마 설정 또는 선택 목록이 올바르지 않습니다.");
+        vm.SelectedTheme = "light";
+        var lightThemeSettings = new AppSettingsService(Path.Combine(root, "settings.json"));
+        Check(vm.SelectedTheme == "light" && lightThemeSettings.Theme == "light" &&
+              ThemeManager.CurrentTheme == "light" && ThemeManager.IsLight &&
+              System.Windows.Application.Current?.Resources["PageBrush"] is
+                  System.Windows.Media.SolidColorBrush lightPage &&
+              lightPage.Color == System.Windows.Media.Color.FromRgb(0xF4, 0xF6, 0xFA),
+            "라이트 테마 적용이 설정과 리소스에 반영되지 않았습니다.");
+        vm.SelectedTheme = "dark";
+        var darkThemeSettings = new AppSettingsService(Path.Combine(root, "settings.json"));
+        Check(vm.SelectedTheme == "dark" && darkThemeSettings.Theme == "dark" &&
+              ThemeManager.CurrentTheme == "dark" && !ThemeManager.IsLight &&
+              System.Windows.Application.Current?.Resources["PageBrush"] is
+                  System.Windows.Media.SolidColorBrush darkPage &&
+              darkPage.Color == System.Windows.Media.Color.FromRgb(0x0C, 0x0C, 0x10),
+            "다크 테마 복원이 설정과 리소스에 반영되지 않았습니다.");
         var notifications = new List<string?>();
         Func<bool>? consistent = null;
         var intermediateState = false;
@@ -340,6 +360,9 @@ internal static class SavedSearchViewModelTests
                   vm.AutoRetentionDayOptions.Single(option => option.Value == 7).Label == "7 days" &&
                   vm.AutoRetentionItemOptions.Single(option => option.Value == 5_000).Label == "5,000 items",
                 "영어 자동 보존 선택 목록이 번역되지 않았습니다.");
+            Check(vm.ThemeOptions.Single(option => option.Code == "dark").Label == "Dark" &&
+                  vm.ThemeOptions.Single(option => option.Code == "light").Label == "Light",
+                "영어 테마 선택 목록이 번역되지 않았습니다.");
         }
         finally
         {
@@ -348,8 +371,9 @@ internal static class SavedSearchViewModelTests
             await WaitUntilAsync(() => vm.FilterChips.Count == 0);
         }
         Check(vm.AutoRetentionDayOptions.Single(option => option.Value == 0).Label == "제한 없음" &&
-              vm.AutoRetentionDayOptions.Single(option => option.Value == 7).Label == "7일",
-            "한국어 자동 보존 선택 목록이 복원되지 않았습니다.");
+              vm.AutoRetentionDayOptions.Single(option => option.Value == 7).Label == "7일" &&
+              vm.ThemeOptions.Single(option => option.Code == "light").Label == "라이트",
+            "한국어 자동 보존 또는 테마 선택 목록이 복원되지 않았습니다.");
 
         await WaitUntilAsync(() => vm.Items.Count == 4);
         await database.UpsertAsync(new RecentItemCandidate(
