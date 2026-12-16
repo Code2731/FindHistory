@@ -14,12 +14,31 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Install Inno Setup 6.7.4
+        shell: pwsh
+        run: |
+          $version = '6.7.4'
+          $installer = Join-Path $env:RUNNER_TEMP "innosetup-$version.exe"
+          Invoke-WebRequest -Uri "https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-$version.exe" -OutFile $installer
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.') {
+              throw "Inno Setup installer signature verification failed: $($signature.Status)"
+          }
+          $target = Join-Path $env:RUNNER_TEMP 'innosetup'
+          $process = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=$target" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Inno Setup install failed: $($process.ExitCode)" }
+          $iscc = Join-Path $target 'ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc -PathType Leaf)) { throw 'ISCC.exe was not installed.' }
+          "FINDHISTORY_ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Restore
         run: dotnet restore FindHistory.sln
       - name: Build Release
         run: dotnet build FindHistory.sln -c Release --no-restore
       - name: Run smoke tests
         run: dotnet run --project tests/FindHistory.SmokeTests/FindHistory.SmokeTests.csproj -c Release --no-build
+      - name: Run installer tests
+        shell: pwsh
+        run: ./tests/Installer.Tests.ps1
       - name: Run Jump List probe self-test
         run: dotnet run --project prototypes/FindHistory.JumpListProbe/FindHistory.JumpListProbe.csproj -c Release --no-build -- --self-test
       - name: Publish ARM64 and verify native architecture
@@ -29,6 +48,15 @@ jobs:
           . ./scripts/Assert-PeArchitecture.ps1
           Assert-PeArchitecture -Path artifacts/ci-arm64/FindHistory.exe -RuntimeIdentifier win-arm64
           Assert-PeArchitecture -Path artifacts/ci-arm64/e_sqlcipher.dll -RuntimeIdentifier win-arm64
+      - name: Publish x64 and build installer
+        shell: pwsh
+        run: |
+          dotnet publish FindHistory.csproj -c Release -r win-x64 --self-contained true -o artifacts/ci-x64
+          . ./scripts/Get-ProjectVersion.ps1
+          . ./scripts/New-Installer.ps1
+          $version = Get-ProjectVersion -ProjectPath FindHistory.csproj
+          [IO.Directory]::CreateDirectory('artifacts/ci-installer') | Out-Null
+          New-Installer -PayloadDirectory artifacts/ci-x64 -RuntimeIdentifier win-x64 -Version $version -OutputDirectory artifacts/ci-installer | Format-List
       - name: Test publish directory replacement
         shell: pwsh
         run: ./tests/PublishDirectory.Tests.ps1

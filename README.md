@@ -30,6 +30,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 메인 화면에서 한국어/영어 UI와 화면 테마(다크·라이트)를 선택하고 설정에 즉시 저장
 - 모든 화면·대화상자·상태 메시지·검증 및 복구 오류를 한국어와 영어로 제공
 - 키보드 포커스 강조와 검색·필터·테마·결과표의 접근성 이름(스크린 리더) 지원
+- 사용자별 설치 프로그램 — 시작 메뉴 바로 가기와 Windows 앱 제거 항목을 만들고, 제거해도 로컬 기록·설정은 유지
 - 앱 시작 시 기존 Windows 최근 항목 가져오기
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상과 HTTP(S) URI 대상을 추정 기록으로 수집
 - 시작 시, 수동 새로고침, 레지스트리 변경 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
@@ -206,15 +207,16 @@ CSV·JSON 내보내기는 사용자가 선택한 파일에 평문으로 저장�
 
 ### 다운로드
 
-[GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` ZIP을 내려받아 압축을 풀고 `FindHistory.exe`를 실행하세요. 공식 ZIP은 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
+[GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` 설치 프로그램(`FindHistory-Setup-v<버전>-win-x64.exe`) 또는 포터블 ZIP을 내려받으세요. 설치 프로그램은 현재 사용자 계정에 설치하며 관리자 권한이 필요하지 않습니다. 기본 설치 위치는 `%LocalAppData%\Programs\FindHistory`이고 시작 메뉴 바로 가기와 Windows 설정의 앱 제거 항목을 만듭니다. 실행 중인 FindHistory가 있으면 트레이 메뉴에서 종료한 뒤 설치하세요. 제거해도 `%LocalAppData%\FindHistory`의 DB·설정·로그는 삭제되지 않습니다. 설치 프로그램과 ZIP 모두 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
 
-Windows 11 ARM64용 네이티브 `win-arm64` 빌드도 생성할 수 있습니다. 릴리스 준비 스크립트는 `win-x64`와 `win-arm64` ZIP·SHA-256을 함께 만들며, `publish` 폴더는 기존 x64 배포본을 유지합니다. ARM64 실제 장치 실행 확인은 아직 대기 중이므로, 공식 릴리스에 포함되기 전에는 소스의 [ARM64 게시 명령](#소스에서-실행)으로 만들 수 있습니다.
+ZIP을 내려받은 경우 압축을 풀고 `FindHistory.exe`를 실행하세요. Windows 11 ARM64용 네이티브 `win-arm64` 설치 프로그램과 ZIP도 함께 생성됩니다. 릴리스 준비 스크립트는 `win-x64`와 `win-arm64` ZIP·설치 프로그램·SHA-256을 만들며, `publish` 폴더는 기존 x64 배포본을 유지합니다. ARM64 실제 장치 실행 확인은 아직 대기 중이므로, 공식 릴리스에 포함되기 전에는 소스의 [ARM64 게시 명령](#소스에서-실행)으로 만들 수 있습니다. 현재 릴리스 아티팩트는 아직 코드 서명되지 않아 Windows SmartScreen 경고가 표시될 수 있습니다.
 
 ### 요구 사항
 
 - Windows 10 또는 Windows 11
-- 공식 `win-x64` ZIP: 별도 런타임 불필요
-- Windows 11 ARM64: 소스에서 `win-arm64` 네이티브 게시본 빌드 지원, 실제 ARM64 장치 실행 확인은 대기 중
+- 공식 `win-x64` 설치 프로그램·ZIP: 별도 런타임 불필요
+- 설치 프로그램: 관리자 권한 불필요(사용자별 설치), 설치 전 실행 중인 FindHistory 종료 필요
+- Windows 11 ARM64: `win-arm64` 설치 프로그램·네이티브 게시본 빌드 지원, 실제 ARM64 장치 실행 확인은 대기 중
 - 소스에서 실행/빌드: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - 프레임워크 종속 게시본 실행: .NET 10 Desktop Runtime
 
@@ -226,21 +228,22 @@ cd FindHistory
 dotnet run
 ```
 
-Release 배포본을 만들려면 앱을 트레이 메뉴에서 종료한 뒤 PowerShell 7에서 다음 명령을 사용합니다.
+Release 배포본과 설치 프로그램을 만들려면 앱을 트레이 메뉴에서 종료한 뒤 PowerShell 7에서 다음 명령을 사용합니다. 설치 프로그램 빌드에는 Inno Setup 6.3 이상이 필요하며, `ISCC.exe`가 기본 경로에 없으면 `-IsccPath` 또는 `FINDHISTORY_ISCC_PATH` 환경 변수로 지정합니다.
 
 ```powershell
 pwsh -File scripts/Publish-Release.ps1
+pwsh -File scripts/Publish-Release.ps1 -IsccPath 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
 
 생성된 `publish/FindHistory.exe`를 실행합니다. 창의 닫기 버튼은 앱을 시스템 트레이로 보냅니다. 완전히 종료하려면 트레이의 FindHistory 아이콘을 우클릭하고 **종료**를 선택하세요.
 
-스크립트는 Release 빌드와 전체 회귀 테스트를 실행하고, 런타임 포함 `win-x64`와 `win-arm64` ZIP·SHA-256을 `artifacts`의 고유한 배포 폴더에 생성합니다. 두 게시본의 `FindHistory.exe`와 `e_sqlcipher.dll` PE 아키텍처를 확인합니다. `publish`는 기존과 같이 x64 배포본으로 갱신하며, ARM64는 릴리즈 첨부용으로 함께 패키징합니다. 기존 `publish`는 `artifacts/publish-before-update-*`에 보관합니다. 교체 전 전체 파일 해시를 확인합니다. DB나 `settings.json`이 배포 폴더에 있으면 중단합니다. GitHub 릴리즈는 자동 게시하지 않습니다. ARM64 네이티브 빌드만 따로 만들려면:
+스크립트는 Release 빌드와 전체 회귀 테스트를 실행하고, 런타임 포함 `win-x64`와 `win-arm64` ZIP·SHA-256과 설치 프로그램(`FindHistory-Setup-v<버전>-<runtime>.exe`)·SHA-256을 `artifacts`의 고유한 배포 폴더에 생성합니다. 두 게시본의 `FindHistory.exe`와 `e_sqlcipher.dll` PE 아키텍처를 확인합니다. `publish`는 기존과 같이 x64 배포본으로 갱신하며, ARM64는 릴리즈 첨부용으로 함께 패키징합니다. 기존 `publish`는 `artifacts/publish-before-update-*`에 보관합니다. 교체 전 전체 파일 해시를 확인합니다. DB나 `settings.json`이 배포 폴더에 있으면 중단합니다. GitHub 릴리즈는 자동 게시하지 않습니다. ARM64 네이티브 빌드만 따로 만들려면:
 
 ```powershell
 dotnet publish FindHistory.csproj -c Release -r win-arm64 --self-contained true -o publish-arm64
 ```
 
-ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생성 후 엔트리 수와 이름을 페이로드와 대조합니다.
+ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생성 후 엔트리 수와 이름을 페이로드와 대조합니다. 설치 프로그램도 같은 페이로드 파일 전체와 하위 폴더를 명시적 목록으로 포함합니다. 설치 프로그램은 기존 자동 시작 항목이 이전 경로의 `FindHistory.exe`를 가리키면 설치 경로로 옮기고, 제거 시 설치 경로를 가리키는 자동 시작 항목만 정리합니다. 설치·제거는 `%LocalAppData%\FindHistory`의 DB·설정·로그를 변경하지 않습니다. 설치 프로그램은 아직 코드 서명되지 않았습니다.
 
 배포가 끝나면 오래된 아티팩트를 정리합니다. 중단된 실행의 `publish-stage-*`는 모두 제거하고, `release-v*`와 `publish-before-update-*`는 최근 5개만 남깁니다. 보관 개수는 `-KeepReleases`, `-KeepBackups`로 조정합니다(예: `pwsh -File scripts/Publish-Release.ps1 -KeepReleases 10`). 배포 스크립트를 동시에 두 번 실행하면 `artifacts/publish.lock` 잠금으로 두 번째 실행이 중단됩니다.
 
@@ -272,7 +275,7 @@ DB 암호화를 켜면 같은 폴더에 DPAPI 보호 키 파일이 생성됩니�
 
 진단 로그는 로컬에만 저장되며 14일이 지난 파일은 앱 시작 시 자동으로 정리됩니다. 오류 메시지에는 접근 중이던 로컬 경로가 포함될 수 있으므로 공유하기 전에 내용을 확인하세요.
 
-메인 화면의 **데이터 저장소**에서 기록을 유지한 채 DB를 다른 폴더로 옮기거나, 다른 위치의 기존 `findhistory.db`를 선택할 수 있습니다. DB는 실행 파일과 별도로 유지되므로 앱을 업데이트하거나 게시 폴더를 교체해도 기록이 남습니다.
+메인 화면의 **데이터 저장소**에서 기록을 유지한 채 DB를 다른 폴더로 옮기거나, 다른 위치의 기존 `findhistory.db`를 선택할 수 있습니다. DB는 실행 파일과 별도로 유지되므로 앱을 업데이트하거나 설치 프로그램으로 설치·제거하거나 게시 폴더를 교체해도 기록이 남습니다.
 
 같은 화면에서 전체 기록을 CSV 또는 JSON으로 내보낼 수 있습니다. **현재 결과 CSV/JSON**은 현재 검색어·확장자·존재 상태·폴더·날짜 조건에 맞는 전체 기록을 내보냅니다. 화면은 페이지당 최대 500개를 표시하지만 내보내기에는 페이지 제한을 적용하지 않습니다. 날짜를 선택하면 해당 기간의 열기 이벤트만 포함합니다. 파일별 요약의 최초·최종 기록 시각과 누적 횟수는 전체 기간 값입니다. 날짜를 선택하지 않으면 일치하는 항목의 전체 열기 이력을 포함합니다. 항목별 전체 수집원 목록은 CSV의 `ItemCollectionSources`와 JSON의 `collectionSources`에 포함합니다. 수집원별 상세 집계(열기·정확·추정 횟수, 최초/최종 시각, 앱, 링크 경로)는 CSV의 `ItemCollectionSourceDetails`와 JSON의 `collectionSourceDetails`에 추가로 포함합니다. 기존 필드는 제거하지 않습니다. 빈 결과도 유효한 빈 JSON 또는 헤더만 있는 CSV로 저장합니다. JSON에는 검색 조건과 이력 범위 설명을 포함합니다. CSV는 Excel에서 수식으로 실행될 수 있는 값에 안전 접두사를 붙입니다.
 
@@ -302,6 +305,13 @@ DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색�
 
 ```powershell
 dotnet run --project tests\FindHistory.SmokeTests -c Release
+```
+
+설치 프로그램 패키징·설치·업그레이드·제거 테스트는 Inno Setup 경로를 지정한 뒤 실행합니다. 테스트는 별도 AppId·자동 시작 값·임시 설치 폴더를 사용하고 실제 FindHistory 기록과 설정은 건드리지 않습니다.
+
+```powershell
+$env:FINDHISTORY_ISCC_PATH = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+pwsh -File tests/Installer.Tests.ps1
 ```
 
 Jump List 읽기 전용 프로토타입은 합성 데이터 자체 테스트와 마스킹된 로컬 점검을 제공합니다. 기본 실행은 `%APPDATA%\Microsoft\Windows\Recent`를 읽고 경로·URI·호스트 이름을 가립니다. LNK의 LinkInfo와 셸 항목 IDList를 모두 읽으며, URI 대상은 파일 경로와 분리해 표시합니다. 파일 이름의 AppID는 내장 공개 카탈로그(788건)로 앱 이름을 해석하고, `--local-apps`를 주면 설치된 Appx 패키지·시작 메뉴·App Paths·Explorer 사용 기록을 이 컴퓨터에서만 인덱싱해 식별 범위를 넓힙니다. 앱 이름과 AppID만 표시하며 전체 실행 경로는 기본적으로 노출하지 않습니다. `--benchmark`는 경로를 출력하지 않고 전체 파일을 프로세스 안에서 다섯 번 파싱해 최소·중앙값·평균·최대 시간을 보여 줍니다.
@@ -373,6 +383,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Switch the interface between Korean and English and choose the dark or light color theme from the main window; both choices are saved locally
 - All screens, dialogs, status messages, and validation/recovery errors are available in Korean and English
 - Keyboard focus highlighting and accessibility names for the search box, filters, theme selector, and result grid
+- Per-user installer — creates a Start Menu shortcut and a Windows uninstall entry while keeping local history and settings after uninstall
 - Imports existing Windows Recent Items at startup
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes
 - Collects Windows Open/Save dialog MRU entries as estimated records at startup, on manual refresh, and when the registry changes
@@ -535,15 +546,16 @@ In the **Diagnostics** window's **Local recovery tools** panel, choose **Check i
 
 ### Download
 
-Download the `win-x64` ZIP attached to the latest release from [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest), extract it, and run `FindHistory.exe`. The official ZIP is self-contained, so no separate .NET runtime installation is required.
+Download the `win-x64` installer (`FindHistory-Setup-v<version>-win-x64.exe`) or the portable ZIP attached to the latest release from [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest). The installer installs for the current user without requiring administrator rights. The default install location is `%LocalAppData%\Programs\FindHistory`; it creates a Start Menu shortcut and a Windows uninstall entry. If FindHistory is running, exit it from the tray menu before installing. Uninstalling does not delete the database, settings, or logs in `%LocalAppData%\FindHistory`. Both the installer and the ZIP are self-contained, so no separate .NET runtime installation is required.
 
-A native `win-arm64` build can also be produced for Windows 11 ARM64. The release preparation script creates `win-x64` and `win-arm64` ZIP and SHA-256 files together, while the `publish` directory keeps the existing x64 deployment. On-device ARM64 execution is still awaiting confirmation, so until it is included in an official release, build it from source with the [ARM64 publish command](#run-from-source).
+To use the ZIP, extract it and run `FindHistory.exe`. A native `win-arm64` installer and ZIP are also produced for Windows 11 ARM64. The release preparation script creates `win-x64` and `win-arm64` ZIPs, installers, and SHA-256 files together, while the `publish` directory keeps the existing x64 deployment. On-device ARM64 execution is still awaiting confirmation, so until it is included in an official release, build it from source with the [ARM64 publish command](#run-from-source). Release artifacts are not code-signed yet, so Windows SmartScreen may display a warning.
 
 ### Requirements
 
 - Windows 10 or Windows 11
-- Official `win-x64` ZIP: no separate runtime required
-- Windows 11 ARM64: source-built native `win-arm64` publishing is supported; on-device validation is still pending
+- Official `win-x64` installer and ZIP: no separate runtime required
+- Installer: no administrator rights required (per-user install); exit any running FindHistory instance first
+- Windows 11 ARM64: native `win-arm64` installer and publishing are supported; on-device validation is still pending
 - To run or build from source: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - To run a framework-dependent publish: .NET 10 Desktop Runtime
 
@@ -555,21 +567,22 @@ cd FindHistory
 dotnet run
 ```
 
-To create a Release package, exit the app from the tray menu and run this command with PowerShell 7:
+To create a Release package and installer, exit the app from the tray menu and run this command with PowerShell 7. Building installers requires Inno Setup 6.3 or later. If `ISCC.exe` is not in a default location, pass `-IsccPath` or set the `FINDHISTORY_ISCC_PATH` environment variable.
 
 ```powershell
 pwsh -File scripts/Publish-Release.ps1
+pwsh -File scripts/Publish-Release.ps1 -IsccPath 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 ```
 
 Run `publish/FindHistory.exe`. Closing the main window sends the app to the system tray. To quit completely, right-click the FindHistory tray icon and choose **Exit**.
 
-The script runs the Release build and full regression suite, then creates self-contained `win-x64` and `win-arm64` ZIP and SHA-256 files in a unique release directory under `artifacts`. It verifies the PE architecture of both `FindHistory.exe` and `e_sqlcipher.dll`. The `publish` directory keeps the x64 deployment, while ARM64 is packaged alongside it for release attachments. The previous directory is kept under `artifacts/publish-before-update-*`. All staged file hashes are verified before replacement. Database files or `settings.json` in the payload or existing publish directory stop the update. The script does not publish a GitHub release. To build only the native ARM64 payload:
+The script runs the Release build and full regression suite, then creates self-contained `win-x64` and `win-arm64` ZIPs, SHA-256 files, installers (`FindHistory-Setup-v<version>-<runtime>.exe`), and installer SHA-256 files in a unique release directory under `artifacts`. It verifies the PE architecture of both `FindHistory.exe` and `e_sqlcipher.dll`. The `publish` directory keeps the x64 deployment, while ARM64 is packaged alongside it for release attachments. The previous directory is kept under `artifacts/publish-before-update-*`. All staged file hashes are verified before replacement. Database files or `settings.json` in the payload or existing publish directory stop the update. The script does not publish a GitHub release. To build only the native ARM64 payload:
 
 ```powershell
 dotnet publish FindHistory.csproj -c Release -r win-arm64 --self-contained true -o publish-arm64
 ```
 
-The ZIP includes every payload file, including hidden files, and its entry count and names are compared with the payload after creation.
+The ZIP includes every payload file, including hidden files, and its entry count and names are compared with the payload after creation. The installer also includes every payload file and subdirectory through an explicit file list. If an existing auto-start entry points to `FindHistory.exe` in an older location, the installer updates it to the installed path. Uninstall removes only an auto-start entry that points to the installed path. Installing and uninstalling do not change the database, settings, or logs in `%LocalAppData%\FindHistory`. The installer is not code-signed yet.
 
 After a successful publish, old artifacts are cleaned up. Stale `publish-stage-*` directories from interrupted runs are removed, and only the five most recent `release-v*` and `publish-before-update-*` directories are kept. Adjust the retention with `-KeepReleases` and `-KeepBackups` (for example, `pwsh -File scripts/Publish-Release.ps1 -KeepReleases 10`). Running the script twice at the same time is rejected by the `artifacts/publish.lock` lock.
 
@@ -601,7 +614,7 @@ Diagnostic log location:
 
 Diagnostic logs remain local and files older than 14 days are removed at application startup. Error messages may contain a local path that was being accessed, so review the content before sharing it.
 
-Use **Data storage** on the main screen to move the database without losing existing history, or select an existing `findhistory.db` elsewhere. The database is kept separately from the executable, so replacing or updating the publish directory does not remove your history.
+Use **Data storage** on the main screen to move the database without losing existing history, or select an existing `findhistory.db` elsewhere. The database is kept separately from the executable, so updating the app, installing or uninstalling it with the installer, or replacing the publish directory does not remove your history.
 
 **Save Backup** creates a consistent SQLite online backup. **Restore Backup** validates that the selected file is a FindHistory database, preserves the current database as a uniquely named safety copy, and then restores the selected backup. Backups do not include app settings; copy `%LocalAppData%\FindHistory\settings.json` separately if you also want to preserve saved searches.
 
@@ -643,6 +656,13 @@ Heatmap date selection, saved-search application, individual filter removal, and
 
 ```powershell
 dotnet run --project tests\FindHistory.SmokeTests -c Release
+```
+
+Installer packaging, installation, upgrade, and uninstall tests run with the Inno Setup compiler path configured. Tests use a separate AppId, auto-start value, and temporary install folder, and do not touch real FindHistory history or settings.
+
+```powershell
+$env:FINDHISTORY_ISCC_PATH = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+pwsh -File tests/Installer.Tests.ps1
 ```
 
 Run the benchmark suite with:
