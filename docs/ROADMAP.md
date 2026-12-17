@@ -564,9 +564,9 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 
 ### v2.0 — 배포·운영
 
-현재 상태: **2026-12-17 ARM64 빌드·로컬 진단·복구 도구·라이트 테마·접근성·영어 번역·설치 프로그램·안전한 업데이트·서명 파이프라인·릴리스 매니페스트 완료 — 실제 인증서 서명, 실제 장치/UI 확인과 자동 무인 설치는 후속**
+현재 상태: **2026-12-18 ARM64 빌드·로컬 진단·복구 도구·라이트 테마·접근성·영어 번역·최근 검색어·설치 프로그램·안전한 업데이트·서명 파이프라인·Inno Setup 서명 연동·릴리스 매니페스트 완료 — 실제 인증서 서명, 실제 장치/UI 확인과 자동 무인 설치는 후속**
 
-- [x] 코드 서명 파이프라인 — 인증서 저장소 지문 기반 payload 실행 파일·관리 DLL·네이티브 DLL·설치 프로그램 Authenticode 서명, 타임스탬프, 서명 검증, SHA-256 재계산
+- [x] 코드 서명 파이프라인 — 인증서 저장소 지문 기반 payload 실행 파일·관리 DLL·네이티브 DLL·설치 프로그램 Authenticode 서명, Inno Setup `SignTool` 설치·제거 프로그램·임시 자체 복사본 서명, 타임스탬프, 서명 검증, SHA-256 계산
 - [ ] 실제 코드 서명 — 인증서 마련 후 ZIP·설치 프로그램·실행 파일 서명 및 SmartScreen 확인
 - [x] 릴리스 매니페스트 — ZIP·설치 프로그램 파일명·크기·SHA-256·서명 상태 JSON 생성과 오프라인 검증
 - [x] 설치 프로그램 — Inno Setup 기반 `win-x64`·`win-arm64` 사용자별 설치 프로그램, 시작 메뉴·제거 항목, 데이터 보존
@@ -650,15 +650,16 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 ### 코드 서명 파이프라인과 릴리스 매니페스트 — 2026-12-17
 
 - [x] `scripts/Find-SignTool.ps1` — `-SignToolPath`·`FINDHISTORY_SIGNTOOL_PATH`·PATH·Windows Kits 최신 `signtool.exe` 검색
-- [x] `scripts/Sign-ReleaseArtifacts.ps1` — 인증서 지문 정규화·검증, `/sha1`·`/fd SHA256`·`/tr`·`/td SHA256` 인자 구성, 파일별 `signtool` 실행, 서명 후 `Get-AuthenticodeSignature` `Valid` 및 지문 일치 강제
-- [x] `scripts/Publish-Release.ps1` 선택적 서명 — `-SigningCertificateThumbprint` 지정 시 각 게시본의 `FindHistory.exe`·`FindHistory.dll`·`FindHistory.JumpList.dll`·`e_sqlcipher.dll`을 ZIP·설치 프로그램 생성 전에 서명, 설치 프로그램 EXE도 서명 후 SHA-256 재계산, 지문 미지정 시 기존 미서명 동작 유지
+- [x] `scripts/Sign-ReleaseArtifacts.ps1` — 인증서 지문 정규화·검증, `/sha1`·`/fd SHA256`·`/tr`·`/td SHA256` 인자 구성, 파일별 `signtool` 실행, 서명 후 `Get-AuthenticodeSignature` `Valid` 및 지문 일치 강제, Inno Setup `SignTool` 명령 문자열 생성
+- [x] `installer/FindHistory.iss`·`scripts/New-Installer.ps1` Inno Setup SignTool 연동 — 조건부 `SignTool`·`SignedUninstaller=yes`, ISCC `/Sfhsign=` 명령 전달, 생성된 설치 프로그램 서명 검증 후 SHA-256 계산
+- [x] `scripts/Publish-Release.ps1` 선택적 서명 — `-SigningCertificateThumbprint` 지정 시 각 게시본의 `FindHistory.exe`·`FindHistory.dll`·`FindHistory.JumpList.dll`·`e_sqlcipher.dll`을 ZIP·설치 프로그램 생성 전에 서명, 설치 프로그램은 Inno Setup 컴파일 중 서명, 지문 미지정 시 기존 미서명 동작 유지
 - [x] `scripts/New-ReleaseManifest.ps1` — `FindHistory-v<버전>-release-manifest.json` 생성(스키마 v1, 버전, 생성 시각, 런타임·종류·파일명·크기·SHA-256·서명 상태) 및 경로 이탈·중복·크기·해시·서명 상태·스키마 검증
 - [x] 릴리스 준비 시 매니페스트를 자동 재검증하고 생성 결과를 출력, 미서명 시 `NotSigned` 기록
-- [x] `tests/Signing.Tests.ps1` — 서명 도구 검색, 인증서 지문·타임스탬프 인자 검증, 가짜 서명 도구 호출 기록, 미서명 산출물 거부, 시스템 서명 파일 검증·지문 불일치 거부
+- [x] `tests/Signing.Tests.ps1` — 서명 도구 검색, 인증서 지문·타임스탬프 인자 검증, Inno Setup SignTool 명령 인자, 가짜 서명 도구 호출 기록, 미서명 산출물 거부, 시스템 서명 파일 검증·지문 불일치 거부
+- [x] `tests/Installer.Tests.ps1` — 가짜 서명 도구 실행 파일로 Inno Setup SignTool 호출 인자·서명 실패 시 컴파일 중단·미서명 설치 프로그램 거부·정리 검증
 - [x] `tests/ReleaseManifest.Tests.ps1` — 매니페스트 생성·정렬, 서명 상태 기록, 오프라인 검증, 변조·누락·중복·경로 이탈·잘못된 스키마/JSON 거부
-- [x] Windows CI에 서명·매니페스트 테스트 단계 추가, README 한국어·영어와 AGENT 배포 규칙 갱신
+- [x] Windows CI에 서명·매니페스트·설치 프로그램 테스트 단계 반영, README 한국어·영어와 AGENT 배포 규칙 갱신
 - [ ] 신뢰 체인이 유효한 코드 서명 인증서 준비 후 실제 릴리스 서명·SmartScreen 평판 확인
-- [ ] 설치 후 생성되는 제거 프로그램(`unins000.exe`)까지 서명하도록 Inno Setup SignTool 연동 검토
 
 ## 실제 사용자 확인 대기
 

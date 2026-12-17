@@ -24,6 +24,34 @@ function New-FakePeImage {
     [IO.File]::WriteAllBytes($Path, $bytes)
 }
 
+function New-FakeSignerExecutable {
+    param([string]$DestinationPath, [string]$LogPath)
+    $csc = @(Get-ChildItem -LiteralPath (Join-Path $env:SystemRoot 'Microsoft.NET\Framework64') `
+        -Recurse -Filter csc.exe -ErrorAction SilentlyContinue |
+        Sort-Object FullName -Descending) | Select-Object -First 1
+    if ($null -eq $csc) { throw 'csc.exe was not found for the fake signer test.' }
+    $sourcePath = "$DestinationPath.cs"
+    $logLiteral = $LogPath.Replace('"', '""')
+    $source = @"
+using System;
+using System.IO;
+
+internal static class Program
+{
+    private static int Main(string[] args)
+    {
+        File.AppendAllText(@"$logLiteral", string.Join(" ", args) + Environment.NewLine);
+        return 0;
+    }
+}
+"@
+    [IO.File]::WriteAllText($sourcePath, $source, [Text.UTF8Encoding]::new($false))
+    & $csc.FullName /nologo /target:exe "/out:$DestinationPath" $sourcePath | Out-Null
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $DestinationPath -PathType Leaf)) {
+        throw 'Failed to build the fake signer executable.'
+    }
+}
+
 function New-TestPayload {
     param([string]$Path, [uint16]$Machine, [string]$ExecutableSource)
     [IO.Directory]::CreateDirectory($Path) | Out-Null
@@ -212,6 +240,56 @@ try {
     Assert-Condition ($arm64Result.FileName -eq "FindHistory-Setup-v$version-win-arm64.exe") `
         'ARM64 installer file name mismatch.'
 
+    $signedOutput = Join-Path $workspace 'signed output'
+    [IO.Directory]::CreateDirectory($signedOutput) | Out-Null
+    $signedPayload = Join-Path $workspace 'signed-payload'
+    New-TestPayload -Path $signedPayload -Machine 0x8664 -ExecutableSource $null
+    $fakeSigner = Join-Path $workspace 'fake-signer.exe'
+    $signerLog = Join-Path $workspace 'signer-log.txt'
+    New-FakeSignerExecutable -DestinationPath $fakeSigner -LogPath $signerLog
+    $rejected = $false
+    try {
+        New-Installer -PayloadDirectory $signedPayload -RuntimeIdentifier win-x64 -Version $version `
+            -OutputDirectory $signedOutput -IsccPath $iscc -SignToolPath $fakeSigner -TestMode | Out-Null
+    }
+    catch { $rejected = $true }
+    Assert-Condition $rejected 'New-Installer accepted signing options without a certificate thumbprint.'
+    $rejected = $false
+    try {
+        New-Installer -PayloadDirectory $signedPayload -RuntimeIdentifier win-x64 -Version $version `
+            -OutputDirectory $signedOutput -IsccPath $iscc -SigningCertificateThumbprint 'not-a-thumbprint' `
+            -SignToolPath $fakeSigner -TestMode | Out-Null
+    }
+    catch { $rejected = $true }
+    Assert-Condition $rejected 'New-Installer accepted an invalid certificate thumbprint.'
+    $signFailure = $null
+    try {
+        New-Installer -PayloadDirectory $signedPayload -RuntimeIdentifier win-x64 -Version $version `
+            -OutputDirectory $signedOutput -IsccPath $iscc `
+            -SigningCertificateThumbprint ('A' * 40) -TimestampUrl 'http://timestamp.test' `
+            -SignToolPath $fakeSigner -TestMode | Out-Null
+    }
+    catch { $signFailure = $_.Exception.Message }
+    Assert-Condition ($signFailure -like '*Inno Setup compilation failed*' -and
+        $signFailure -like '*does not have a digital signature*') `
+        "Inno Setup did not reject fake signing: $signFailure"
+    Assert-Condition (Test-Path -LiteralPath $signerLog -PathType Leaf) `
+        'Inno Setup SignTool did not invoke the configured signer.'
+    $signerLines = @(Get-Content -LiteralPath $signerLog | Where-Object { $_.Trim().Length -gt 0 })
+    Assert-Condition ($signerLines.Count -ge 1) `
+        'Inno Setup SignTool did not invoke the configured signer any files.'
+    foreach ($line in $signerLines) {
+        foreach ($token in @('sign /sha1', ('A' * 40), '/fd SHA256',
+            '/tr http://timestamp.test', '/td SHA256')) {
+            Assert-Condition ($line.Contains($token)) `
+                "Inno Setup SignTool invocation is missing '$token': $line"
+        }
+        Assert-Condition ($line.Trim() -match '\.(exe|tmp)$') `
+            "Inno Setup SignTool invocation did not end with a signable file path: $line"
+    }
+    Assert-Condition (!(Test-Path -LiteralPath (Join-Path $signedOutput "FindHistory-Setup-v$version-win-x64.exe"))) `
+        'Unsigned installer remained after signature verification failure.'
+
     New-Item -Path $runKey -Force | Out-Null
     Set-ItemProperty -LiteralPath $runKey -Name $testAutoStartValue `
         -Value '"C:\old\FindHistory.exe" --background'
@@ -280,7 +358,8 @@ try {
 
     Write-Output ('PASS: Inno Setup discovery, installer compiler validation, payload/architecture/data checks, ' +
         'silent install, hidden and nested files, shortcut, uninstall entry, auto-start migration, upgrade, ' +
-        'uninstall cleanup, auto-start preservation, production and ARM64 compilation.')
+        'uninstall cleanup, auto-start preservation, production and ARM64 compilation, ' +
+        'Inno SignTool setup/uninstaller signing and signature verification failure.')
 }
 finally {
     Remove-TestInstallerState

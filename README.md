@@ -261,13 +261,13 @@ ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생�
 
 릴리스 준비 스크립트는 `FindHistory-v<버전>-release-manifest.json`을 생성하고 자동 검증합니다. 매니페스트에는 `win-x64`·`win-arm64` ZIP과 설치 프로그램의 파일명·크기·SHA-256·Authenticode 서명 상태가 기록됩니다.
 
-코드 서명 인증서(개인 키 포함)를 현재 사용자 인증서 저장소 `Cert:\CurrentUser\My`에 설치한 뒤 `-SigningCertificateThumbprint`(40자리 16진수)를 전달하면 서명 파이프라인이 동작합니다. 스크립트는 각 게시본의 `FindHistory.exe`, `FindHistory.dll`, `FindHistory.JumpList.dll`, `e_sqlcipher.dll`을 ZIP·설치 프로그램 생성 전에 서명하고, 생성된 설치 프로그램 EXE도 서명한 뒤 SHA-256을 다시 계산합니다. 서명 후 `Get-AuthenticodeSignature`가 `Valid`이고 지정한 인증서 지문과 일치하는지 검증합니다. 서명 도구는 Windows SDK의 `signtool.exe`를 자동 검색하며 `-SignToolPath` 또는 `FINDHISTORY_SIGNTOOL_PATH`로 지정할 수 있습니다. 타임스탬프 서버 기본값은 `http://timestamp.digicert.com`이며 `-TimestampUrl`로 바꿀 수 있습니다.
+코드 서명 인증서(개인 키 포함)를 현재 사용자 인증서 저장소 `Cert:\CurrentUser\My`에 설치한 뒤 `-SigningCertificateThumbprint`(40자리 16진수)를 전달하면 서명 파이프라인이 동작합니다. 스크립트는 각 게시본의 `FindHistory.exe`, `FindHistory.dll`, `FindHistory.JumpList.dll`, `e_sqlcipher.dll`을 ZIP·설치 프로그램 생성 전에 서명합니다. 설치 프로그램은 Inno Setup `SignTool`로 컴파일 중 서명되어 설치 프로그램 EXE·제거 프로그램(`unins000.exe`)·임시 자체 복사본이 같은 인증서로 서명됩니다. 스크립트는 생성된 설치 프로그램의 서명을 검증한 뒤 SHA-256을 계산합니다. 서명 후 `Get-AuthenticodeSignature`가 `Valid`이고 지정한 인증서 지문과 일치하는지 검증합니다. 서명 도구는 Windows SDK의 `signtool.exe`를 자동 검색하며 `-SignToolPath` 또는 `FINDHISTORY_SIGNTOOL_PATH`로 지정할 수 있습니다. 타임스탬프 서버 기본값은 `http://timestamp.digicert.com`이며 `-TimestampUrl`로 바꿀 수 있습니다.
 
 ```powershell
 pwsh -File scripts/Publish-Release.ps1 -SigningCertificateThumbprint '<40자리 인증서 지문>'
 ```
 
-인증서 지문을 생략하면 기존처럼 서명 없이 패키징하고 매니페스트에 `NotSigned`로 기록합니다. 서명에는 신뢰 체인이 유효한 코드 서명 인증서가 필요하며, 아직 실제 릴리스 인증서가 제공되지 않아 공식 배포본은 미서명 상태입니다. 설치 후 생성되는 제거 프로그램(`unins000.exe`)은 현재 파이프라인에서 별도 서명하지 않습니다. 매니페스트는 다음처럼 오프라인에서 다시 검증할 수 있습니다.
+인증서 지문을 생략하면 기존처럼 서명 없이 패키징하고 매니페스트에 `NotSigned`로 기록합니다. 서명에는 신뢰 체인이 유효한 코드 서명 인증서가 필요하며, 아직 실제 릴리스 인증서가 제공되지 않아 공식 배포본은 미서명 상태입니다. 매니페스트는 다음처럼 오프라인에서 다시 검증할 수 있습니다.
 
 ```powershell
 . .\scripts\New-ReleaseManifest.ps1
@@ -633,13 +633,13 @@ The ZIP includes every payload file, including hidden files, and its entry count
 
 The release script creates and automatically verifies `FindHistory-v<version>-release-manifest.json`. The manifest records file names, sizes, SHA-256 hashes, and Authenticode signature status for the `win-x64` and `win-arm64` ZIPs and installers.
 
-After installing a code-signing certificate with its private key in the current user certificate store (`Cert:\CurrentUser\My`), pass `-SigningCertificateThumbprint` (40 hex characters) to enable the signing pipeline. Before creating each ZIP and installer, the script signs `FindHistory.exe`, `FindHistory.dll`, `FindHistory.JumpList.dll`, and `e_sqlcipher.dll` in that runtime payload. It also signs the built installer executable and recalculates its SHA-256. After signing, it verifies that `Get-AuthenticodeSignature` reports `Valid` and that the signer thumbprint matches the requested certificate. The script finds `signtool.exe` from the Windows SDK automatically; use `-SignToolPath` or `FINDHISTORY_SIGNTOOL_PATH` to override it. The default timestamp URL is `http://timestamp.digicert.com` and can be changed with `-TimestampUrl`.
+After installing a code-signing certificate with its private key in the current user certificate store (`Cert:\CurrentUser\My`), pass `-SigningCertificateThumbprint` (40 hex characters) to enable the signing pipeline. Before creating each ZIP and installer, the script signs `FindHistory.exe`, `FindHistory.dll`, `FindHistory.JumpList.dll`, and `e_sqlcipher.dll` in that runtime payload. The installer is signed during compilation through Inno Setup `SignTool`, so the installer executable, uninstaller (`unins000.exe`), and temporary self-copies are signed with the same certificate. The script verifies the built installer signature before calculating its SHA-256. After signing, it verifies that `Get-AuthenticodeSignature` reports `Valid` and that the signer thumbprint matches the requested certificate. The script finds `signtool.exe` from the Windows SDK automatically; use `-SignToolPath` or `FINDHISTORY_SIGNTOOL_PATH` to override it. The default timestamp URL is `http://timestamp.digicert.com` and can be changed with `-TimestampUrl`.
 
 ```powershell
 pwsh -File scripts/Publish-Release.ps1 -SigningCertificateThumbprint '<40-hex certificate thumbprint>'
 ```
 
-Without a thumbprint, packaging remains unsigned and the manifest records `NotSigned`. Signing requires a code-signing certificate with a valid trust chain; no official release certificate has been provided yet, so published artifacts remain unsigned. The uninstaller (`unins000.exe`) generated during installation is not separately signed by the current pipeline. The manifest can be verified offline:
+Without a thumbprint, packaging remains unsigned and the manifest records `NotSigned`. Signing requires a code-signing certificate with a valid trust chain; no official release certificate has been provided yet, so published artifacts remain unsigned. The manifest can be verified offline:
 
 ```powershell
 . .\scripts\New-ReleaseManifest.ps1

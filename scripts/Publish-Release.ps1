@@ -81,18 +81,19 @@ try {
             $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
             [IO.File]::WriteAllText((Join-Path $release "FindHistory-v$version-$runtime.sha256"),
                 "$hash  $zipName`n", [Text.UTF8Encoding]::new($false))
-            $installer = New-Installer -PayloadDirectory $payload -RuntimeIdentifier $runtime `
-                -Version $version -OutputDirectory $release -IsccPath $iscc
-            if ($signingEnabled) {
-                [void](Invoke-ArtifactSigning -Paths @($installer.InstallerPath) `
-                    -CertificateThumbprint $SigningCertificateThumbprint `
-                    -TimestampUrl $TimestampUrl -SignToolPath $SignToolPath)
-                $installerHash = (Get-FileHash -LiteralPath $installer.InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant()
-                [IO.File]::WriteAllText($installer.ChecksumPath, "$installerHash  $($installer.FileName)`n",
-                    [Text.UTF8Encoding]::new($false))
-                $installer.Sha256 = $installerHash
-                Write-Output "Signed installer ($runtime): $($installer.InstallerPath)"
+            $installerParameters = @{
+                PayloadDirectory = $payload
+                RuntimeIdentifier = $runtime
+                Version = $version
+                OutputDirectory = $release
+                IsccPath = $iscc
             }
+            if ($signingEnabled) {
+                $installerParameters.SigningCertificateThumbprint = $SigningCertificateThumbprint
+                $installerParameters.TimestampUrl = $TimestampUrl
+                $installerParameters.SignToolPath = $SignToolPath
+            }
+            $installer = New-Installer @installerParameters
             $payloads[$runtime] = $payload
             $releaseZips += $zip
             $releaseInstallers += $installer.InstallerPath
@@ -103,7 +104,12 @@ try {
                 Runtime = $runtime; Kind = 'installer'; Path = $installer.InstallerPath
             }
             Write-Output "Release ZIP ($runtime): $zip"
-            Write-Output "Installer ($runtime): $($installer.InstallerPath)"
+            if ($installer.Signed) {
+                Write-Output "Signed installer ($runtime): $($installer.InstallerPath)"
+            }
+            else {
+                Write-Output "Installer ($runtime): $($installer.InstallerPath)"
+            }
         }
         $manifestPath = Join-Path $release "FindHistory-v$version-release-manifest.json"
         $manifest = New-ReleaseManifest -Version $version -OutputPath $manifestPath `

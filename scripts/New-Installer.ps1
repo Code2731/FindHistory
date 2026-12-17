@@ -1,5 +1,6 @@
 . (Join-Path $PSScriptRoot 'Assert-PeArchitecture.ps1')
 . (Join-Path $PSScriptRoot 'Find-InnoSetup.ps1')
+. (Join-Path $PSScriptRoot 'Sign-ReleaseArtifacts.ps1')
 
 function New-Installer {
     [CmdletBinding()]
@@ -9,9 +10,24 @@ function New-Installer {
         [Parameter(Mandatory)][string]$Version,
         [Parameter(Mandatory)][string]$OutputDirectory,
         [string]$IsccPath,
+        [string]$SigningCertificateThumbprint,
+        [string]$TimestampUrl = 'http://timestamp.digicert.com',
+        [string]$SignToolPath,
         [switch]$TestMode
     )
     $ErrorActionPreference = 'Stop'
+    $signingEnabled = ![string]::IsNullOrWhiteSpace($SigningCertificateThumbprint)
+    if (!$signingEnabled -and
+        ($PSBoundParameters.ContainsKey('SignToolPath') -or $PSBoundParameters.ContainsKey('TimestampUrl'))) {
+        throw 'Installer signing options require -SigningCertificateThumbprint.'
+    }
+    $normalizedThumbprint = $null
+    if ($signingEnabled) {
+        $normalizedThumbprint = $SigningCertificateThumbprint -replace '\s+', ''
+        if ($normalizedThumbprint -notmatch '^[0-9A-Fa-f]{40}$') {
+            throw "Invalid signing certificate thumbprint: $SigningCertificateThumbprint"
+        }
+    }
     if ($Version -notmatch '^\d+\.\d+\.\d+([-.][A-Za-z0-9.-]+)?$') {
         throw "Invalid installer version: $Version"
     }
@@ -75,6 +91,13 @@ function New-Installer {
     if ($TestMode) {
         $isccArgs += '/DTestMode=1'
     }
+    if ($signingEnabled) {
+        $resolvedSignTool = Find-SignTool -SignToolPath $SignToolPath
+        $innoSignCommand = Get-InnoSignToolCommand -SignToolPath $resolvedSignTool `
+            -CertificateThumbprint $normalizedThumbprint -TimestampUrl $TimestampUrl
+        $isccArgs += '/DSignToolName=fhsign'
+        $isccArgs += "/Sfhsign=$innoSignCommand"
+    }
     $isccArgs += $iss
     try {
         $files = @(Get-ChildItem -LiteralPath $payload -Recurse -File -Force | Sort-Object FullName)
@@ -109,6 +132,9 @@ function New-Installer {
         if (!(Test-Path -LiteralPath $installerPath -PathType Leaf)) {
             throw "Inno Setup did not produce the installer: $installerPath"
         }
+        if ($signingEnabled) {
+            [void](Assert-SignedArtifact -Path $installerPath -ExpectedThumbprint $normalizedThumbprint)
+        }
         $hash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
         [IO.File]::WriteAllText($checksumPath, "$hash  $baseName.exe`n", [Text.UTF8Encoding]::new($false))
     }
@@ -127,5 +153,6 @@ function New-Installer {
         Sha256 = $hash
         RuntimeIdentifier = $RuntimeIdentifier
         Version = $Version
+        Signed = $signingEnabled
     }
 }

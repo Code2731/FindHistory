@@ -33,6 +33,20 @@ try {
         (@('sign', '/sha1', $thumbprint, '/fd', 'SHA256', 'C:\app\FindHistory.exe') -join '|')) {
         throw "Untimestamped SignTool arguments mismatch: $($untimestamped -join '|')"
     }
+    $innoCommand = Get-InnoSignToolCommand -SignToolPath $fakeSignTool `
+        -CertificateThumbprint $spacedThumbprint -TimestampUrl 'http://timestamp.test'
+    $expectedInnoCommand = '$q' + (Resolve-Path -LiteralPath $fakeSignTool).Path +
+        '$q sign /sha1 ' + $thumbprint +
+        ' /fd SHA256 /tr http://timestamp.test /td SHA256 $f'
+    if ($innoCommand -ne $expectedInnoCommand) {
+        throw "Inno SignTool command mismatch: $innoCommand"
+    }
+    $innoUntimestamped = Get-InnoSignToolCommand -SignToolPath $fakeSignTool `
+        -CertificateThumbprint $thumbprint -TimestampUrl ''
+    if ($innoUntimestamped -notlike '* sign /sha1 * /fd SHA256 $f' -or
+        $innoUntimestamped -like '*/tr *') {
+        throw "Untimestamped Inno SignTool command mismatch: $innoUntimestamped"
+    }
     foreach ($case in @(
         @{ Name = 'Invalid thumbprint'; Action = {
             Get-SignToolArguments -FilePath 'x.exe' -CertificateThumbprint 'not-a-thumbprint' | Out-Null } },

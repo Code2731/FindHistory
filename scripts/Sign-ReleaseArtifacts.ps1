@@ -23,6 +23,24 @@ function Get-SignToolArguments {
     return $toolArguments
 }
 
+function Get-InnoSignToolCommand {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$SignToolPath,
+        [Parameter(Mandatory)][string]$CertificateThumbprint,
+        [string]$TimestampUrl = 'http://timestamp.digicert.com'
+    )
+    $ErrorActionPreference = 'Stop'
+    if (!(Test-Path -LiteralPath $SignToolPath -PathType Leaf)) {
+        throw "SignTool not found: $SignToolPath"
+    }
+    $toolPath = (Resolve-Path -LiteralPath $SignToolPath).Path
+    $toolArguments = @(Get-SignToolArguments -FilePath '$f' `
+        -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl)
+    $normalizedArguments = @($toolArguments[0..($toolArguments.Length - 2)])
+    return ((@('$q' + $toolPath + '$q') + $normalizedArguments + @('$f')) -join ' ')
+}
+
 function Assert-SignedArtifact {
     [CmdletBinding()]
     param(

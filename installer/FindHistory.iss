@@ -65,6 +65,11 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 
+#ifdef SignToolName
+SignTool={#SignToolName}
+SignedUninstaller=yes
+#endif
+
 #ifdef Arm64
 ArchitecturesAllowed=arm64
 ArchitecturesInstallIn64BitMode=arm64
