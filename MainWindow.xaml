@@ -130,6 +130,63 @@
                             HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
                         <TextBlock Text="Ctrl K" Style="{StaticResource TertiaryText}" FontSize="11" />
                     </Border>
+                    <Popup x:Name="SearchSuggestionsPopup"
+                           PlacementTarget="{Binding ElementName=SearchBox}"
+                           Placement="Bottom"
+                           StaysOpen="False"
+                           AllowsTransparency="True"
+                           PopupAnimation="Fade">
+                        <Border x:Name="SearchSuggestionsBorder"
+                                Margin="0,4,0,0"
+                                Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="8" Padding="8">
+                            <StackPanel>
+                                <Grid Margin="4,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{loc:Translate '최근 검색어'}"
+                                               Style="{StaticResource SecondaryText}"
+                                               FontSize="11" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="{loc:Translate '지우기'}"
+                                            Style="{StaticResource QuietButton}"
+                                            FontSize="11" Padding="7,2" MinHeight="24"
+                                            Click="OnClearRecentSearchesClick"
+                                            ToolTip="{loc:Translate '최근 검색어를 모두 지웁니다'}" />
+                                </Grid>
+                                <ListBox x:Name="SearchSuggestionsList"
+                                         ItemsSource="{Binding SearchSuggestions}"
+                                         MaxHeight="210" MinWidth="320"
+                                         Background="{DynamicResource PageBrush}"
+                                         Foreground="{DynamicResource TextBrush}"
+                                         BorderBrush="{DynamicResource BorderBrush}"
+                                         PreviewMouseLeftButtonUp="OnSearchSuggestionMouseUp"
+                                         AutomationProperties.Name="{loc:Translate '최근 검색어'}">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                            <Setter Property="Padding" Value="8,6" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Style.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentContainerBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextBrush}" />
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
                 </Grid>
 
                 <ComboBox Grid.Column="2" ItemsSource="{Binding DateRanges}"

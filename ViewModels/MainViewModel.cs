@@ -309,6 +309,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (searchChanged)
         {
             OnPropertyChanged(nameof(SearchText));
+            OnPropertyChanged(nameof(SearchSuggestions));
             ClearSearchCommand.RaiseCanExecuteChanged();
         }
         if (extensionChanged) OnPropertyChanged(nameof(ExtensionFilter));
@@ -875,8 +876,83 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 ClearSearchCommand.RaiseCanExecuteChanged();
                 ClearSavedSearchSelection();
                 RaiseHistoryDeletionScopeChanged();
+                OnPropertyChanged(nameof(SearchSuggestions));
                 ScheduleReload(resetPage: true);
             }
+        }
+    }
+
+    public IReadOnlyList<string> SearchSuggestions
+    {
+        get
+        {
+            var recent = _settings.RecentSearches;
+            if (recent.Count == 0)
+            {
+                return [];
+            }
+            var query = _searchText.Trim();
+            if (query.Length == 0)
+            {
+                return recent;
+            }
+            return recent
+                .Where(item => !string.Equals(item, query, StringComparison.OrdinalIgnoreCase) &&
+                               item.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .Take(AppSettingsService.MaxRecentSearches)
+                .ToArray();
+        }
+    }
+
+    public bool CommitCurrentSearch() => RememberSearch(SearchText);
+
+    public void ApplySearchSuggestion(string suggestion)
+    {
+        if (string.IsNullOrWhiteSpace(suggestion))
+        {
+            return;
+        }
+        SearchText = suggestion;
+        RememberSearch(suggestion);
+    }
+
+    private bool RememberSearch(string? query)
+    {
+        try
+        {
+            if (!_settings.AddRecentSearch(query))
+            {
+                return false;
+            }
+            OnPropertyChanged(nameof(SearchSuggestions));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Saving a recent search failed: {ex.GetType().Name}.");
+            StatusText = LocalizationManager.Instance.Format(
+                "최근 검색어 저장 실패: {0}", "Could not save recent search: {0}", ex.Message);
+            return false;
+        }
+    }
+
+    public bool ClearRecentSearches()
+    {
+        try
+        {
+            if (!_settings.ClearRecentSearches())
+            {
+                return false;
+            }
+            OnPropertyChanged(nameof(SearchSuggestions));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Clearing recent searches failed: {ex.GetType().Name}.");
+            StatusText = LocalizationManager.Instance.Format(
+                "최근 검색어 지우기 실패: {0}", "Could not clear recent searches: {0}", ex.Message);
+            return false;
         }
     }
 

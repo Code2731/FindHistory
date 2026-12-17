@@ -1,5 +1,8 @@
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using FindHistory.Localization;
 using FindHistory.Services;
 using FindHistory.ViewModels;
@@ -9,6 +12,7 @@ namespace FindHistory;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private bool _dismissSuggestions;
 
     public MainWindow(MainViewModel viewModel)
     {
@@ -18,11 +22,160 @@ public partial class MainWindow : Window
         SourceInitialized += OnSourceInitialized;
         ThemeManager.ThemeChanged += OnThemeChanged;
         Closed += OnClosed;
+        SearchBox.GotKeyboardFocus += OnSearchBoxGotKeyboardFocus;
+        SearchBox.LostKeyboardFocus += OnSearchBoxLostKeyboardFocus;
+        SearchBox.PreviewKeyDown += OnSearchBoxPreviewKeyDown;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     private void OnThemeChanged(object? sender, EventArgs e) => ThemeManager.ApplyWindowChrome(this);
 
-    private void OnClosed(object? sender, EventArgs e) => ThemeManager.ThemeChanged -= OnThemeChanged;
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.SearchSuggestions) or nameof(MainViewModel.SearchText))
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, UpdateSearchSuggestionsPopup);
+        }
+    }
+
+    private void OnSearchBoxGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        _dismissSuggestions = false;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, UpdateSearchSuggestionsPopup);
+    }
+
+    private void OnSearchBoxLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (!SearchBox.IsKeyboardFocusWithin &&
+                !SearchSuggestionsPopup.IsMouseOver &&
+                !SearchSuggestionsList.IsKeyboardFocusWithin)
+            {
+                SearchSuggestionsPopup.IsOpen = false;
+                SearchSuggestionsList.SelectedIndex = -1;
+            }
+        });
+    }
+
+    private void UpdateSearchSuggestionsPopup()
+    {
+        var shouldOpen = !_dismissSuggestions &&
+                         SearchBox.IsKeyboardFocusWithin &&
+                         _viewModel.SearchSuggestions.Count > 0;
+        if (shouldOpen)
+        {
+            SearchSuggestionsBorder.Width = Math.Max(SearchBox.ActualWidth, 280);
+            if (!SearchSuggestionsPopup.IsOpen)
+            {
+                SearchSuggestionsList.SelectedIndex = -1;
+            }
+            SearchSuggestionsPopup.IsOpen = true;
+        }
+        else
+        {
+            SearchSuggestionsPopup.IsOpen = false;
+            SearchSuggestionsList.SelectedIndex = -1;
+        }
+    }
+
+    private void OnSearchBoxPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Down or Key.Up or Key.Enter or Key.Escape))
+        {
+            _dismissSuggestions = false;
+            return;
+        }
+        if (e.Key == Key.Escape && SearchSuggestionsPopup.IsOpen)
+        {
+            SearchSuggestionsPopup.IsOpen = false;
+            SearchSuggestionsList.SelectedIndex = -1;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Down && SearchSuggestionsPopup.IsOpen)
+        {
+            var count = SearchSuggestionsList.Items.Count;
+            if (count > 0)
+            {
+                SearchSuggestionsList.SelectedIndex = Math.Min(count - 1,
+                    SearchSuggestionsList.SelectedIndex + 1);
+                SearchSuggestionsList.ScrollIntoView(SearchSuggestionsList.SelectedItem);
+            }
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Up && SearchSuggestionsPopup.IsOpen)
+        {
+            var count = SearchSuggestionsList.Items.Count;
+            if (count > 0)
+            {
+                SearchSuggestionsList.SelectedIndex = SearchSuggestionsList.SelectedIndex <= 0
+                    ? -1
+                    : SearchSuggestionsList.SelectedIndex - 1;
+                if (SearchSuggestionsList.SelectedItem is not null)
+                {
+                    SearchSuggestionsList.ScrollIntoView(SearchSuggestionsList.SelectedItem);
+                }
+            }
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Enter)
+        {
+            if (SearchSuggestionsPopup.IsOpen && SearchSuggestionsList.SelectedItem is string suggestion)
+            {
+                ApplySearchSuggestion(suggestion);
+            }
+            else
+            {
+                _dismissSuggestions = true;
+                _viewModel.CommitCurrentSearch();
+                SearchSuggestionsPopup.IsOpen = false;
+                SearchSuggestionsList.SelectedIndex = -1;
+            }
+            e.Handled = true;
+        }
+    }
+
+    private void OnSearchSuggestionMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(SearchSuggestionsList, source) is not ListBoxItem
+            {
+                DataContext: string suggestion
+            })
+        {
+            return;
+        }
+        ApplySearchSuggestion(suggestion);
+        e.Handled = true;
+    }
+
+    private void ApplySearchSuggestion(string suggestion)
+    {
+        _dismissSuggestions = true;
+        _viewModel.ApplySearchSuggestion(suggestion);
+        SearchSuggestionsPopup.IsOpen = false;
+        SearchSuggestionsList.SelectedIndex = -1;
+        SearchBox.Focus();
+        SearchBox.CaretIndex = SearchBox.Text.Length;
+    }
+
+    private void OnClearRecentSearchesClick(object sender, RoutedEventArgs e)
+    {
+        _dismissSuggestions = true;
+        _viewModel.ClearRecentSearches();
+        SearchSuggestionsPopup.IsOpen = false;
+        SearchSuggestionsList.SelectedIndex = -1;
+        SearchBox.Focus();
+    }
 
     private void OnResultDoubleClick(object sender, MouseButtonEventArgs e)
     {

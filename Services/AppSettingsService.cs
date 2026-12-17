@@ -9,6 +9,8 @@ public sealed class AppSettingsService
 {
     public const int MaxSavedSearches = 30;
     public const int MaxSavedSearchNameLength = 64;
+    public const int MaxRecentSearches = 10;
+    public const int MaxRecentSearchLength = 512;
     public const int DefaultAutoRetentionDays = 365;
     public const int MaxAutoRetentionDays = 3650;
     public const int MaxAutoRetentionItems = 10_000_000;
@@ -232,6 +234,84 @@ public sealed class AppSettingsService
 
     public IReadOnlyList<SavedSearch> SavedSearches => _settings.SavedSearches;
 
+    public IReadOnlyList<string> RecentSearches => _settings.RecentSearches.ToArray();
+
+    public bool AddRecentSearch(string? query)
+    {
+        var normalized = NormalizeRecentSearch(query);
+        if (normalized is null)
+        {
+            return false;
+        }
+        var recent = new List<string> { normalized };
+        recent.AddRange(_settings.RecentSearches.Where(existing =>
+            !string.Equals(existing, normalized, StringComparison.OrdinalIgnoreCase)));
+        if (recent.Count > MaxRecentSearches)
+        {
+            recent.RemoveRange(MaxRecentSearches, recent.Count - MaxRecentSearches);
+        }
+        if (recent.SequenceEqual(_settings.RecentSearches, StringComparer.Ordinal))
+        {
+            return false;
+        }
+        var updatedSettings = _settings with { RecentSearches = recent.ToArray() };
+        Save(updatedSettings);
+        _settings = updatedSettings;
+        return true;
+    }
+
+    public bool ClearRecentSearches()
+    {
+        if (_settings.RecentSearches.Length == 0)
+        {
+            return false;
+        }
+        var updatedSettings = _settings with { RecentSearches = [] };
+        Save(updatedSettings);
+        _settings = updatedSettings;
+        return true;
+    }
+
+    private static string? NormalizeRecentSearch(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return null;
+        }
+        var normalized = string.Join(' ',
+            query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (normalized.Length == 0 || normalized.Length > MaxRecentSearchLength)
+        {
+            return null;
+        }
+        return normalized;
+    }
+
+    private static string[] NormalizeRecentSearches(IEnumerable<string>? queries)
+    {
+        var result = new List<string>();
+        if (queries is null)
+        {
+            return [];
+        }
+        foreach (var query in queries)
+        {
+            var normalized = NormalizeRecentSearch(query);
+            if (normalized is null ||
+                result.Any(existing => string.Equals(existing, normalized,
+                    StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+            result.Add(normalized);
+            if (result.Count >= MaxRecentSearches)
+            {
+                break;
+            }
+        }
+        return result.ToArray();
+    }
+
     public bool AddSavedSearch(SavedSearch savedSearch)
     {
         ArgumentNullException.ThrowIfNull(savedSearch);
@@ -299,6 +379,7 @@ public sealed class AppSettingsService
             return settings with
             {
                 SavedSearches = settings.SavedSearches ?? [],
+                RecentSearches = NormalizeRecentSearches(settings.RecentSearches),
                 ExcludedFolders = ExcludedFolderPathRules.Normalize(settings.ExcludedFolders ?? []),
                 Projects = NormalizeProjects(settings.Projects ?? []),
                 ProjectGroupingEnabled = projectGrouping,
@@ -333,6 +414,7 @@ public sealed class AppSettingsService
     private sealed record AppSettings(string? DatabasePath)
     {
         public List<SavedSearch> SavedSearches { get; init; } = [];
+        public string[] RecentSearches { get; init; } = [];
         public string Language { get; init; } = "ko";
         public string Theme { get; init; } = ThemeManager.Dark;
         public bool AutoBackupEnabled { get; init; }

@@ -413,6 +413,9 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["업데이트를 확인하는 중…"] = "Checking for updates…",
             ["업데이트 설치 프로그램이 준비되었습니다. 트레이에서 FindHistory를 종료한 뒤 실행하세요."] =
                 "The update installer is ready. Exit FindHistory from the tray, then run it.",
+            ["최근 검색어"] = "Recent searches",
+            ["지우기"] = "Clear",
+            ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["업데이트"] = "Updates",
             ["업데이트 확인"] = "Check for updates",
             ["업데이트 다운로드"] = "Download update",
