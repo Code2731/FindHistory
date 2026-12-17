@@ -22,6 +22,7 @@ public sealed class UpdateService : IDisposable
     private readonly Uri _releaseApiUri;
     private readonly SemanticVersion _currentVersion;
     private readonly long _maximumInstallerBytes;
+    private readonly IAuthenticodeSignatureVerifier _signatureVerifier;
 
     public UpdateService(
         string? updateDirectory = null,
@@ -30,7 +31,8 @@ public sealed class UpdateService : IDisposable
         string? runtimeIdentifier = null,
         string? releaseApiUrl = null,
         TimeSpan? timeout = null,
-        long maximumInstallerBytes = MaximumInstallerBytes)
+        long maximumInstallerBytes = MaximumInstallerBytes,
+        IAuthenticodeSignatureVerifier? signatureVerifier = null)
     {
         if (maximumInstallerBytes < 1)
         {
@@ -63,6 +65,7 @@ public sealed class UpdateService : IDisposable
         _currentVersion = parsedVersion;
         _releaseApiUri = releaseUri;
         _maximumInstallerBytes = maximumInstallerBytes;
+        _signatureVerifier = signatureVerifier ?? new AuthenticodeSignatureVerifier();
         CurrentVersion = parsedVersion.Normalized;
         RuntimeIdentifier = runtime;
         UpdateDirectory = Path.GetFullPath(updateDirectory ?? AppPaths.UpdateDirectory);
@@ -210,10 +213,11 @@ public sealed class UpdateService : IDisposable
             var existingHash = await ComputeFileHashAsync(finalPath, cancellationToken).ConfigureAwait(false);
             if (string.Equals(existingHash, expectedHash, StringComparison.OrdinalIgnoreCase))
             {
+                var signatureState = VerifyUpdateSignature(finalPath);
                 progress?.Report(1.0);
                 CleanupOldInstallers(finalPath);
                 return new DownloadedUpdate(update.LatestVersion, update.InstallerFileName,
-                    finalPath, existingHash);
+                    finalPath, existingHash, signatureState);
             }
         }
 
@@ -282,11 +286,12 @@ public sealed class UpdateService : IDisposable
                 throw new InvalidDataException(LocalizationManager.Instance.Translate(
                     "업데이트 파일의 SHA-256이 일치하지 않습니다."));
             }
+            var verifiedSignatureState = VerifyUpdateSignature(partPath);
             File.Move(partPath, finalPath, overwrite: true);
             progress?.Report(1.0);
             CleanupOldInstallers(finalPath);
             return new DownloadedUpdate(update.LatestVersion, update.InstallerFileName,
-                finalPath, actualHash);
+                finalPath, actualHash, verifiedSignatureState);
         }
         catch
         {
@@ -300,6 +305,17 @@ public sealed class UpdateService : IDisposable
             }
             throw;
         }
+    }
+
+    private AuthenticodeSignatureState VerifyUpdateSignature(string path)
+    {
+        var state = _signatureVerifier.Verify(path);
+        if (state == AuthenticodeSignatureState.Invalid)
+        {
+            throw new InvalidDataException(LocalizationManager.Instance.Translate(
+                "업데이트 설치 프로그램의 Authenticode 서명이 유효하지 않습니다."));
+        }
+        return state;
     }
 
     private async Task<string> GetChecksumAsync(Uri checksumUri, CancellationToken cancellationToken)

@@ -17,6 +17,7 @@ internal static class UpdateTests
         {
             LocalizationManager.Instance.SetLanguage("en");
             await VerifyUpdateServiceAsync(Path.Combine(testRoot, "update-service"));
+            await VerifyAuthenticodeVerifierAsync(Path.Combine(testRoot, "authenticode"));
             LocalizationManager.Instance.SetLanguage("ko");
             await VerifyViewModelAsync(Path.Combine(testRoot, "update-view-model"));
         }
@@ -104,6 +105,7 @@ internal static class UpdateTests
             var downloaded = await service.DownloadAndVerifyAsync(update, progress);
             Check(downloaded.InstallerPath == Path.Combine(updateRoot, installerName) &&
                   downloaded.Sha256 == installerHash &&
+                  downloaded.SignatureState == AuthenticodeSignatureState.Unsigned &&
                   await File.ReadAllBytesAsync(downloaded.InstallerPath) is var saved &&
                   saved.SequenceEqual(installerBytes),
                 "Downloaded update did not match the verified bytes.");
@@ -333,6 +335,79 @@ internal static class UpdateTests
         Check(noUpdateError is InvalidOperationException &&
               noUpdateError.Message == "There is no update to download.",
             "Downloading with no available update was not rejected.");
+
+        var invalidSignatureVerifier = new FakeSignatureVerifier
+        {
+            State = AuthenticodeSignatureState.Invalid
+        };
+        var invalidSignatureRoot = Path.Combine(root, "invalid-signature");
+        using (var service = CreateService(invalidSignatureRoot, handler,
+                   signatureVerifier: invalidSignatureVerifier))
+        {
+            var update = await service.CheckForUpdateAsync();
+            var error = await CaptureAsync(() => service.DownloadAndVerifyAsync(update));
+            Check(error is InvalidDataException &&
+                  error.Message == "The update installer's Authenticode signature is not valid.",
+                $"Invalid Authenticode signature was not rejected: {error?.Message}");
+            Check(invalidSignatureVerifier.VerifiedPaths.Count == 1 &&
+                  invalidSignatureVerifier.VerifiedPaths[0].EndsWith(".exe.part",
+                      StringComparison.OrdinalIgnoreCase) &&
+                  !Directory.EnumerateFileSystemEntries(invalidSignatureRoot).Any(),
+                "Invalid signature verification did not inspect the temporary file or clean it up.");
+        }
+
+        var validSignatureVerifier = new FakeSignatureVerifier
+        {
+            State = AuthenticodeSignatureState.Valid
+        };
+        var validSignatureRoot = Path.Combine(root, "valid-signature");
+        using (var service = CreateService(validSignatureRoot, handler,
+                   signatureVerifier: validSignatureVerifier))
+        {
+            var update = await service.CheckForUpdateAsync();
+            var downloaded = await service.DownloadAndVerifyAsync(update);
+            var reused = await service.DownloadAndVerifyAsync(update);
+            Check(downloaded.SignatureState == AuthenticodeSignatureState.Valid &&
+                  reused.SignatureState == AuthenticodeSignatureState.Valid &&
+                  validSignatureVerifier.VerifiedPaths.Count == 2 &&
+                  validSignatureVerifier.VerifiedPaths[0].EndsWith(".exe.part",
+                      StringComparison.OrdinalIgnoreCase) &&
+                  validSignatureVerifier.VerifiedPaths[1] ==
+                  Path.Combine(validSignatureRoot, installerName),
+                "Valid Authenticode signature was not recorded for downloaded and reused installers.");
+        }
+    }
+
+    private static async Task VerifyAuthenticodeVerifierAsync(string root)
+    {
+        Directory.CreateDirectory(root);
+        var verifier = new AuthenticodeSignatureVerifier();
+        var dotnetPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "dotnet", "dotnet.exe");
+        Check(File.Exists(dotnetPath), "Signed dotnet.exe was not found for authenticode test.");
+        Check(verifier.Verify(dotnetPath) == AuthenticodeSignatureState.Valid,
+            "System signed executable was not recognized as valid.");
+        var unsignedExe = Path.Combine(AppContext.BaseDirectory, "FindHistory.exe");
+        Check(File.Exists(unsignedExe) && verifier.Verify(unsignedExe) == AuthenticodeSignatureState.Unsigned,
+            "Unsigned FindHistory executable was not recognized as unsigned.");
+        var tamperedPath = Path.Combine(root, "tampered-dotnet.exe");
+        await File.WriteAllBytesAsync(tamperedPath, await File.ReadAllBytesAsync(dotnetPath));
+        var tamperedBytes = await File.ReadAllBytesAsync(tamperedPath);
+        tamperedBytes[tamperedBytes.Length / 2] ^= 0xFF;
+        await File.WriteAllBytesAsync(tamperedPath, tamperedBytes);
+        Check(verifier.Verify(tamperedPath) == AuthenticodeSignatureState.Invalid,
+            "Tampered signed executable was not recognized as invalid.");
+        Exception? missing = null;
+        try
+        {
+            verifier.Verify(Path.Combine(root, "missing.exe"));
+        }
+        catch (Exception ex)
+        {
+            missing = ex;
+        }
+        Check(missing is FileNotFoundException,
+            "Missing file for signature verification did not throw FileNotFoundException.");
     }
 
     private static async Task VerifyViewModelAsync(string root)
@@ -377,7 +452,7 @@ internal static class UpdateTests
         var log = new AppLogService(Path.Combine(dataRoot, "logs"));
         await using var monitor = new RecentItemsMonitor(database, new ShortcutResolver(), recent, log, settings);
         using var updateService = new UpdateService(updateRoot, handler, "1.6.0", "win-x64",
-            apiUrl, TimeSpan.FromSeconds(5));
+            apiUrl, TimeSpan.FromSeconds(5), signatureVerifier: new FakeSignatureVerifier());
         using var vm = new MainViewModel(database, monitor, new AutoStartService(), settings, log,
             autoRetention: null, updateService: updateService);
         await vm.InitializeAsync();
@@ -448,9 +523,11 @@ internal static class UpdateTests
         FakeHttpMessageHandler handler,
         string currentVersion = "1.6.0",
         string runtimeIdentifier = "win-x64",
-        long maximumInstallerBytes = UpdateService.MaximumInstallerBytes) =>
+        long maximumInstallerBytes = UpdateService.MaximumInstallerBytes,
+        IAuthenticodeSignatureVerifier? signatureVerifier = null) =>
         new(updateDirectory, handler, currentVersion, runtimeIdentifier,
-            UpdateService.ReleaseApiUrl, TimeSpan.FromSeconds(5), maximumInstallerBytes);
+            UpdateService.ReleaseApiUrl, TimeSpan.FromSeconds(5), maximumInstallerBytes,
+            signatureVerifier ?? new FakeSignatureVerifier());
 
     private static string ReleaseJson(string tag, params Dictionary<string, object?>[] assets) =>
         JsonSerializer.Serialize(new Dictionary<string, object?>
@@ -513,6 +590,18 @@ internal static class UpdateTests
         public List<double> Values { get; } = [];
 
         public void Report(double value) => Values.Add(value);
+    }
+
+    private sealed class FakeSignatureVerifier : IAuthenticodeSignatureVerifier
+    {
+        public AuthenticodeSignatureState State { get; set; } = AuthenticodeSignatureState.Unsigned;
+        public List<string> VerifiedPaths { get; } = [];
+
+        public AuthenticodeSignatureState Verify(string filePath)
+        {
+            VerifiedPaths.Add(filePath);
+            return State;
+        }
     }
 
     private sealed class FakeHttpMessageHandler(

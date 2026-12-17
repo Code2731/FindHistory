@@ -1158,7 +1158,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 update, cancellationToken: cancellationToken);
             _downloadedUpdatePath = downloaded.InstallerPath;
             _updateState = UpdateState.Ready;
-            _log.Information($"Update downloaded and verified: version={downloaded.Version}.");
+            _log.Information(
+                $"Update downloaded and verified: version={downloaded.Version}, signature={downloaded.SignatureState}.");
             return true;
         }
         catch (Exception ex)

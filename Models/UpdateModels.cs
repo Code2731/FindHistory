@@ -1,5 +1,12 @@
 namespace FindHistory.Models;
 
+public enum AuthenticodeSignatureState
+{
+    Unsigned,
+    Valid,
+    Invalid
+}
+
 public sealed record UpdateCheckResult(
     bool IsUpdateAvailable,
     string CurrentVersion,
@@ -15,4 +22,5 @@ public sealed record DownloadedUpdate(
     string Version,
     string InstallerFileName,
     string InstallerPath,
-    string Sha256);
+    string Sha256,
+    AuthenticodeSignatureState SignatureState);

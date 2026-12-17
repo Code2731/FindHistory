@@ -403,6 +403,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["업데이트 다운로드가 완료되지 않았습니다."] = "The update download did not complete.",
             ["업데이트 파일의 SHA-256이 일치하지 않습니다."] =
                 "The downloaded update failed SHA-256 verification.",
+            ["업데이트 설치 프로그램의 Authenticode 서명이 유효하지 않습니다."] =
+                "The update installer's Authenticode signature is not valid.",
             ["업데이트 체크섬 파일이 너무 큽니다."] = "The update checksum file is too large.",
             ["업데이트 체크섬 형식이 올바르지 않습니다."] = "The update checksum format is invalid.",
             ["업데이트 체크섬의 파일 이름이 설치 프로그램과 일치하지 않습니다."] =
