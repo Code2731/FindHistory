@@ -293,6 +293,60 @@
         </Border>
 
         <StackPanel Grid.Row="20">
+        <Border x:Name="UpdateCard" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="16,13" Margin="0,0,0,18">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{loc:Translate '업데이트'}" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding UpdateCurrentVersionText}" Style="{StaticResource SecondaryText}"
+                                   FontSize="11" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="{loc:Translate '업데이트 확인'}"
+                            Click="OnCheckForUpdatesClick"
+                            IsEnabled="{Binding IsUpdateCheckEnabled}" VerticalAlignment="Center" />
+                </Grid>
+                <TextBlock Text="{loc:Translate 'GitHub Releases에서 최신 버전을 확인하고 설치 프로그램을 다운로드합니다. 확인·다운로드할 때만 GitHub에 연결하며 기록·경로·설정은 전송하지 않습니다. 설치 전 트레이에서 FindHistory를 종료하세요.'}"
+                           Style="{StaticResource SecondaryText}" FontSize="11" TextWrapping="Wrap"
+                           Margin="0,6,0,0" />
+                <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource SecondaryText}"
+                           FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                    <Button Content="{loc:Translate '업데이트 다운로드'}"
+                            Click="OnDownloadUpdateClick"
+                            IsEnabled="{Binding IsUpdateDownloadEnabled}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CanDownloadUpdate}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="{loc:Translate '업데이트 폴더 열기'}"
+                            Click="OnOpenUpdateFolderClick" Margin="10,0,0,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsUpdateReady}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
         <Border Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13" Margin="0,0,0,18">

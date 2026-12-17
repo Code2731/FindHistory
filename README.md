@@ -31,6 +31,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 모든 화면·대화상자·상태 메시지·검증 및 복구 오류를 한국어와 영어로 제공
 - 키보드 포커스 강조와 검색·필터·테마·결과표의 접근성 이름(스크린 리더) 지원
 - 사용자별 설치 프로그램 — 시작 메뉴 바로 가기와 Windows 앱 제거 항목을 만들고, 제거해도 로컬 기록·설정은 유지
+- 수동 업데이트 확인 — GitHub Releases에서 새 버전을 확인해 아키텍처별 설치 프로그램과 SHA-256을 내려받아 검증하고 업데이트 폴더에 준비
 - 앱 시작 시 기존 Windows 최근 항목 가져오기
 - 시작 시, 수동 새로고침, Jump List 파일 변경 시 Windows Jump List의 로컬 파일 대상과 HTTP(S) URI 대상을 추정 기록으로 수집
 - 시작 시, 수동 새로고침, 레지스트리 변경 시 Windows 파일 대화상자의 Open/Save MRU를 추정 기록으로 수집
@@ -205,6 +206,14 @@ CSV·JSON 내보내기는 사용자가 선택한 파일에 평문으로 저장�
 
 **검색 인덱스 재구축**은 확인 대화상자 후 검색 인덱스 테이블과 갱신 트리거를 다시 만들고 `recent_items`의 현재 기록에서 인덱스를 재구축한 뒤 무결성을 검증합니다. 기록과 원본 파일은 삭제하지 않으며, 재구축 중에는 DB 작업이 대기할 수 있습니다. 암호화된 DB에서도 동작합니다. 무결성 검사가 실패하면 먼저 백업을 확인하고, 기록 손상이 의심되면 **데이터 저장소**의 **백업 복원**이나 **공간 정리**를 검토하세요. 복구 도구는 자동으로 데이터를 복원하거나 파일을 되살리지 않습니다.
 
+### 업데이트
+
+**데이터 저장소** 창 맨 아래 **업데이트** 카드에서 **업데이트 확인**을 눌러 최신 릴리즈를 확인할 수 있습니다. 확인은 사용자가 버튼을 누를 때만 `api.github.com`의 FindHistory 공개 릴리스 정보에 HTTPS로 연결하며, 기록·경로·설정은 전송하지 않습니다. 시작 시 자동 확인이나 백그라운드 확인은 하지 않습니다.
+
+새 버전이 있으면 **업데이트 다운로드**로 현재 아키텍처(`win-x64`/`win-arm64`)용 설치 프로그램과 `.sha256` 파일을 내려받아 `%LocalAppData%\FindHistory\Updates`에 저장하기 전에 SHA-256을 검증합니다. 릴리스에 SHA-256 다이제스트가 있으면 함께 대조하며, 검증에 실패하면 설치 프로그램을 저장하지 않습니다. 앱은 숨김 프로세스나 자동 실행으로 설치 프로그램을 실행하지 않습니다. **업데이트 폴더 열기**로 설치 프로그램 위치를 확인한 뒤 트레이 메뉴에서 FindHistory를 종료하고 설치 프로그램을 직접 실행하세요. 설치·제거는 기존 DB·설정·로그를 유지합니다.
+
+네트워크가 없거나 GitHub API 속도 제한에 걸리면 오류 메시지를 표시하며 기록이나 설정은 변경하지 않습니다. 업데이트 로그에는 버전과 예외 종류만 남기고 로컬 경로는 기록하지 않습니다.
+
 ### 다운로드
 
 [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` 설치 프로그램(`FindHistory-Setup-v<버전>-win-x64.exe`) 또는 포터블 ZIP을 내려받으세요. 설치 프로그램은 현재 사용자 계정에 설치하며 관리자 권한이 필요하지 않습니다. 기본 설치 위치는 `%LocalAppData%\Programs\FindHistory`이고 시작 메뉴 바로 가기와 Windows 설정의 앱 제거 항목을 만듭니다. 실행 중인 FindHistory가 있으면 트레이 메뉴에서 종료한 뒤 설치하세요. 제거해도 `%LocalAppData%\FindHistory`의 DB·설정·로그는 삭제되지 않습니다. 설치 프로그램과 ZIP 모두 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
@@ -299,7 +308,7 @@ FindHistory가 읽는 범위는 Windows의 다음 최근 항목 폴더입니다.
 
 ### 테스트와 성능
 
-DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색·복구 도구·테마 설정·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
+DB 저장·검색·기록 삭제·자동 보존·DB 암호화·페이지 탐색·복구 도구·테마 설정·업데이트 확인·다운로드 검증·마이그레이션·DB 이동/전환·설정 유지·실시간 파일 감시는 스모크 테스트로 검증할 수 있습니다.
 
 히트맵 날짜 선택, 저장 검색 적용, 필터 칩 해제와 전체 초기화는 실제 WPF 디스패처와 화면 모델로 검증합니다. 테스트는 임시 DB·설정·감시 폴더를 사용합니다. 사용자 기록과 자동 실행 설정은 변경하지 않습니다.
 
@@ -384,6 +393,7 @@ Your history is not sent to an external server. It remains in the database file 
 - All screens, dialogs, status messages, and validation/recovery errors are available in Korean and English
 - Keyboard focus highlighting and accessibility names for the search box, filters, theme selector, and result grid
 - Per-user installer — creates a Start Menu shortcut and a Windows uninstall entry while keeping local history and settings after uninstall
+- Manual update check — checks GitHub Releases, downloads the architecture-specific installer and SHA-256 file, verifies them, and prepares the updates folder
 - Imports existing Windows Recent Items at startup
 - Collects local file targets from Windows Jump Lists as estimated records at startup, on manual refresh, and when a Jump List file changes
 - Collects Windows Open/Save dialog MRU entries as estimated records at startup, on manual refresh, and when the registry changes
@@ -544,6 +554,14 @@ In the **Diagnostics** window's **Local recovery tools** panel, choose **Check i
 
 **Rebuild search index** asks for confirmation, recreates the search-index table and update triggers, rebuilds the index from the current `recent_items` records, and verifies integrity. It never deletes history or original files; database operations may wait while it runs. It also works on encrypted databases. If the integrity check fails, inspect a backup first; for suspected record damage, consider **Restore Backup** or **Compact database** in **Data storage**. The recovery tools do not automatically restore data or restore deleted files.
 
+### Updates
+
+In the **Updates** card at the bottom of **Data storage**, choose **Check for updates** to check the latest release. The check connects over HTTPS to the public FindHistory release metadata on `api.github.com` only when you press the button; history, paths, and settings are never sent. There is no automatic check at startup or in the background.
+
+When a new version is available, **Download update** downloads the installer and `.sha256` file for the current architecture (`win-x64` or `win-arm64`), verifies SHA-256 before storing the installer in `%LocalAppData%\FindHistory\Updates`, and also checks the GitHub release SHA-256 digest when present. A failed verification does not save an installer. The app does not start the installer through a hidden process or automatically. Choose **Open updates folder**, exit FindHistory from the tray menu, and run the installer directly. Install and uninstall preserve your database, settings, and logs.
+
+If the network is unavailable or GitHub API rate limits the request, the app shows an error without changing history or settings. Update logs record only versions and exception types, not local paths.
+
 ### Download
 
 Download the `win-x64` installer (`FindHistory-Setup-v<version>-win-x64.exe`) or the portable ZIP attached to the latest release from [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest). The installer installs for the current user without requiring administrator rights. The default install location is `%LocalAppData%\Programs\FindHistory`; it creates a Start Menu shortcut and a Windows uninstall entry. If FindHistory is running, exit it from the tray menu before installing. Uninstalling does not delete the database, settings, or logs in `%LocalAppData%\FindHistory`. Both the installer and the ZIP are self-contained, so no separate .NET runtime installation is required.
@@ -650,7 +668,7 @@ Grouping does not change search filters or export scope. Group counts describe t
 
 ### Tests and performance
 
-The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, paging and virtualization, local recovery tools, theme settings, migration, database move/switch, settings persistence, and live file watching.
+The smoke-test project covers storage, search, history deletion and re-collection suppression, automatic retention, database encryption, paging and virtualization, local recovery tools, theme settings, update checks and download verification, migration, database move/switch, settings persistence, and live file watching.
 
 Heatmap date selection, saved-search application, individual filter removal, and filter reset are tested with the real WPF dispatcher and view model. Tests use temporary databases, settings, and Recent Items folders. They do not change your history or startup settings.
 

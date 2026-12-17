@@ -20,6 +20,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly AppSettingsService _settings;
     private readonly AppLogService _log;
     private readonly AutoRetentionService? _autoRetention;
+    private readonly UpdateService _updateService;
+    private UpdateCheckResult? _updateResult;
+    private UpdateState _updateState = UpdateState.NotChecked;
+    private string? _updateErrorText;
+    private string? _downloadedUpdatePath;
+    private bool _isUpdateBusy;
     private CancellationTokenSource? _searchCancellation;
     private CancellationTokenSource? _activityCancellation;
     private long _loadSequence;
@@ -621,7 +627,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         AutoStartService autoStart,
         AppSettingsService settings,
         AppLogService log,
-        AutoRetentionService? autoRetention = null)
+        AutoRetentionService? autoRetention = null,
+        UpdateService? updateService = null)
     {
         _database = database;
         _monitor = monitor;
@@ -629,6 +636,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settings = settings;
         _log = log;
         _autoRetention = autoRetention;
+        _updateService = updateService ?? new UpdateService();
         LocalizationManager.Instance.SetLanguage(_settings.Language);
         DateRanges = BuildDateRanges();
         ThemeOptions = BuildThemeOptions();
@@ -829,6 +837,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RecordingToggleText));
         OnPropertyChanged(nameof(StorageStatisticsText));
         OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
+        OnPropertyChanged(nameof(UpdateCurrentVersionText));
+        OnPropertyChanged(nameof(UpdateStatusText));
         OnPropertyChanged(nameof(PageText));
         if (_initialized)
         {
@@ -959,6 +969,135 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string DatabaseEncryptionStatusText => LocalizationManager.Instance.Translate(
         IsDatabaseEncrypted ? "암호화됨 (SQLCipher · DPAPI 키)" : "암호화되지 않음");
+
+    public bool IsUpdateBusy => _isUpdateBusy;
+    public bool IsUpdateCheckEnabled => !_isUpdateBusy;
+    public bool IsUpdateAvailable => _updateResult?.IsUpdateAvailable == true;
+    public bool IsUpdateDownloadEnabled => IsUpdateAvailable && !_isUpdateBusy;
+    public bool CanDownloadUpdate => IsUpdateAvailable && _updateState != UpdateState.Ready;
+    public bool IsUpdateReady => _updateState == UpdateState.Ready;
+    public string? DownloadedUpdatePath => _downloadedUpdatePath;
+    public string? AvailableUpdateVersion =>
+        _updateResult?.IsUpdateAvailable == true ? _updateResult.LatestVersion : null;
+    public string UpdateCurrentVersionText => LocalizationManager.Instance.Format(
+        "현재 버전: {0}", "Current version: {0}", AppVersionText);
+
+    public string UpdateStatusText => _updateState switch
+    {
+        UpdateState.NotChecked => LocalizationManager.Instance.Translate("업데이트를 확인하지 않았습니다."),
+        UpdateState.Checking => LocalizationManager.Instance.Translate("업데이트를 확인하는 중…"),
+        UpdateState.UpToDate => LocalizationManager.Instance.Format(
+            "최신 버전을 사용 중입니다: {0}", "You are using the latest version: {0}",
+            "v" + (_updateResult?.LatestVersion ?? _updateService.CurrentVersion)),
+        UpdateState.Available => LocalizationManager.Instance.Format(
+            "새 버전 v{0}을(를) 사용할 수 있습니다.", "A new version is available: v{0}.",
+            _updateResult?.LatestVersion ?? string.Empty),
+        UpdateState.Downloading => LocalizationManager.Instance.Format(
+            "v{0} 다운로드 및 검증 중…", "Downloading and verifying v{0}…",
+            _updateResult?.LatestVersion ?? string.Empty),
+        UpdateState.Ready => LocalizationManager.Instance.Translate(
+            "업데이트 설치 프로그램이 준비되었습니다. 트레이에서 FindHistory를 종료한 뒤 실행하세요."),
+        UpdateState.CheckFailed => LocalizationManager.Instance.Format(
+            "업데이트 확인 실패: {0}", "Update check failed: {0}",
+            LocalizationManager.Instance.Translate(_updateErrorText ?? string.Empty)),
+        UpdateState.DownloadFailed => LocalizationManager.Instance.Format(
+            "업데이트 다운로드 실패: {0}", "Update download failed: {0}",
+            LocalizationManager.Instance.Translate(_updateErrorText ?? string.Empty)),
+        _ => string.Empty
+    };
+
+    private enum UpdateState
+    {
+        NotChecked,
+        Checking,
+        UpToDate,
+        Available,
+        Downloading,
+        Ready,
+        CheckFailed,
+        DownloadFailed
+    }
+
+    private void NotifyUpdateStateChanged()
+    {
+        OnPropertyChanged(nameof(IsUpdateBusy));
+        OnPropertyChanged(nameof(IsUpdateCheckEnabled));
+        OnPropertyChanged(nameof(IsUpdateAvailable));
+        OnPropertyChanged(nameof(IsUpdateDownloadEnabled));
+        OnPropertyChanged(nameof(CanDownloadUpdate));
+        OnPropertyChanged(nameof(IsUpdateReady));
+        OnPropertyChanged(nameof(DownloadedUpdatePath));
+        OnPropertyChanged(nameof(AvailableUpdateVersion));
+        OnPropertyChanged(nameof(UpdateStatusText));
+    }
+
+    public async Task<bool> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
+    {
+        if (_isUpdateBusy)
+        {
+            return false;
+        }
+        _isUpdateBusy = true;
+        _updateState = UpdateState.Checking;
+        _updateErrorText = null;
+        NotifyUpdateStateChanged();
+        try
+        {
+            var result = await _updateService.CheckForUpdateAsync(cancellationToken);
+            _updateResult = result;
+            _updateState = result.IsUpdateAvailable ? UpdateState.Available : UpdateState.UpToDate;
+            _log.Information(
+                $"Update check completed: current={result.CurrentVersion}, " +
+                $"latest={result.LatestVersion}, available={result.IsUpdateAvailable}.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _updateResult = null;
+            _updateErrorText = ex.Message;
+            _updateState = UpdateState.CheckFailed;
+            _log.Warning($"Update check failed: {ex.GetType().Name}.");
+            return false;
+        }
+        finally
+        {
+            _isUpdateBusy = false;
+            NotifyUpdateStateChanged();
+        }
+    }
+
+    public async Task<bool> DownloadUpdateAsync(CancellationToken cancellationToken = default)
+    {
+        if (_isUpdateBusy || _updateResult is not { IsUpdateAvailable: true } update)
+        {
+            return false;
+        }
+        _isUpdateBusy = true;
+        _updateState = UpdateState.Downloading;
+        _updateErrorText = null;
+        NotifyUpdateStateChanged();
+        try
+        {
+            var downloaded = await _updateService.DownloadAndVerifyAsync(
+                update, cancellationToken: cancellationToken);
+            _downloadedUpdatePath = downloaded.InstallerPath;
+            _updateState = UpdateState.Ready;
+            _log.Information($"Update downloaded and verified: version={downloaded.Version}.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _updateErrorText = ex.Message;
+            _updateState = UpdateState.DownloadFailed;
+            _log.Warning($"Update download failed: {ex.GetType().Name}.");
+            return false;
+        }
+        finally
+        {
+            _isUpdateBusy = false;
+            NotifyUpdateStateChanged();
+        }
+    }
 
     public async Task<bool> EnableDatabaseEncryptionAsync()
     {
@@ -2665,5 +2804,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _activityCancellation?.Dispose();
         _searchCancellation = null;
         _activityCancellation = null;
+        _updateService.Dispose();
     }
 }

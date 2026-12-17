@@ -414,6 +414,77 @@ public partial class StorageSettingsWindow : Window
         }
     }
 
+    private async void OnCheckForUpdatesClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.IsUpdateBusy)
+        {
+            return;
+        }
+        IsEnabled = false;
+        try
+        {
+            await _viewModel.CheckForUpdatesAsync();
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private async void OnDownloadUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.IsUpdateAvailable || _viewModel.IsUpdateBusy)
+        {
+            return;
+        }
+        var version = _viewModel.AvailableUpdateVersion ?? string.Empty;
+        var message = LocalizationManager.Instance.Format(
+            "업데이트 v{0}을(를) 다운로드하고 SHA-256을 확인한 뒤 업데이트 폴더에 저장합니다.\n\n계속할까요?",
+            "Download update v{0}, verify its SHA-256 checksum, and save it to the updates folder.\n\nContinue?",
+            version);
+        if (System.Windows.MessageBox.Show(this, message, T("업데이트 다운로드"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+        IsEnabled = false;
+        try
+        {
+            await _viewModel.DownloadUpdateAsync();
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private void OnOpenUpdateFolderClick(object sender, RoutedEventArgs e)
+    {
+        var installerPath = _viewModel.DownloadedUpdatePath;
+        if (string.IsNullOrWhiteSpace(installerPath) || !File.Exists(installerPath))
+        {
+            System.Windows.MessageBox.Show(T("업데이트 설치 프로그램을 찾을 수 없습니다."), T("업데이트"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                "explorer.exe", $"/select,\"{installerPath}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(
+                LocalizationManager.Instance.Format(
+                    "업데이트 폴더를 열지 못했습니다: {0}",
+                    "Could not open the updates folder: {0}", ex.Message),
+                T("업데이트"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private static string T(string text) => LocalizationManager.Instance.Translate(text);
 
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
@@ -436,6 +507,17 @@ public partial class StorageSettingsWindow : Window
     {
         UpdateLayout();
         DatabaseEncryptionCard.BringIntoView();
+        UpdateLayout();
+    }
+
+    internal void PrepareUpdatesScreenshot()
+    {
+        UpdateLayout();
+        if (SettingsScrollViewer.Content is UIElement content)
+        {
+            var point = UpdateCard.TranslatePoint(new System.Windows.Point(0, 0), content);
+            SettingsScrollViewer.ScrollToVerticalOffset(Math.Max(0, point.Y - 12));
+        }
         UpdateLayout();
     }
 }

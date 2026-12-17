@@ -4117,8 +4117,9 @@ try
         "종료된 DB에서 검색을 거부하지 않았습니다.");
 
     await VerifyLocalizationCoverageAsync(testRoot);
+    await UpdateTests.RunAsync(testRoot);
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·영어 번역 감사, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·영어 번역 감사·업데이트 확인·다운로드·SHA-256 검증, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {

@@ -13,4 +13,6 @@ public static class AppPaths
     public static string LogDirectory { get; } = Path.Combine(DataDirectory, "Logs");
 
     public static string AutoBackupDirectory { get; } = Path.Combine(DataDirectory, "Backups");
+
+    public static string UpdateDirectory { get; } = Path.Combine(DataDirectory, "Updates");
 }

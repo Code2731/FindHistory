@@ -386,6 +386,39 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["Windows 시작 시 실행이 꺼졌습니다."] = "Run at Windows startup is disabled.",
             ["일부 추정"] = "partly estimated",
             ["이전 기록 일부 추정"] = "some earlier history estimated",
+            ["GitHub 응답이 너무 큽니다."] = "GitHub response is too large.",
+            ["GitHub 릴리스 정보를 해석하지 못했습니다."] = "Could not parse the GitHub release information.",
+            ["최신 릴리스 정보의 버전 형식이 올바르지 않습니다."] = "The latest release version format is invalid.",
+            ["이 컴퓨터의 아키텍처에 맞는 설치 프로그램이 최신 릴리스에 없습니다."] =
+                "The latest release does not include an installer for this computer's architecture.",
+            ["이 컴퓨터의 아키텍처에 맞는 체크섬 파일이 최신 릴리스에 없습니다."] =
+                "The latest release does not include a checksum file for this computer's architecture.",
+            ["다운로드할 업데이트가 없습니다."] = "There is no update to download.",
+            ["업데이트 파일 이름이 올바르지 않습니다."] = "The update file name is invalid.",
+            ["최신 릴리스의 설치 프로그램 크기가 올바르지 않습니다."] =
+                "The latest release installer size is invalid.",
+            ["업데이트 체크섬과 GitHub 릴리스 정보가 일치하지 않습니다."] =
+                "The update checksum does not match the GitHub release information.",
+            ["업데이트 파일이 너무 큽니다."] = "The update file is too large.",
+            ["업데이트 다운로드가 완료되지 않았습니다."] = "The update download did not complete.",
+            ["업데이트 파일의 SHA-256이 일치하지 않습니다."] =
+                "The downloaded update failed SHA-256 verification.",
+            ["업데이트 체크섬 파일이 너무 큽니다."] = "The update checksum file is too large.",
+            ["업데이트 체크섬 형식이 올바르지 않습니다."] = "The update checksum format is invalid.",
+            ["업데이트 체크섬의 파일 이름이 설치 프로그램과 일치하지 않습니다."] =
+                "The file name in the update checksum does not match the installer.",
+            ["업데이트 다운로드 주소가 올바르지 않습니다."] = "The update download address is invalid.",
+            ["업데이트 설치 프로그램을 찾을 수 없습니다."] = "The update installer was not found.",
+            ["업데이트를 확인하지 않았습니다."] = "Updates have not been checked yet.",
+            ["업데이트를 확인하는 중…"] = "Checking for updates…",
+            ["업데이트 설치 프로그램이 준비되었습니다. 트레이에서 FindHistory를 종료한 뒤 실행하세요."] =
+                "The update installer is ready. Exit FindHistory from the tray, then run it.",
+            ["업데이트"] = "Updates",
+            ["업데이트 확인"] = "Check for updates",
+            ["업데이트 다운로드"] = "Download update",
+            ["업데이트 폴더 열기"] = "Open updates folder",
+            ["GitHub Releases에서 최신 버전을 확인하고 설치 프로그램을 다운로드합니다. 확인·다운로드할 때만 GitHub에 연결하며 기록·경로·설정은 전송하지 않습니다. 설치 전 트레이에서 FindHistory를 종료하세요."] =
+                "Check the latest version on GitHub Releases and download the installer. Only check and download connect to GitHub; history, paths, and settings are never sent. Exit FindHistory from the tray before installing.",
             ["폴더"] = "Folder",
             ["바로 가기"] = "Shortcut",
             ["웹"] = "Web",

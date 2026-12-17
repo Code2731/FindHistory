@@ -147,6 +147,8 @@ public partial class App : System.Windows.Application
                     settingsWindow.PrepareEncryptionScreenshot();
                 else if (e.Args.Contains("--scroll-settings-auto-retention", StringComparer.OrdinalIgnoreCase))
                     settingsWindow.PrepareAutoRetentionScreenshot();
+                else if (e.Args.Contains("--scroll-settings-updates", StringComparer.OrdinalIgnoreCase))
+                    settingsWindow.PrepareUpdatesScreenshot();
                 else if (e.Args.Contains("--scroll-settings-bottom", StringComparer.OrdinalIgnoreCase))
                     settingsWindow.PrepareBottomScreenshot();
                 settingsWindow.UpdateLayout();
