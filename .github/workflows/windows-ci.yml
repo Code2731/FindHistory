@@ -39,6 +39,11 @@ jobs:
       - name: Run installer tests
         shell: pwsh
         run: ./tests/Installer.Tests.ps1
+      - name: Run signing and release manifest tests
+        shell: pwsh
+        run: |
+          ./tests/Signing.Tests.ps1
+          ./tests/ReleaseManifest.Tests.ps1
       - name: Run Jump List probe self-test
         run: dotnet run --project prototypes/FindHistory.JumpListProbe/FindHistory.JumpListProbe.csproj -c Release --no-build -- --self-test
       - name: Publish ARM64 and verify native architecture

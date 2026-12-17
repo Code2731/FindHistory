@@ -218,7 +218,7 @@ CSV·JSON 내보내기는 사용자가 선택한 파일에 평문으로 저장�
 
 [GitHub Releases](https://github.com/Code2731/FindHistory/releases/latest)에서 최신 릴리즈에 첨부된 `win-x64` 설치 프로그램(`FindHistory-Setup-v<버전>-win-x64.exe`) 또는 포터블 ZIP을 내려받으세요. 설치 프로그램은 현재 사용자 계정에 설치하며 관리자 권한이 필요하지 않습니다. 기본 설치 위치는 `%LocalAppData%\Programs\FindHistory`이고 시작 메뉴 바로 가기와 Windows 설정의 앱 제거 항목을 만듭니다. 실행 중인 FindHistory가 있으면 트레이 메뉴에서 종료한 뒤 설치하세요. 제거해도 `%LocalAppData%\FindHistory`의 DB·설정·로그는 삭제되지 않습니다. 설치 프로그램과 ZIP 모두 .NET 런타임을 포함하므로 별도로 설치할 필요가 없습니다.
 
-ZIP을 내려받은 경우 압축을 풀고 `FindHistory.exe`를 실행하세요. Windows 11 ARM64용 네이티브 `win-arm64` 설치 프로그램과 ZIP도 함께 생성됩니다. 릴리스 준비 스크립트는 `win-x64`와 `win-arm64` ZIP·설치 프로그램·SHA-256을 만들며, `publish` 폴더는 기존 x64 배포본을 유지합니다. ARM64 실제 장치 실행 확인은 아직 대기 중이므로, 공식 릴리스에 포함되기 전에는 소스의 [ARM64 게시 명령](#소스에서-실행)으로 만들 수 있습니다. 현재 릴리스 아티팩트는 아직 코드 서명되지 않아 Windows SmartScreen 경고가 표시될 수 있습니다.
+ZIP을 내려받은 경우 압축을 풀고 `FindHistory.exe`를 실행하세요. Windows 11 ARM64용 네이티브 `win-arm64` 설치 프로그램과 ZIP도 함께 생성됩니다. 릴리스 준비 스크립트는 `win-x64`와 `win-arm64` ZIP·설치 프로그램·SHA-256과 릴리스 매니페스트를 만들며, `publish` 폴더는 기존 x64 배포본을 유지합니다. ARM64 실제 장치 실행 확인은 아직 대기 중이므로, 공식 릴리스에 포함되기 전에는 소스의 [ARM64 게시 명령](#소스에서-실행)으로 만들 수 있습니다. 현재 공개된 릴리스 아티팩트는 아직 코드 서명되지 않아 Windows SmartScreen 경고가 표시될 수 있습니다(서명 파이프라인은 준비됨).
 
 ### 요구 사항
 
@@ -252,7 +252,24 @@ pwsh -File scripts/Publish-Release.ps1 -IsccPath 'C:\Program Files (x86)\Inno Se
 dotnet publish FindHistory.csproj -c Release -r win-arm64 --self-contained true -o publish-arm64
 ```
 
-ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생성 후 엔트리 수와 이름을 페이로드와 대조합니다. 설치 프로그램도 같은 페이로드 파일 전체와 하위 폴더를 명시적 목록으로 포함합니다. 설치 프로그램은 기존 자동 시작 항목이 이전 경로의 `FindHistory.exe`를 가리키면 설치 경로로 옮기고, 제거 시 설치 경로를 가리키는 자동 시작 항목만 정리합니다. 설치·제거는 `%LocalAppData%\FindHistory`의 DB·설정·로그를 변경하지 않습니다. 설치 프로그램은 아직 코드 서명되지 않았습니다.
+ZIP은 숨김 파일을 포함한 페이로드의 모든 파일을 담고, 생성 후 엔트리 수와 이름을 페이로드와 대조합니다. 설치 프로그램도 같은 페이로드 파일 전체와 하위 폴더를 명시적 목록으로 포함합니다. 설치 프로그램은 기존 자동 시작 항목이 이전 경로의 `FindHistory.exe`를 가리키면 설치 경로로 옮기고, 제거 시 설치 경로를 가리키는 자동 시작 항목만 정리합니다. 설치·제거는 `%LocalAppData%\FindHistory`의 DB·설정·로그를 변경하지 않습니다.
+
+#### 코드 서명과 릴리스 매니페스트
+
+릴리스 준비 스크립트는 `FindHistory-v<버전>-release-manifest.json`을 생성하고 자동 검증합니다. 매니페스트에는 `win-x64`·`win-arm64` ZIP과 설치 프로그램의 파일명·크기·SHA-256·Authenticode 서명 상태가 기록됩니다.
+
+코드 서명 인증서(개인 키 포함)를 현재 사용자 인증서 저장소 `Cert:\CurrentUser\My`에 설치한 뒤 `-SigningCertificateThumbprint`(40자리 16진수)를 전달하면 서명 파이프라인이 동작합니다. 스크립트는 각 게시본의 `FindHistory.exe`, `FindHistory.dll`, `FindHistory.JumpList.dll`, `e_sqlcipher.dll`을 ZIP·설치 프로그램 생성 전에 서명하고, 생성된 설치 프로그램 EXE도 서명한 뒤 SHA-256을 다시 계산합니다. 서명 후 `Get-AuthenticodeSignature`가 `Valid`이고 지정한 인증서 지문과 일치하는지 검증합니다. 서명 도구는 Windows SDK의 `signtool.exe`를 자동 검색하며 `-SignToolPath` 또는 `FINDHISTORY_SIGNTOOL_PATH`로 지정할 수 있습니다. 타임스탬프 서버 기본값은 `http://timestamp.digicert.com`이며 `-TimestampUrl`로 바꿀 수 있습니다.
+
+```powershell
+pwsh -File scripts/Publish-Release.ps1 -SigningCertificateThumbprint '<40자리 인증서 지문>'
+```
+
+인증서 지문을 생략하면 기존처럼 서명 없이 패키징하고 매니페스트에 `NotSigned`로 기록합니다. 서명에는 신뢰 체인이 유효한 코드 서명 인증서가 필요하며, 아직 실제 릴리스 인증서가 제공되지 않아 공식 배포본은 미서명 상태입니다. 설치 후 생성되는 제거 프로그램(`unins000.exe`)은 현재 파이프라인에서 별도 서명하지 않습니다. 매니페스트는 다음처럼 오프라인에서 다시 검증할 수 있습니다.
+
+```powershell
+. .\scripts\New-ReleaseManifest.ps1
+Test-ReleaseManifest -ManifestPath <manifest.json> -BaseDirectory <릴리스 폴더>
+```
 
 배포가 끝나면 오래된 아티팩트를 정리합니다. 중단된 실행의 `publish-stage-*`는 모두 제거하고, `release-v*`와 `publish-before-update-*`는 최근 5개만 남깁니다. 보관 개수는 `-KeepReleases`, `-KeepBackups`로 조정합니다(예: `pwsh -File scripts/Publish-Release.ps1 -KeepReleases 10`). 배포 스크립트를 동시에 두 번 실행하면 `artifacts/publish.lock` 잠금으로 두 번째 실행이 중단됩니다.
 
@@ -321,7 +338,11 @@ dotnet run --project tests\FindHistory.SmokeTests -c Release
 ```powershell
 $env:FINDHISTORY_ISCC_PATH = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 pwsh -File tests/Installer.Tests.ps1
+pwsh -File tests/Signing.Tests.ps1
+pwsh -File tests/ReleaseManifest.Tests.ps1
 ```
+
+서명 테스트는 실제 인증서 없이 서명 도구 인자·검증 실패 처리만 확인하며, 릴리스 매니페스트 테스트는 임시 파일로 해시·크기·서명 상태·변조 탐지를 검증합니다.
 
 Jump List 읽기 전용 프로토타입은 합성 데이터 자체 테스트와 마스킹된 로컬 점검을 제공합니다. 기본 실행은 `%APPDATA%\Microsoft\Windows\Recent`를 읽고 경로·URI·호스트 이름을 가립니다. LNK의 LinkInfo와 셸 항목 IDList를 모두 읽으며, URI 대상은 파일 경로와 분리해 표시합니다. 파일 이름의 AppID는 내장 공개 카탈로그(788건)로 앱 이름을 해석하고, `--local-apps`를 주면 설치된 Appx 패키지·시작 메뉴·App Paths·Explorer 사용 기록을 이 컴퓨터에서만 인덱싱해 식별 범위를 넓힙니다. 앱 이름과 AppID만 표시하며 전체 실행 경로는 기본적으로 노출하지 않습니다. `--benchmark`는 경로를 출력하지 않고 전체 파일을 프로세스 안에서 다섯 번 파싱해 최소·중앙값·평균·최대 시간을 보여 줍니다.
 
@@ -600,7 +621,24 @@ The script runs the Release build and full regression suite, then creates self-c
 dotnet publish FindHistory.csproj -c Release -r win-arm64 --self-contained true -o publish-arm64
 ```
 
-The ZIP includes every payload file, including hidden files, and its entry count and names are compared with the payload after creation. The installer also includes every payload file and subdirectory through an explicit file list. If an existing auto-start entry points to `FindHistory.exe` in an older location, the installer updates it to the installed path. Uninstall removes only an auto-start entry that points to the installed path. Installing and uninstalling do not change the database, settings, or logs in `%LocalAppData%\FindHistory`. The installer is not code-signed yet.
+The ZIP includes every payload file, including hidden files, and its entry count and names are compared with the payload after creation. The installer also includes every payload file and subdirectory through an explicit file list. If an existing auto-start entry points to `FindHistory.exe` in an older location, the installer updates it to the installed path. Uninstall removes only an auto-start entry that points to the installed path. Installing and uninstalling do not change the database, settings, or logs in `%LocalAppData%\FindHistory`.
+
+#### Code signing and release manifest
+
+The release script creates and automatically verifies `FindHistory-v<version>-release-manifest.json`. The manifest records file names, sizes, SHA-256 hashes, and Authenticode signature status for the `win-x64` and `win-arm64` ZIPs and installers.
+
+After installing a code-signing certificate with its private key in the current user certificate store (`Cert:\CurrentUser\My`), pass `-SigningCertificateThumbprint` (40 hex characters) to enable the signing pipeline. Before creating each ZIP and installer, the script signs `FindHistory.exe`, `FindHistory.dll`, `FindHistory.JumpList.dll`, and `e_sqlcipher.dll` in that runtime payload. It also signs the built installer executable and recalculates its SHA-256. After signing, it verifies that `Get-AuthenticodeSignature` reports `Valid` and that the signer thumbprint matches the requested certificate. The script finds `signtool.exe` from the Windows SDK automatically; use `-SignToolPath` or `FINDHISTORY_SIGNTOOL_PATH` to override it. The default timestamp URL is `http://timestamp.digicert.com` and can be changed with `-TimestampUrl`.
+
+```powershell
+pwsh -File scripts/Publish-Release.ps1 -SigningCertificateThumbprint '<40-hex certificate thumbprint>'
+```
+
+Without a thumbprint, packaging remains unsigned and the manifest records `NotSigned`. Signing requires a code-signing certificate with a valid trust chain; no official release certificate has been provided yet, so published artifacts remain unsigned. The uninstaller (`unins000.exe`) generated during installation is not separately signed by the current pipeline. The manifest can be verified offline:
+
+```powershell
+. .\scripts\New-ReleaseManifest.ps1
+Test-ReleaseManifest -ManifestPath <manifest.json> -BaseDirectory <release-folder>
+```
 
 After a successful publish, old artifacts are cleaned up. Stale `publish-stage-*` directories from interrupted runs are removed, and only the five most recent `release-v*` and `publish-before-update-*` directories are kept. Adjust the retention with `-KeepReleases` and `-KeepBackups` (for example, `pwsh -File scripts/Publish-Release.ps1 -KeepReleases 10`). Running the script twice at the same time is rejected by the `artifacts/publish.lock` lock.
 
@@ -681,7 +719,11 @@ Installer packaging, installation, upgrade, and uninstall tests run with the Inn
 ```powershell
 $env:FINDHISTORY_ISCC_PATH = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
 pwsh -File tests/Installer.Tests.ps1
+pwsh -File tests/Signing.Tests.ps1
+pwsh -File tests/ReleaseManifest.Tests.ps1
 ```
+
+Signing tests verify sign-tool argument construction and failure handling without a real certificate. Release manifest tests use temporary files to verify hashes, sizes, signature status, and tamper detection.
 
 Run the benchmark suite with:
 
