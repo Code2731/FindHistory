@@ -92,7 +92,7 @@ public sealed class AutoBackupService : IAsyncDisposable
                     $"{prefix}{now.UtcDateTime:yyyyMMdd'T'HHmmssfff'Z'}-{Guid.NewGuid():N}.fhbackup");
                 await _database.BackupToAsync(destination, cancellationToken, databasePath).ConfigureAwait(false);
                 backups.Add((destination, now));
-                _log.Information($"Automatic backup saved: {destination}");
+                _log.Information("Automatic backup saved.");
             }
 
             // Prune only after a successful backup, or when today's backup is already present.
@@ -101,7 +101,7 @@ public sealed class AutoBackupService : IAsyncDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 File.Delete(backup.Path);
-                _log.Information($"Expired automatic backup removed: {backup.Path}");
+                _log.Information("Expired automatic backup removed.");
             }
         }
         finally { _gate.Release(); }

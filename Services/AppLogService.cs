@@ -1,10 +1,23 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace FindHistory.Services;
 
 public sealed class AppLogService
 {
     private const string LogFilePrefix = "findhistory-";
+    private static readonly Regex SingleQuotedPathPattern = new(
+        @"'(?:[A-Za-z]:[\\/]|\\\\)[^'\r\n]*'",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex DoubleQuotedPathPattern = new(
+        @"""(?:[A-Za-z]:[\\/]|\\\\)[^""\r\n]*""",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex HttpUrlPattern = new(
+        @"https?://[^\s'""<>]+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+    private static readonly Regex UnquotedWindowsPathPattern = new(
+        @"(?<![A-Za-z0-9])(?:[A-Za-z]:[\\/]|\\\\)[^\r\n'""<>|?*]+",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private readonly object _writeLock = new();
     private readonly int _retentionDays;
     private readonly long _maximumFileBytes;
@@ -50,10 +63,10 @@ public sealed class AppLogService
                 var line = new StringBuilder()
                     .Append(DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss.fff zzz"))
                     .Append(" [").Append(level).Append("] ")
-                    .AppendLine(message);
+                    .AppendLine(RedactSensitiveText(message));
                 if (exception is not null)
                 {
-                    line.AppendLine(exception.ToString());
+                    line.AppendLine(RedactSensitiveText(exception.ToString()));
                 }
                 File.AppendAllText(path, line.ToString(), _encoding);
             }
@@ -62,6 +75,14 @@ public sealed class AppLogService
         {
             // Logging must never prevent history collection or application shutdown.
         }
+    }
+
+    private static string RedactSensitiveText(string text)
+    {
+        var redacted = SingleQuotedPathPattern.Replace(text, "'<path>'");
+        redacted = DoubleQuotedPathPattern.Replace(redacted, "\"<path>\"");
+        redacted = HttpUrlPattern.Replace(redacted, "<url>");
+        return UnquotedWindowsPathPattern.Replace(redacted, "<path>");
     }
 
     private string SelectWritableLogPath(DateTimeOffset now)

@@ -65,7 +65,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 창을 닫은 뒤에도 시스템 트레이에서 백그라운드 기록
 - 선택적인 Windows 로그인 시 자동 실행
 - 감시 상태·DB 통계·수집원별 통계·애플리케이션별 통계·마지막 오류를 확인하는 진단 창과 DB 무결성 검사·검색 인덱스 재구축 로컬 복구 도구
-- 14일 보관 및 파일 크기 회전을 적용한 로컬 진단 로그
+- 14일 보관·파일 크기 회전을 적용하고 로컬 경로·HTTP(S) URL을 가리는 로컬 진단 로그
 - SQLite FTS5 및 검색 인덱스를 사용한 대량 기록 검색
 - 네트워크 계정이나 클라우드 연결 없이 로컬에서 동작
 
@@ -302,7 +302,7 @@ DB 암호화를 켜면 같은 폴더에 DPAPI 보호 키 파일이 생성됩니�
 %LocalAppData%\FindHistory\Logs
 ```
 
-진단 로그는 로컬에만 저장되며 14일이 지난 파일은 앱 시작 시 자동으로 정리됩니다. 오류 메시지에는 접근 중이던 로컬 경로가 포함될 수 있으므로 공유하기 전에 내용을 확인하세요.
+진단 로그는 로컬에만 저장되며 14일이 지난 파일은 앱 시작 시 자동으로 정리됩니다. 로그 메시지와 예외에 포함된 Windows 로컬 경로와 HTTP(S) URL은 `<path>`, `<url>`로 가려집니다. 화면에 표시되는 오류 메시지에는 경로가 포함될 수 있으므로 로그나 화면 메시지를 공유하기 전에 내용을 확인하세요.
 
 메인 화면의 **데이터 저장소**에서 기록을 유지한 채 DB를 다른 폴더로 옮기거나, 다른 위치의 기존 `findhistory.db`를 선택할 수 있습니다. DB는 실행 파일과 별도로 유지되므로 앱을 업데이트하거나 설치 프로그램으로 설치·제거하거나 게시 폴더를 교체해도 기록이 남습니다.
 
@@ -452,7 +452,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Keeps recording in the system tray after the window is closed
 - Optional background startup at Windows sign-in
 - Diagnostics window for watcher health, database statistics, collection-source statistics, application statistics, and the latest error, plus local database integrity check and search index rebuild recovery tools
-- Local diagnostic logs with 14-day retention and size-based rotation
+- Local diagnostic logs with 14-day retention, size-based rotation, and redaction of local paths and HTTP(S) URLs
 - Uses SQLite FTS5 and dedicated indexes for large histories
 - Works locally without an account or cloud connection
 
@@ -674,7 +674,7 @@ Diagnostic log location:
 %LocalAppData%\FindHistory\Logs
 ```
 
-Diagnostic logs remain local and files older than 14 days are removed at application startup. Error messages may contain a local path that was being accessed, so review the content before sharing it.
+Diagnostic logs remain local and files older than 14 days are removed at application startup. Windows local paths and HTTP(S) URLs in log messages and exceptions are masked as `<path>` and `<url>`. On-screen error messages may still contain a path, so review the content before sharing logs or screen messages.
 
 Use **Data storage** on the main screen to move the database without losing existing history, or select an existing `findhistory.db` elsewhere. The database is kept separately from the executable, so updating the app, installing or uninstalling it with the installer, or replacing the publish directory does not remove your history.
 
