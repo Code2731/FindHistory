@@ -47,6 +47,13 @@ internal static class SavedSearchViewModelTests
         var diagnosticsReport = await vm.BuildDiagnosticsReportAsync();
         Check(diagnosticsReport.Contains(vm.AppBuildVersion, StringComparison.Ordinal),
             "진단 보고서가 메인 화면과 다른 앱 버전을 사용합니다.");
+        var maskedDiagnosticsReport = await vm.BuildDiagnosticsReportAsync(maskSensitivePaths: true);
+        Check(maskedDiagnosticsReport.Contains("<path>", StringComparison.Ordinal) &&
+              maskedDiagnosticsReport.Contains(vm.AppBuildVersion, StringComparison.Ordinal) &&
+              !maskedDiagnosticsReport.Contains(root, StringComparison.OrdinalIgnoreCase) &&
+              !maskedDiagnosticsReport.Contains(vm.DatabasePath, StringComparison.OrdinalIgnoreCase) &&
+              diagnosticsReport.Contains(vm.DatabasePath, StringComparison.OrdinalIgnoreCase),
+            "진단 보고서 경로 가리기가 경로를 마스킹하지 않았거나 정상 정보를 손상했습니다.");
         Check((diagnosticsReport.Contains("[수집원]", StringComparison.Ordinal) ||
                diagnosticsReport.Contains("[Collection sources]", StringComparison.Ordinal)) &&
               (diagnosticsReport.Contains("최근 항목", StringComparison.Ordinal) ||
@@ -370,6 +377,11 @@ internal static class SavedSearchViewModelTests
                   !englishDiagnosticsReport.Contains("최근 항목 감시", StringComparison.Ordinal) &&
                   !englishDiagnosticsReport.Contains("개 항목", StringComparison.Ordinal),
                 "영어 진단 보고서에 번역되지 않은 문구가 남아 있습니다.");
+            var maskedEnglishDiagnosticsReport = await vm.BuildDiagnosticsReportAsync(maskSensitivePaths: true);
+            Check(maskedEnglishDiagnosticsReport.Contains("FindHistory Diagnostics", StringComparison.Ordinal) &&
+                  maskedEnglishDiagnosticsReport.Contains("<path>", StringComparison.Ordinal) &&
+                  !maskedEnglishDiagnosticsReport.Contains(root, StringComparison.OrdinalIgnoreCase),
+                "영어 진단 보고서 경로 가리기가 올바르지 않습니다.");
         }
         finally
         {

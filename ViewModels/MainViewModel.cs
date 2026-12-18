@@ -2131,6 +2131,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public async Task<string> BuildDiagnosticsReportAsync(
+        bool maskSensitivePaths = false,
         CancellationToken cancellationToken = default)
     {
         var monitor = _monitor.GetDiagnosticsSnapshot();
@@ -2219,7 +2220,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             .AppendLine(isEnglish ? "[Settings]" : "[설정]")
             .AppendLine($"{Label("로그인 시 자동 실행")}: {Label(AutoStartEnabled ? "사용" : "사용 안 함")}")
             .AppendLine($"{Label("로그 폴더")}: {_log.LogDirectory}");
-        return builder.ToString().TrimEnd();
+        var report = builder.ToString().TrimEnd();
+        return maskSensitivePaths ? AppLogService.RedactSensitiveText(report) : report;
     }
 
     private void NotifyDatabaseLocationChanged()

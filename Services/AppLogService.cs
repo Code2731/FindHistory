@@ -77,7 +77,7 @@ public sealed class AppLogService
         }
     }
 
-    private static string RedactSensitiveText(string text)
+    public static string RedactSensitiveText(string text)
     {
         var redacted = SingleQuotedPathPattern.Replace(text, "'<path>'");
         redacted = DoubleQuotedPathPattern.Replace(redacted, "\"<path>\"");

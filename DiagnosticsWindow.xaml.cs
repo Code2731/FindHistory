@@ -82,6 +82,9 @@ public partial class DiagnosticsWindow : Window
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await RefreshReportAsync();
 
+    private async void OnMaskSensitivePathsClick(object sender, RoutedEventArgs e) =>
+        await RefreshReportAsync();
+
     internal Task RefreshReportAsync()
     {
         if (_refreshTask is { IsCompleted: false })
@@ -98,7 +101,8 @@ public partial class DiagnosticsWindow : Window
         RefreshButton.IsEnabled = false;
         try
         {
-            ReportTextBox.Text = await _viewModel.BuildDiagnosticsReportAsync();
+            ReportTextBox.Text = await _viewModel.BuildDiagnosticsReportAsync(
+                maskSensitivePaths: MaskSensitivePathsCheckBox.IsChecked == true);
             ReportTextBox.ScrollToHome();
         }
         catch (Exception ex)

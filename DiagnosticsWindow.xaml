@@ -74,6 +74,12 @@
             <Button x:Name="RefreshButton" Content="{loc:Translate '새로고침'}" Click="OnRefreshClick" />
             <Button Grid.Column="2" Content="{loc:Translate '정보 복사'}" Click="OnCopyClick" />
             <Button Grid.Column="4" Content="{loc:Translate '로그 폴더 열기'}" Click="OnOpenLogFolderClick" />
+            <CheckBox x:Name="MaskSensitivePathsCheckBox" Grid.Column="5"
+                      Content="{loc:Translate '경로 가리기'}"
+                      IsChecked="True" Margin="16,0,0,0" VerticalAlignment="Center"
+                      AutomationProperties.Name="{loc:Translate '경로 가리기'}"
+                      ToolTip="{loc:Translate '진단 보고서에서 Windows 경로와 URL을 가립니다'}"
+                      Click="OnMaskSensitivePathsClick" />
             <Button Grid.Column="6" Content="{loc:Translate '닫기'}" Style="{StaticResource PrimaryButton}"
                     Click="OnCloseClick" MinWidth="82" />
         </Grid>
