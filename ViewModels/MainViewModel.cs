@@ -25,6 +25,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private UpdateState _updateState = UpdateState.NotChecked;
     private string? _updateErrorText;
     private string? _downloadedUpdatePath;
+    private int _updateDownloadPercent;
     private bool _isUpdateBusy;
     private CancellationTokenSource? _searchCancellation;
     private CancellationTokenSource? _activityCancellation;
@@ -33,6 +34,21 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private long _storageLoadSequence;
     private DatabaseStorageStatistics? _storageStatistics;
     private bool _storageStatisticsFailed;
+    private sealed class UpdateProgressReporter(Action<double> report) : IProgress<double>
+    {
+        private readonly SynchronizationContext? _context = SynchronizationContext.Current;
+
+        public void Report(double value)
+        {
+            if (_context is null)
+            {
+                report(value);
+                return;
+            }
+            _context.Post(_ => report(value), null);
+        }
+    }
+
     private string _searchText = string.Empty;
     private DateRangeOption _selectedDateRange;
     private DateTime? _specificDate = DateTime.Today;
@@ -1052,6 +1068,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsUpdateDownloadEnabled => IsUpdateAvailable && !_isUpdateBusy;
     public bool CanDownloadUpdate => IsUpdateAvailable && _updateState != UpdateState.Ready;
     public bool IsUpdateReady => _updateState == UpdateState.Ready;
+    public bool IsUpdateDownloading => _updateState == UpdateState.Downloading;
+    public int UpdateDownloadPercent => _updateDownloadPercent;
     public string? DownloadedUpdatePath => _downloadedUpdatePath;
     public string? AvailableUpdateVersion =>
         _updateResult?.IsUpdateAvailable == true ? _updateResult.LatestVersion : null;
@@ -1068,9 +1086,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         UpdateState.Available => LocalizationManager.Instance.Format(
             "새 버전 v{0}을(를) 사용할 수 있습니다.", "A new version is available: v{0}.",
             _updateResult?.LatestVersion ?? string.Empty),
-        UpdateState.Downloading => LocalizationManager.Instance.Format(
-            "v{0} 다운로드 및 검증 중…", "Downloading and verifying v{0}…",
-            _updateResult?.LatestVersion ?? string.Empty),
+        UpdateState.Downloading => FormatUpdateDownloadingStatus(),
         UpdateState.Ready => LocalizationManager.Instance.Translate(
             "업데이트 설치 프로그램이 준비되었습니다. 트레이에서 FindHistory를 종료한 뒤 실행하세요."),
         UpdateState.CheckFailed => LocalizationManager.Instance.Format(
@@ -1081,6 +1097,34 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             LocalizationManager.Instance.Translate(_updateErrorText ?? string.Empty)),
         _ => string.Empty
     };
+
+    private string FormatUpdateDownloadingStatus()
+    {
+        var version = _updateResult?.LatestVersion ?? string.Empty;
+        return _updateDownloadPercent > 0
+            ? LocalizationManager.Instance.Format(
+                "v{0} 다운로드 및 검증 중… {1}%",
+                "Downloading and verifying v{0}… {1}%", version, _updateDownloadPercent)
+            : LocalizationManager.Instance.Format(
+                "v{0} 다운로드 및 검증 중…", "Downloading and verifying v{0}…", version);
+    }
+
+    private void ReportUpdateDownloadProgress(double value)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        var percent = (int)Math.Clamp(
+            Math.Round(value * 100, MidpointRounding.AwayFromZero), 0, 100);
+        if (percent == _updateDownloadPercent)
+        {
+            return;
+        }
+        _updateDownloadPercent = percent;
+        OnPropertyChanged(nameof(UpdateDownloadPercent));
+        OnPropertyChanged(nameof(UpdateStatusText));
+    }
 
     private enum UpdateState
     {
@@ -1102,6 +1146,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsUpdateDownloadEnabled));
         OnPropertyChanged(nameof(CanDownloadUpdate));
         OnPropertyChanged(nameof(IsUpdateReady));
+        OnPropertyChanged(nameof(IsUpdateDownloading));
+        OnPropertyChanged(nameof(UpdateDownloadPercent));
         OnPropertyChanged(nameof(DownloadedUpdatePath));
         OnPropertyChanged(nameof(AvailableUpdateVersion));
         OnPropertyChanged(nameof(UpdateStatusText));
@@ -1151,11 +1197,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _isUpdateBusy = true;
         _updateState = UpdateState.Downloading;
         _updateErrorText = null;
+        _updateDownloadPercent = 0;
         NotifyUpdateStateChanged();
         try
         {
             var downloaded = await _updateService.DownloadAndVerifyAsync(
-                update, cancellationToken: cancellationToken);
+                update, new UpdateProgressReporter(ReportUpdateDownloadProgress),
+                cancellationToken);
             _downloadedUpdatePath = downloaded.InstallerPath;
             _updateState = UpdateState.Ready;
             _log.Information(

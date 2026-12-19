@@ -316,6 +316,23 @@
                            Margin="0,6,0,0" />
                 <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource SecondaryText}"
                            FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <ProgressBar Height="6" Margin="0,8,0,0" Minimum="0" Maximum="100"
+                             Value="{Binding UpdateDownloadPercent, Mode=OneWay}"
+                             Foreground="{DynamicResource AccentBrush}"
+                             Background="{DynamicResource PageBrush}"
+                             BorderThickness="0"
+                             AutomationProperties.Name="{loc:Translate '업데이트 다운로드 진행률'}">
+                    <ProgressBar.Style>
+                        <Style TargetType="ProgressBar">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsUpdateDownloading}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ProgressBar.Style>
+                </ProgressBar>
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <Button Content="{loc:Translate '업데이트 다운로드'}"
                             Click="OnDownloadUpdateClick"

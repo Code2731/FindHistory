@@ -431,6 +431,7 @@ internal static class UpdateTests
         const string apiUrl = UpdateService.ReleaseApiUrl;
         var apiStatus = HttpStatusCode.OK;
         var checksumFailure = false;
+        var chunkedDownload = false;
         var handler = new FakeHttpMessageHandler(request =>
         {
             var uri = request.RequestUri!.AbsoluteUri;
@@ -442,7 +443,15 @@ internal static class UpdateTests
                 return checksumFailure
                     ? TextResponse("error", HttpStatusCode.InternalServerError)
                     : TextResponse(checksumText, mediaType: "text/plain");
-            if (uri == installerUrl) return BytesResponse(installerBytes);
+            if (uri == installerUrl)
+            {
+                return chunkedDownload
+                    ? new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StreamContent(new ChunkedReadStream(installerBytes, 1024))
+                    }
+                    : BytesResponse(installerBytes);
+            }
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
         var settings = new AppSettingsService(Path.Combine(dataRoot, "settings.json"));
@@ -475,14 +484,30 @@ internal static class UpdateTests
             "Update UI text was not translated to English.");
         vm.SelectedLanguage = "ko";
 
+        var progressStatuses = new List<string>();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.UpdateStatusText) && vm.IsUpdateDownloading)
+            {
+                lock (progressStatuses)
+                {
+                    progressStatuses.Add(vm.UpdateStatusText);
+                }
+            }
+        };
+        chunkedDownload = true;
         Check(await vm.DownloadUpdateAsync(), "Update download command failed.");
+        chunkedDownload = false;
         var expectedInstaller = Path.Combine(updateRoot, installerName);
         Check(vm.DownloadedUpdatePath == expectedInstaller && File.Exists(expectedInstaller) &&
               (await File.ReadAllBytesAsync(expectedInstaller)).SequenceEqual(installerBytes) &&
-              vm.IsUpdateReady && !vm.CanDownloadUpdate &&
+              vm.IsUpdateReady && !vm.CanDownloadUpdate && !vm.IsUpdateDownloading &&
+              vm.UpdateDownloadPercent == 100 &&
+              progressStatuses.Any(status => status ==
+                  "v99.0.0 다운로드 및 검증 중… 25%") &&
               vm.UpdateStatusText ==
               "업데이트 설치 프로그램이 준비되었습니다. 트레이에서 FindHistory를 종료한 뒤 실행하세요.",
-            "Update download, verification, or ready state failed.");
+            "Update download, progress, verification, or ready state failed.");
 
         checksumFailure = true;
         Check(!await vm.DownloadUpdateAsync(), "Failed update checksum reported success.");
@@ -583,6 +608,57 @@ internal static class UpdateTests
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private sealed class ChunkedReadStream(byte[] data, int chunkSize) : Stream
+    {
+        private int _position;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => data.Length;
+        public override long Position
+        {
+            get => _position;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var length = Math.Min(Math.Min(count, chunkSize), data.Length - _position);
+            if (length <= 0)
+            {
+                return 0;
+            }
+            Buffer.BlockCopy(data, _position, buffer, offset, length);
+            _position += length;
+            return length;
+        }
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Yield();
+            var length = Math.Min(Math.Min(buffer.Length, chunkSize), data.Length - _position);
+            if (length <= 0)
+            {
+                return 0;
+            }
+            data.AsSpan(_position, length).CopyTo(buffer.Span);
+            _position += length;
+            return length;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class RecordingProgress : IProgress<double>
