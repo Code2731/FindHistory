@@ -447,16 +447,10 @@ public partial class StorageSettingsWindow : Window
         {
             return;
         }
-        IsEnabled = false;
-        try
-        {
-            await _viewModel.DownloadUpdateAsync();
-        }
-        finally
-        {
-            IsEnabled = true;
-        }
+        await _viewModel.DownloadUpdateAsync();
     }
+
+    private void OnCancelUpdateClick(object sender, RoutedEventArgs e) => _viewModel.CancelUpdateDownload();
 
     private void OnOpenUpdateFolderClick(object sender, RoutedEventArgs e)
     {

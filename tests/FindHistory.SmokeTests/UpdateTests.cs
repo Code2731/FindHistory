@@ -432,6 +432,8 @@ internal static class UpdateTests
         var apiStatus = HttpStatusCode.OK;
         var checksumFailure = false;
         var chunkedDownload = false;
+        var blockingInstaller = false;
+        var blockingStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new FakeHttpMessageHandler(request =>
         {
             var uri = request.RequestUri!.AbsoluteUri;
@@ -445,6 +447,13 @@ internal static class UpdateTests
                     : TextResponse(checksumText, mediaType: "text/plain");
             if (uri == installerUrl)
             {
+                if (blockingInstaller)
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StreamContent(new BlockingReadStream(blockingStarted))
+                    };
+                }
                 return chunkedDownload
                     ? new HttpResponseMessage(HttpStatusCode.OK)
                     {
@@ -483,6 +492,25 @@ internal static class UpdateTests
               vm.UpdateCurrentVersionText.StartsWith("Current version: v1.6.0", StringComparison.Ordinal),
             "Update UI text was not translated to English.");
         vm.SelectedLanguage = "ko";
+
+        blockingInstaller = true;
+        var cancelledDownload = vm.DownloadUpdateAsync();
+        await blockingStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Check(vm.IsUpdateDownloading && !vm.CanDownloadUpdate && !vm.IsUpdateReady,
+            "Update download state before cancellation is incorrect.");
+        vm.CancelUpdateDownload();
+        Check(!await cancelledDownload, "Cancelled update download reported success.");
+        blockingInstaller = false;
+        Check(vm.UpdateStatusText == "업데이트 다운로드가 취소되었습니다." &&
+              IsUpdateDownloadEnabled(vm) && vm.CanDownloadUpdate &&
+              !vm.IsUpdateDownloading && !vm.IsUpdateReady &&
+              !(Directory.Exists(updateRoot) && Directory.EnumerateFileSystemEntries(updateRoot).Any()),
+            "Cancelled update download state or temporary file cleanup is incorrect.");
+        Check(!Directory.EnumerateFiles(Path.Combine(dataRoot, "logs"))
+                .SelectMany(path => File.ReadAllLines(path))
+                .Any(line => line.Contains("Update download cancelled.", StringComparison.Ordinal) &&
+                             line.Contains(root, StringComparison.OrdinalIgnoreCase)),
+            "Update cancellation log leaked local paths.");
 
         var progressStatuses = new List<string>();
         vm.PropertyChanged += (_, e) =>
@@ -608,6 +636,45 @@ internal static class UpdateTests
     private static void Check(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private sealed class BlockingReadStream(TaskCompletionSource started) : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => 0;
+        public override long Position
+        {
+            get => 0;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        public override Task<int> ReadAsync(
+            byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            WaitForCancellationAsync(cancellationToken);
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            new(WaitForCancellationAsync(cancellationToken));
+
+        private async Task<int> WaitForCancellationAsync(CancellationToken cancellationToken)
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class ChunkedReadStream(byte[] data, int chunkSize) : Stream

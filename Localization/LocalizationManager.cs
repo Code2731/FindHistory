@@ -424,6 +424,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["업데이트"] = "Updates",
             ["업데이트 확인"] = "Check for updates",
             ["업데이트 다운로드"] = "Download update",
+            ["업데이트 취소"] = "Cancel update",
+            ["업데이트 다운로드가 취소되었습니다."] = "Update download cancelled.",
             ["업데이트 다운로드 진행률"] = "Update download progress",
             ["업데이트 폴더 열기"] = "Open updates folder",
             ["GitHub Releases에서 최신 버전을 확인하고 설치 프로그램을 다운로드합니다. 확인·다운로드할 때만 GitHub에 연결하며 기록·경로·설정은 전송하지 않습니다. 설치 전 트레이에서 FindHistory를 종료하세요."] =

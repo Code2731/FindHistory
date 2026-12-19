@@ -26,6 +26,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private string? _updateErrorText;
     private string? _downloadedUpdatePath;
     private int _updateDownloadPercent;
+    private CancellationTokenSource? _updateCancellation;
     private bool _isUpdateBusy;
     private CancellationTokenSource? _searchCancellation;
     private CancellationTokenSource? _activityCancellation;
@@ -1066,7 +1067,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsUpdateCheckEnabled => !_isUpdateBusy;
     public bool IsUpdateAvailable => _updateResult?.IsUpdateAvailable == true;
     public bool IsUpdateDownloadEnabled => IsUpdateAvailable && !_isUpdateBusy;
-    public bool CanDownloadUpdate => IsUpdateAvailable && _updateState != UpdateState.Ready;
+    public bool CanDownloadUpdate => IsUpdateAvailable &&
+        _updateState is UpdateState.Available or UpdateState.DownloadFailed or UpdateState.Cancelled;
     public bool IsUpdateReady => _updateState == UpdateState.Ready;
     public bool IsUpdateDownloading => _updateState == UpdateState.Downloading;
     public int UpdateDownloadPercent => _updateDownloadPercent;
@@ -1089,6 +1091,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         UpdateState.Downloading => FormatUpdateDownloadingStatus(),
         UpdateState.Ready => LocalizationManager.Instance.Translate(
             "업데이트 설치 프로그램이 준비되었습니다. 트레이에서 FindHistory를 종료한 뒤 실행하세요."),
+        UpdateState.Cancelled => LocalizationManager.Instance.Translate(
+            "업데이트 다운로드가 취소되었습니다."),
         UpdateState.CheckFailed => LocalizationManager.Instance.Format(
             "업데이트 확인 실패: {0}", "Update check failed: {0}",
             LocalizationManager.Instance.Translate(_updateErrorText ?? string.Empty)),
@@ -1134,6 +1138,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         Available,
         Downloading,
         Ready,
+        Cancelled,
         CheckFailed,
         DownloadFailed
     }
@@ -1188,12 +1193,26 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void CancelUpdateDownload()
+    {
+        try
+        {
+            _updateCancellation?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The download already finished or was disposed.
+        }
+    }
+
     public async Task<bool> DownloadUpdateAsync(CancellationToken cancellationToken = default)
     {
         if (_isUpdateBusy || _updateResult is not { IsUpdateAvailable: true } update)
         {
             return false;
         }
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        _updateCancellation = cancellation;
         _isUpdateBusy = true;
         _updateState = UpdateState.Downloading;
         _updateErrorText = null;
@@ -1203,12 +1222,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             var downloaded = await _updateService.DownloadAndVerifyAsync(
                 update, new UpdateProgressReporter(ReportUpdateDownloadProgress),
-                cancellationToken);
+                cancellation.Token);
             _downloadedUpdatePath = downloaded.InstallerPath;
             _updateState = UpdateState.Ready;
             _log.Information(
                 $"Update downloaded and verified: version={downloaded.Version}, signature={downloaded.SignatureState}.");
             return true;
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            _updateState = UpdateState.Cancelled;
+            _updateErrorText = null;
+            _log.Information("Update download cancelled.");
+            return false;
         }
         catch (Exception ex)
         {
@@ -1219,6 +1245,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         finally
         {
+            if (ReferenceEquals(_updateCancellation, cancellation))
+            {
+                _updateCancellation = null;
+            }
             _isUpdateBusy = false;
             NotifyUpdateStateChanged();
         }
