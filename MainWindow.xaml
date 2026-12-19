@@ -68,6 +68,7 @@
                         </Ellipse.Style>
                     </Ellipse>
                     <TextBlock Text="{Binding MonitorStatusText}" Style="{StaticResource SecondaryText}"
+                               AutomationProperties.LiveSetting="Polite"
                                FontSize="12" VerticalAlignment="Center" />
                     <Button Content="{Binding RecordingToggleText}" Command="{Binding ToggleRecordingCommand}"
                             Style="{StaticResource QuietButton}" FontSize="11" Padding="8,4" MinHeight="26"
@@ -245,6 +246,7 @@
                     <ComboBox Width="190" Margin="10,0,0,0" MinHeight="36"
                               ItemsSource="{Binding SavedSearches}"
                               SelectedItem="{Binding SelectedSavedSearch, Mode=TwoWay}"
+                              AutomationProperties.Name="{loc:Translate '저장 검색 목록'}"
                               ToolTip="{loc:Translate '저장한 검색 조건을 불러옵니다'}" />
                     <Button Content="{loc:Translate '검색 저장'}" Margin="8,0,0,0" Command="{Binding SaveSearchCommand}" />
                     <Button Content="{loc:Translate '선택 삭제'}" Margin="6,0,0,0" Style="{StaticResource QuietButton}"
@@ -409,6 +411,7 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="{Binding SummaryText}"
+                           AutomationProperties.LiveSetting="Polite"
                            Style="{StaticResource SecondaryText}" FontSize="12" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
                     <StackPanel.Style>
@@ -595,6 +598,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="{Binding StatusText}" Style="{StaticResource SecondaryText}"
+                       AutomationProperties.LiveSetting="Polite"
                        FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <Button Grid.Column="1" Content="{loc:Translate '상세'}" Click="OnItemDetailsClick"
                     ToolTip="{loc:Translate '선택한 항목의 수집원별 상세 정보를 확인합니다'}" />

@@ -27,6 +27,7 @@
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="4">
             <TextBox x:Name="ReportTextBox"
+                     AutomationProperties.Name="{loc:Translate '항목 상세'}"
                      IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                      FontFamily="Cascadia Mono,Consolas" FontSize="12.5"

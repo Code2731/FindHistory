@@ -418,6 +418,9 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["최근 검색어"] = "Recent searches",
             ["지우기"] = "Clear",
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
+            ["저장 검색 목록"] = "Saved searches",
+            ["진단 보고서"] = "Diagnostics report",
+            ["프로젝트 목록"] = "Project list",
             ["경로 가리기"] = "Hide paths",
             ["진단 보고서에서 Windows 경로와 URL을 가립니다"] =
                 "Hide Windows paths and URLs in the diagnostics report",

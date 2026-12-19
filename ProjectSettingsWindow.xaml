@@ -19,6 +19,7 @@
         </StackPanel>
         <ListBox x:Name="ProjectList" Grid.Row="1" ItemsSource="{Binding Projects}"
                  SelectionChanged="OnProjectSelected" Margin="0,16,0,16"
+                 AutomationProperties.Name="{loc:Translate '프로젝트 목록'}"
                  Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextBrush}"
                  BorderBrush="{DynamicResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemContainerStyle>
@@ -52,14 +53,16 @@
         </ListBox>
         <StackPanel Grid.Row="2">
             <TextBlock Text="{loc:Translate '프로젝트 이름'}" Margin="0,0,0,6" />
-            <TextBox x:Name="ProjectName" MaxLength="64" />
+            <TextBox x:Name="ProjectName" MaxLength="64"
+                     AutomationProperties.Name="{loc:Translate '프로젝트 이름'}" />
             <TextBlock Text="{loc:Translate '기준 폴더'}" Margin="0,10,0,6" />
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="ProjectFolder" IsReadOnly="True" />
+                <TextBox x:Name="ProjectFolder" IsReadOnly="True"
+                         AutomationProperties.Name="{loc:Translate '기준 폴더'}" />
                 <Button Grid.Column="1" Content="{loc:Translate '폴더 선택'}" Click="OnChooseFolder" Margin="10,0,0,0" />
             </Grid>
             <TextBlock Text="{loc:Translate '새 프로젝트를 누르면 입력을 초기화합니다. 삭제해도 파일과 기록은 유지됩니다.'}"

@@ -224,6 +224,7 @@
                     <TextBlock Text="{loc:Translate 'DB별 보관 개수'}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     <ComboBox ItemsSource="{Binding AutoBackupRetentionOptions}" Width="80"
                               SelectedItem="{Binding AutoBackupRetention, Mode=TwoWay}"
+                              AutomationProperties.Name="{loc:Translate 'DB별 보관 개수'}"
                               IsEnabled="{Binding AutoBackupEnabled}" />
                     <Button Content="{loc:Translate '폴더 열기'}" Style="{StaticResource QuietButton}"
                             Click="OnOpenAutoBackupFolderClick" Margin="12,0,0,0" />
@@ -252,12 +253,14 @@
                               SelectedValuePath="Value"
                               DisplayMemberPath="Label"
                               SelectedValue="{Binding AutoRetentionDays, Mode=TwoWay}"
+                              AutomationProperties.Name="{loc:Translate '보존 기간'}"
                               IsEnabled="{Binding AutoRetentionEnabled}" Width="130" />
                     <TextBlock Text="{loc:Translate '최대 항목 수'}" VerticalAlignment="Center" Margin="18,0,10,0" />
                     <ComboBox ItemsSource="{Binding AutoRetentionItemOptions}"
                               SelectedValuePath="Value"
                               DisplayMemberPath="Label"
                               SelectedValue="{Binding AutoRetentionMaxItems, Mode=TwoWay}"
+                              AutomationProperties.Name="{loc:Translate '최대 항목 수'}"
                               IsEnabled="{Binding AutoRetentionEnabled}" Width="150" />
                 </StackPanel>
                 <TextBlock Text="{loc:Translate '기간은 로컬 날짜 기준 오늘을 포함한 최근 N일이며, 최대 항목 수는 마지막 기록이 최신인 항목부터 유지합니다. 기간 또는 개수 중 하나 이상을 설정해야 합니다.'}"
@@ -315,6 +318,7 @@
                            Style="{StaticResource SecondaryText}" FontSize="11" TextWrapping="Wrap"
                            Margin="0,6,0,0" />
                 <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource SecondaryText}"
+                           AutomationProperties.LiveSetting="Polite"
                            FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
                 <ProgressBar Height="6" Margin="0,8,0,0" Minimum="0" Maximum="100"
                              Value="{Binding UpdateDownloadPercent, Mode=OneWay}"
@@ -391,6 +395,7 @@
                            Style="{StaticResource SecondaryText}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <ListBox x:Name="ExcludedFolderList" ItemsSource="{Binding ExcludedFolders}" MaxHeight="130"
                          MinHeight="52" Margin="0,8,0,0" Background="{DynamicResource PageBrush}"
+                         AutomationProperties.Name="{loc:Translate '제외 폴더'}"
                          Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto">
                     <ListBox.ItemContainerStyle>

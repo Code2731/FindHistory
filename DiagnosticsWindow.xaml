@@ -30,6 +30,7 @@
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="4">
             <TextBox x:Name="ReportTextBox"
+                     AutomationProperties.Name="{loc:Translate '진단 보고서'}"
                      IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                      FontFamily="Cascadia Mono,Consolas" FontSize="12.5"
@@ -51,6 +52,7 @@
                     <TextBlock Text="{loc:Translate '로컬 복구 도구'}" FontSize="13" FontWeight="SemiBold" />
                     <TextBlock x:Name="RecoveryStatusText"
                                Text="{loc:Translate 'DB 무결성 검사와 검색 인덱스 재구축은 이 컴퓨터에서만 실행됩니다.'}"
+                               AutomationProperties.LiveSetting="Polite"
                                Style="{StaticResource SecondaryText}" FontSize="11"
                                TextWrapping="Wrap" Margin="0,5,10,0" />
                 </StackPanel>
