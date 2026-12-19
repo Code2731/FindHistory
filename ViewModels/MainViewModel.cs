@@ -1072,6 +1072,44 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsUpdateReady => _updateState == UpdateState.Ready;
     public bool IsUpdateDownloading => _updateState == UpdateState.Downloading;
     public int UpdateDownloadPercent => _updateDownloadPercent;
+    public bool ExportSettings(string destinationPath)
+    {
+        try
+        {
+            _settings.ExportSettings(destinationPath);
+            _log.Information("Settings exported.");
+            StatusText = LocalizationManager.Instance.Format(
+                "설정을 내보냈습니다: {0}", "Settings exported: {0}", destinationPath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Settings export failed: {ex.GetType().Name}.");
+            StatusText = LocalizationManager.Instance.Format(
+                "설정 내보내기 실패: {0}", "Settings export failed: {0}", ex.Message);
+            return false;
+        }
+    }
+
+    public bool ImportSettings(string sourcePath)
+    {
+        try
+        {
+            _settings.ImportSettings(sourcePath);
+            _log.Information("Settings imported; restart required.");
+            StatusText = LocalizationManager.Instance.Translate(
+                "설정을 가져왔습니다. 적용하려면 FindHistory를 다시 시작하세요.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Settings import failed: {ex.GetType().Name}.");
+            StatusText = LocalizationManager.Instance.Format(
+                "설정 가져오기 실패: {0}", "Settings import failed: {0}", ex.Message);
+            return false;
+        }
+    }
+
     public string? DownloadedUpdatePath => _downloadedUpdatePath;
     public string UpdateReleaseNotes =>
         _updateResult is { IsUpdateAvailable: true } update

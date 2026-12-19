@@ -420,6 +420,21 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["저장 검색 목록"] = "Saved searches",
             ["릴리스 노트"] = "Release notes",
+            ["설정 파일을 찾을 수 없습니다."] = "The settings file was not found.",
+            ["설정을 가져왔습니다. 적용하려면 FindHistory를 다시 시작하세요."] =
+                "Settings imported. Restart FindHistory to apply them.",
+            ["FindHistory 설정 내보내기"] = "Export FindHistory settings",
+            ["FindHistory 설정 가져오기"] = "Import FindHistory settings",
+            ["FindHistory 설정 (*.fhsettings)|*.fhsettings|JSON 파일 (*.json)|*.json"] =
+                "FindHistory settings (*.fhsettings)|*.fhsettings|JSON files (*.json)|*.json",
+            ["설정 내보내기"] = "Export settings",
+            ["설정 가져오기"] = "Import settings",
+            ["설정 내보내기 완료"] = "Settings exported",
+            ["설정 가져오기 완료"] = "Settings imported",
+            ["저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어 설정을 파일로 보관합니다. 가져오면 현재 DB 경로는 유지됩니다."] =
+                "Save saved searches, projects, excluded folders, theme, language, automatic backup/retention, and recent searches to a file. Importing keeps the current database path.",
+            ["설정을 가져오면 저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어 설정이 바뀝니다. 현재 DB 경로는 유지됩니다. 적용하려면 FindHistory를 다시 시작해야 합니다.\n\n계속할까요?"] =
+                "Importing replaces saved searches, projects, excluded folders, theme, language, automatic backup/retention, and recent searches. The current database path is kept. Restart FindHistory to apply the changes.\n\nContinue?",
             ["진단 보고서"] = "Diagnostics report",
             ["프로젝트 목록"] = "Project list",
             ["경로 가리기"] = "Hide paths",

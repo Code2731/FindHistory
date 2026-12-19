@@ -232,6 +232,34 @@ public sealed class AppSettingsService
         _settings = updatedSettings;
     }
 
+    public void ExportSettings(string destinationPath)
+    {
+        var fullPath = Path.GetFullPath(destinationPath);
+        var directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+        var json = JsonSerializer.Serialize(_settings with { DatabasePath = null }, SettingsJsonOptions);
+        var temporaryPath = fullPath + ".tmp";
+        File.WriteAllText(temporaryPath, json);
+        File.Move(temporaryPath, fullPath, overwrite: true);
+    }
+
+    public void ImportSettings(string sourcePath)
+    {
+        var fullPath = Path.GetFullPath(sourcePath);
+        if (!File.Exists(fullPath))
+        {
+            throw new FileNotFoundException(
+                LocalizationManager.Instance.Translate("설정 파일을 찾을 수 없습니다."), fullPath);
+        }
+        var imported = LoadSettingsFile(fullPath);
+        var updated = imported with { DatabasePath = _settings.DatabasePath };
+        Save(updated);
+        _settings = updated;
+    }
+
     public IReadOnlyList<SavedSearch> SavedSearches => _settings.SavedSearches;
 
     public IReadOnlyList<string> RecentSearches => _settings.RecentSearches.ToArray();
@@ -366,31 +394,7 @@ public sealed class AppSettingsService
     {
         try
         {
-            using var stream = new FileStream(_settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var settings = JsonSerializer.Deserialize<AppSettings>(stream, SettingsJsonOptions)
-                           ?? throw new InvalidDataException(
-                               LocalizationManager.Instance.Translate("설정 파일이 비어 있거나 유효하지 않습니다."));
-            var projectGrouping = settings.ProjectGroupingEnabled;
-            var folderGrouping = !projectGrouping && settings.FolderGroupingEnabled;
-            var applicationGrouping = !projectGrouping && !folderGrouping &&
-                                      settings.ApplicationGroupingEnabled;
-            var autoRetentionDays = NormalizeAutoRetentionDays(settings.AutoRetentionDays);
-            var autoRetentionMaxItems = NormalizeAutoRetentionItems(settings.AutoRetentionMaxItems);
-            return settings with
-            {
-                SavedSearches = settings.SavedSearches ?? [],
-                RecentSearches = NormalizeRecentSearches(settings.RecentSearches),
-                ExcludedFolders = ExcludedFolderPathRules.Normalize(settings.ExcludedFolders ?? []),
-                Projects = NormalizeProjects(settings.Projects ?? []),
-                ProjectGroupingEnabled = projectGrouping,
-                FolderGroupingEnabled = folderGrouping,
-                ApplicationGroupingEnabled = applicationGrouping,
-                Theme = ThemeManager.Normalize(settings.Theme),
-                AutoRetentionEnabled = settings.AutoRetentionEnabled &&
-                                        (autoRetentionDays > 0 || autoRetentionMaxItems > 0),
-                AutoRetentionDays = autoRetentionDays,
-                AutoRetentionMaxItems = autoRetentionMaxItems
-            };
+            return LoadSettingsFile(_settingsPath);
         }
         catch (FileNotFoundException)
         {
@@ -400,6 +404,35 @@ public sealed class AppSettingsService
         {
             return new AppSettings(null);
         }
+    }
+
+    private static AppSettings LoadSettingsFile(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var settings = JsonSerializer.Deserialize<AppSettings>(stream, SettingsJsonOptions)
+                       ?? throw new InvalidDataException(
+                           LocalizationManager.Instance.Translate("설정 파일이 비어 있거나 유효하지 않습니다."));
+        var projectGrouping = settings.ProjectGroupingEnabled;
+        var folderGrouping = !projectGrouping && settings.FolderGroupingEnabled;
+        var applicationGrouping = !projectGrouping && !folderGrouping &&
+                                  settings.ApplicationGroupingEnabled;
+        var autoRetentionDays = NormalizeAutoRetentionDays(settings.AutoRetentionDays);
+        var autoRetentionMaxItems = NormalizeAutoRetentionItems(settings.AutoRetentionMaxItems);
+        return settings with
+        {
+            SavedSearches = settings.SavedSearches ?? [],
+            RecentSearches = NormalizeRecentSearches(settings.RecentSearches),
+            ExcludedFolders = ExcludedFolderPathRules.Normalize(settings.ExcludedFolders ?? []),
+            Projects = NormalizeProjects(settings.Projects ?? []),
+            ProjectGroupingEnabled = projectGrouping,
+            FolderGroupingEnabled = folderGrouping,
+            ApplicationGroupingEnabled = applicationGrouping,
+            Theme = ThemeManager.Normalize(settings.Theme),
+            AutoRetentionEnabled = settings.AutoRetentionEnabled &&
+                                    (autoRetentionDays > 0 || autoRetentionMaxItems > 0),
+            AutoRetentionDays = autoRetentionDays,
+            AutoRetentionMaxItems = autoRetentionMaxItems
+        };
     }
 
     private void Save(AppSettings settings)

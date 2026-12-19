@@ -156,6 +156,11 @@
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16,13">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -172,6 +177,14 @@
                         Click="OnBackupClick" VerticalAlignment="Center" />
                 <Button Grid.Column="3" Content="{loc:Translate '백업 복원'}" Click="OnRestoreClick"
                         VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Text="{loc:Translate '저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어 설정을 파일로 보관합니다. 가져오면 현재 DB 경로는 유지됩니다.'}"
+                           Style="{StaticResource SecondaryText}" FontSize="11" Margin="0,0,8,0"
+                           TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Row="2" Grid.Column="1" Content="{loc:Translate '설정 내보내기'}"
+                        Style="{StaticResource QuietButton}" Click="OnExportSettingsClick"
+                        VerticalAlignment="Center" />
+                <Button Grid.Row="2" Grid.Column="3" Content="{loc:Translate '설정 가져오기'}"
+                        Click="OnImportSettingsClick" VerticalAlignment="Center" />
             </Grid>
         </Border>
 
