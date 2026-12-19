@@ -38,7 +38,7 @@ internal static class UpdateTests
         var checksumName = $"FindHistory-Setup-v{version}-win-x64.sha256";
         var installerUrl = $"https://github.com/Code2731/FindHistory/releases/download/v{version}/{installerName}";
         var checksumUrl = $"https://github.com/Code2731/FindHistory/releases/download/v{version}/{checksumName}";
-        var releaseJson = ReleaseJson($"v{version}",
+        var releaseJson = ReleaseJsonWithNotes($"v{version}", "Release notes line 1\nline 2",
             Asset(installerName, installerUrl, installerBytes.Length, "sha256:" + installerHash),
             Asset(checksumName, checksumUrl, 100));
 
@@ -97,6 +97,8 @@ internal static class UpdateTests
                 "Available update metadata did not match the release assets.");
             Check(update.ReleasePageUrl.Contains("github.com/Code2731/FindHistory", StringComparison.Ordinal),
                 "Release page URL was not parsed.");
+            Check(update.ReleaseNotes == "Release notes line 1\nline 2",
+                "Release notes were not parsed.");
 
             var oldInstaller = Path.Combine(updateRoot, "FindHistory-Setup-v1.0.0-win-x64.exe");
             Directory.CreateDirectory(updateRoot);
@@ -424,7 +426,7 @@ internal static class UpdateTests
         var checksumName = $"FindHistory-Setup-v{version}-win-x64.sha256";
         var installerUrl = $"https://github.com/Code2731/FindHistory/releases/download/v{version}/{installerName}";
         var checksumUrl = $"https://github.com/Code2731/FindHistory/releases/download/v{version}/{checksumName}";
-        var releaseJson = ReleaseJson($"v{version}",
+        var releaseJson = ReleaseJsonWithNotes($"v{version}", "Important update notes.",
             Asset(installerName, installerUrl, installerBytes.Length, "sha256:" + installerHash),
             Asset(checksumName, checksumUrl, 100));
         var checksumText = $"{installerHash}  {installerName}\n";
@@ -484,6 +486,7 @@ internal static class UpdateTests
         Check(vm.IsUpdateAvailable && IsUpdateDownloadEnabled(vm) && vm.CanDownloadUpdate &&
               !vm.IsUpdateReady && vm.IsUpdateCheckEnabled &&
               vm.AvailableUpdateVersion == version &&
+              vm.HasUpdateReleaseNotes && vm.UpdateReleaseNotes == "Important update notes." &&
               vm.UpdateStatusText == $"새 버전 v{version}을(를) 사용할 수 있습니다.",
             "Update available UI state is incorrect.");
 
@@ -554,7 +557,8 @@ internal static class UpdateTests
         apiStatus = HttpStatusCode.InternalServerError;
         Check(!await vm.CheckForUpdatesAsync(), "Failed update check reported success.");
         Check(!vm.IsUpdateAvailable && !IsUpdateDownloadEnabled(vm) && vm.IsUpdateCheckEnabled &&
-              !vm.CanDownloadUpdate &&
+              !vm.CanDownloadUpdate && !vm.HasUpdateReleaseNotes &&
+              vm.UpdateReleaseNotes.Length == 0 &&
               vm.UpdateStatusText.StartsWith("업데이트 확인 실패:", StringComparison.Ordinal) &&
               vm.UpdateStatusText.Contains("HTTP 500", StringComparison.Ordinal),
             "Failed update check UI state is incorrect.");
@@ -583,12 +587,25 @@ internal static class UpdateTests
             signatureVerifier ?? new FakeSignatureVerifier());
 
     private static string ReleaseJson(string tag, params Dictionary<string, object?>[] assets) =>
-        JsonSerializer.Serialize(new Dictionary<string, object?>
+        ReleaseJsonWithNotes(tag, null, assets);
+
+    private static string ReleaseJsonWithNotes(
+        string tag,
+        string? body,
+        params Dictionary<string, object?>[] assets)
+    {
+        var payload = new Dictionary<string, object?>
         {
             ["tag_name"] = tag,
             ["html_url"] = $"https://github.com/Code2731/FindHistory/releases/tag/{tag}",
             ["assets"] = assets
-        });
+        };
+        if (body is not null)
+        {
+            payload["body"] = body;
+        }
+        return JsonSerializer.Serialize(payload);
+    }
 
     private static Dictionary<string, object?> Asset(
         string name,

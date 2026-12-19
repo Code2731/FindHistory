@@ -1073,6 +1073,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsUpdateDownloading => _updateState == UpdateState.Downloading;
     public int UpdateDownloadPercent => _updateDownloadPercent;
     public string? DownloadedUpdatePath => _downloadedUpdatePath;
+    public string UpdateReleaseNotes =>
+        _updateResult is { IsUpdateAvailable: true } update
+            ? update.ReleaseNotes ?? string.Empty
+            : string.Empty;
+    public bool HasUpdateReleaseNotes => UpdateReleaseNotes.Length > 0;
     public string? AvailableUpdateVersion =>
         _updateResult?.IsUpdateAvailable == true ? _updateResult.LatestVersion : null;
     public string UpdateCurrentVersionText => LocalizationManager.Instance.Format(
@@ -1154,6 +1159,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsUpdateDownloading));
         OnPropertyChanged(nameof(UpdateDownloadPercent));
         OnPropertyChanged(nameof(DownloadedUpdatePath));
+        OnPropertyChanged(nameof(UpdateReleaseNotes));
+        OnPropertyChanged(nameof(HasUpdateReleaseNotes));
         OnPropertyChanged(nameof(AvailableUpdateVersion));
         OnPropertyChanged(nameof(UpdateStatusText));
     }

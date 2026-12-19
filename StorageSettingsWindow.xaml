@@ -320,6 +320,24 @@
                 <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource SecondaryText}"
                            AutomationProperties.LiveSetting="Polite"
                            FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <TextBox Text="{Binding UpdateReleaseNotes, Mode=OneWay}" IsReadOnly="True"
+                         TextWrapping="Wrap" MaxHeight="140" VerticalScrollBarVisibility="Auto"
+                         Margin="0,8,0,0" Padding="8" FontSize="11"
+                         Background="{DynamicResource PageBrush}"
+                         BorderBrush="{DynamicResource BorderBrush}"
+                         Foreground="{DynamicResource TextBrush}"
+                         AutomationProperties.Name="{loc:Translate '릴리스 노트'}">
+                    <TextBox.Style>
+                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasUpdateReleaseNotes}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBox.Style>
+                </TextBox>
                 <ProgressBar Height="6" Margin="0,8,0,0" Minimum="0" Maximum="100"
                              Value="{Binding UpdateDownloadPercent, Mode=OneWay}"
                              Foreground="{DynamicResource AccentBrush}"

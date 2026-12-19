@@ -16,7 +16,8 @@ public sealed record UpdateCheckResult(
     Uri? ChecksumUri,
     string? InstallerFileName,
     long InstallerSize,
-    string? InstallerDigest);
+    string? InstallerDigest,
+    string? ReleaseNotes = null);
 
 public sealed record DownloadedUpdate(
     string Version,

@@ -17,6 +17,7 @@ public sealed class UpdateService : IDisposable
     public const long MaximumInstallerBytes = 300L * 1024 * 1024;
     private const int MaximumReleaseResponseBytes = 2 * 1024 * 1024;
     private const int MaximumChecksumBytes = 4096;
+    private const int MaximumReleaseNotesLength = 4000;
 
     private readonly HttpClient _httpClient;
     private readonly Uri _releaseApiUri;
@@ -120,6 +121,13 @@ public sealed class UpdateService : IDisposable
                                  IsAllowedHttpsUri(htmlUrl)
                 ? htmlUrl
                 : ReleasesPageUrl;
+            var releaseNotes = TryGetString(root, "body", out var body)
+                ? body.Trim()
+                : string.Empty;
+            if (releaseNotes.Length > MaximumReleaseNotesLength)
+            {
+                releaseNotes = releaseNotes[..MaximumReleaseNotesLength] + "…";
+            }
             if (latestVersion.CompareTo(_currentVersion) <= 0)
             {
                 return new UpdateCheckResult(false, CurrentVersion, latestVersion.Normalized,
@@ -166,7 +174,7 @@ public sealed class UpdateService : IDisposable
             _ = ParseAssetSize(checksumAsset.Value, MaximumChecksumBytes);
             var digest = ParseDigest(installerAsset.Value);
             return new UpdateCheckResult(true, CurrentVersion, latestVersion.Normalized, releasePageUrl,
-                installerUri, checksumUri, expectedInstaller, installerSize, digest);
+                installerUri, checksumUri, expectedInstaller, installerSize, digest, releaseNotes);
         }
     }
 

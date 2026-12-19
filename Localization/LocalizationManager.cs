@@ -419,6 +419,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["지우기"] = "Clear",
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["저장 검색 목록"] = "Saved searches",
+            ["릴리스 노트"] = "Release notes",
             ["진단 보고서"] = "Diagnostics report",
             ["프로젝트 목록"] = "Project list",
             ["경로 가리기"] = "Hide paths",
