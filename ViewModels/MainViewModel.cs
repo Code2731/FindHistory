@@ -1091,14 +1091,39 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public bool ImportSettings(string sourcePath)
+    public async Task<bool> ImportSettingsAsync(string sourcePath)
     {
         try
         {
             _settings.ImportSettings(sourcePath);
-            _log.Information("Settings imported; restart required.");
-            StatusText = LocalizationManager.Instance.Translate(
-                "설정을 가져왔습니다. 적용하려면 FindHistory를 다시 시작하세요.");
+            LocalizationManager.Instance.SetLanguage(_settings.Language);
+            ThemeManager.Apply(_settings.Theme);
+            SavedSearches = _settings.SavedSearches.ToArray();
+            SelectedSavedSearch = null;
+            AutoRetentionDayOptions = BuildAutoRetentionDayOptions(_settings.AutoRetentionDays);
+            AutoRetentionItemOptions = BuildAutoRetentionItemOptions(_settings.AutoRetentionMaxItems);
+            _applicationOptionsDirty = true;
+            await _monitor.RefreshConfigurationAsync();
+            UpdateMonitorStatus();
+            RebuildResultsView();
+            OnPropertyChanged(nameof(SelectedLanguage));
+            OnPropertyChanged(nameof(SelectedTheme));
+            OnPropertyChanged(nameof(Projects));
+            OnPropertyChanged(nameof(ProjectGroupingEnabled));
+            OnPropertyChanged(nameof(FolderGroupingEnabled));
+            OnPropertyChanged(nameof(ApplicationGroupingEnabled));
+            OnPropertyChanged(nameof(AutoBackupEnabled));
+            OnPropertyChanged(nameof(AutoBackupRetention));
+            OnPropertyChanged(nameof(AutoRetentionEnabled));
+            OnPropertyChanged(nameof(AutoRetentionDays));
+            OnPropertyChanged(nameof(AutoRetentionMaxItems));
+            OnPropertyChanged(nameof(IsRecordingPaused));
+            OnPropertyChanged(nameof(RecordingToggleText));
+            OnPropertyChanged(nameof(ExcludedFolders));
+            OnPropertyChanged(nameof(SearchSuggestions));
+            OnPropertyChanged(nameof(UpdateCurrentVersionText));
+            _log.Information("Settings imported and applied.");
+            StatusText = LocalizationManager.Instance.Translate("설정을 가져와 적용했습니다.");
             return true;
         }
         catch (Exception ex)

@@ -480,7 +480,7 @@ public partial class StorageSettingsWindow : Window
         }
     }
 
-    private void OnImportSettingsClick(object sender, RoutedEventArgs e)
+    private async void OnImportSettingsClick(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
@@ -494,22 +494,30 @@ public partial class StorageSettingsWindow : Window
             return;
         }
         var confirmed = System.Windows.MessageBox.Show(this,
-            T("설정을 가져오면 저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어 설정이 바뀝니다. 현재 DB 경로는 유지됩니다. 적용하려면 FindHistory를 다시 시작해야 합니다.\n\n계속할까요?"),
+            T("설정을 가져오면 저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어 설정이 바뀝니다. 현재 DB 경로는 유지됩니다.\n\n계속할까요?"),
             T("설정 가져오기"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         if (confirmed != MessageBoxResult.Yes)
         {
             return;
         }
-        if (_viewModel.ImportSettings(dialog.FileName))
+        IsEnabled = false;
+        try
         {
-            System.Windows.MessageBox.Show(this,
-                T("설정을 가져왔습니다. 적용하려면 FindHistory를 다시 시작하세요."),
-                T("설정 가져오기 완료"), MessageBoxButton.OK, MessageBoxImage.Information);
+            if (await _viewModel.ImportSettingsAsync(dialog.FileName))
+            {
+                System.Windows.MessageBox.Show(this,
+                    T("설정을 가져와 적용했습니다."),
+                    T("설정 가져오기 완료"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                System.Windows.MessageBox.Show(this, _viewModel.StatusText, T("설정 가져오기"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
-        else
+        finally
         {
-            System.Windows.MessageBox.Show(this, _viewModel.StatusText, T("설정 가져오기"),
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            IsEnabled = true;
         }
     }
 

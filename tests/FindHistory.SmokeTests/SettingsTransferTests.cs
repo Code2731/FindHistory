@@ -1,10 +1,12 @@
 using System.Text.Json;
+using FindHistory.Localization;
 using FindHistory.Models;
 using FindHistory.Services;
+using FindHistory.ViewModels;
 
 internal static class SettingsTransferTests
 {
-    public static Task RunAsync(string testRoot)
+    public static async Task RunAsync(string testRoot)
     {
         var root = Path.Combine(testRoot, "settings-transfer");
         Directory.CreateDirectory(root);
@@ -53,6 +55,48 @@ internal static class SettingsTransferTests
                 "Imported settings were not applied, persisted, or preserved the target database path.");
         }
 
+        var previousLanguage = LocalizationManager.Instance.Language;
+        var previousTheme = ThemeManager.CurrentTheme;
+        try
+        {
+            var vmRoot = Path.Combine(root, "vm");
+            var vmSettings = new AppSettingsService(Path.Combine(vmRoot, "settings.json"));
+            var vmDatabasePath = Path.Combine(vmRoot, "history.db");
+            var vmRecent = Path.Combine(vmRoot, "recent");
+            Directory.CreateDirectory(vmRecent);
+            await using var database = new RecentDatabase(vmDatabasePath);
+            await database.InitializeAsync();
+            var vmLog = new AppLogService(Path.Combine(vmRoot, "logs"));
+            await using var monitor = new RecentItemsMonitor(database, new ShortcutResolver(), vmRecent, vmLog, vmSettings);
+            using var vm = new MainViewModel(database, monitor, new AutoStartService(), vmSettings, vmLog);
+            await vm.InitializeAsync();
+            Check(vm.SelectedLanguage == "ko" && vm.SelectedTheme == "dark" &&
+                  !vm.IsRecordingPaused && vm.SavedSearches.Count == 0,
+                "Target screen model did not start with its initial settings.");
+            Check(await vm.ImportSettingsAsync(exportPath),
+                "Settings import command failed.");
+            Check(vm.SelectedLanguage == "en" && vm.SelectedTheme == "light" &&
+                  LocalizationManager.Instance.Language == "en" &&
+                  ThemeManager.CurrentTheme == "light" &&
+                  vm.SavedSearches.Count == 1 && vm.SavedSearches[0].Name == "Monthly PDFs" &&
+                  vm.Projects.Count == 1 && vm.Projects[0].Name == "Sample Project" &&
+                  vm.ProjectGroupingEnabled && !vm.FolderGroupingEnabled &&
+                  !vm.ApplicationGroupingEnabled &&
+                  vm.AutoBackupEnabled && vm.AutoBackupRetention == 5 &&
+                  vm.AutoRetentionEnabled && vm.AutoRetentionDays == 30 &&
+                  vm.AutoRetentionMaxItems == 100 &&
+                  vm.IsRecordingPaused && monitor.IsRecordingPaused &&
+                  vm.SearchSuggestions.SequenceEqual(["monthly report"]) &&
+                  database.DatabasePath == vmDatabasePath &&
+                  vm.StatusText == "Settings imported and applied.",
+                "Imported settings were not applied live to the screen model or monitor.");
+        }
+        finally
+        {
+            LocalizationManager.Instance.SetLanguage(previousLanguage);
+            ThemeManager.Apply(previousTheme);
+        }
+
         var invalidPath = Path.Combine(root, "invalid-settings.json");
         File.WriteAllText(invalidPath, "{ not valid json");
         var invalid = false;
@@ -76,7 +120,6 @@ internal static class SettingsTransferTests
             missing = true;
         }
         Check(missing, "Missing settings file was not rejected.");
-        return Task.CompletedTask;
     }
 
     private static void Check(bool condition, string message)
