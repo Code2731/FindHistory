@@ -22,7 +22,9 @@ public partial class App : System.Windows.Application
     private Forms.ToolStripMenuItem? _trayOpenItem;
     private Forms.ToolStripMenuItem? _trayExitItem;
     private System.Drawing.Icon? _trayApplicationIcon;
+    private const string ActivationEventName = "FindHistory.ActivateInstance";
     private Mutex? _singleInstanceMutex;
+    private SingleInstanceActivation? _instanceActivation;
     private bool _isExiting;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -52,6 +54,10 @@ public partial class App : System.Windows.Application
             _log.Information("A second application instance was rejected.");
             _singleInstanceMutex.Dispose();
             _singleInstanceMutex = null;
+            if (!isScreenshotRun)
+            {
+                SingleInstanceActivation.Signal(ActivationEventName);
+            }
             await ExitApplicationAsync();
             return;
         }
@@ -81,6 +87,11 @@ public partial class App : System.Windows.Application
             _viewModel.PropertyChanged += OnRecordingPropertyChanged;
             _window = new MainWindow(_viewModel);
             _window.Closing += OnWindowClosing;
+            if (!isScreenshotRun)
+            {
+                _instanceActivation = new SingleInstanceActivation(ActivationEventName,
+                    () => Dispatcher.BeginInvoke(new Action(ShowWindow)));
+            }
 
             CreateTrayIcon();
             var settingsScreenshotIndex = screenshotsEnabled
@@ -418,6 +429,8 @@ public partial class App : System.Windows.Application
         }
         finally
         {
+            _instanceActivation?.Dispose();
+            _instanceActivation = null;
             if (_existenceMonitor is not null)
             {
                 _existenceMonitor.HistoryChanged -= OnExistenceChanged;
