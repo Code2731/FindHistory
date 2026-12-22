@@ -21,6 +21,7 @@ public partial class App : System.Windows.Application
     private MainWindow? _window;
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _trayOpenItem;
+    private Forms.ToolStripMenuItem? _trayPauseItem;
     private Forms.ToolStripMenuItem? _trayExitItem;
     private System.Drawing.Icon? _trayApplicationIcon;
     private const string ActivationEventName = "FindHistory.ActivateInstance";
@@ -318,6 +319,15 @@ public partial class App : System.Windows.Application
         _trayOpenItem = new Forms.ToolStripMenuItem();
         _trayOpenItem.Click += (_, _) => ShowWindow();
         menu.Items.Add(_trayOpenItem);
+        _trayPauseItem = new Forms.ToolStripMenuItem();
+        _trayPauseItem.Click += (_, _) =>
+        {
+            if (_viewModel?.ToggleRecordingCommand.CanExecute(null) == true)
+            {
+                _viewModel.ToggleRecordingCommand.Execute(null);
+            }
+        };
+        menu.Items.Add(_trayPauseItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         _trayExitItem = new Forms.ToolStripMenuItem();
         _trayExitItem.Click += (_, _) => _ = ExitApplicationAsync();
@@ -335,6 +345,13 @@ public partial class App : System.Windows.Application
             ContextMenuStrip = menu
         };
         _trayIcon.DoubleClick += (_, _) => ShowWindow();
+        _trayIcon.MouseClick += (_, args) =>
+        {
+            if (args.Button == Forms.MouseButtons.Left)
+            {
+                ShowWindow();
+            }
+        };
     }
 
     private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -353,6 +370,8 @@ public partial class App : System.Windows.Application
     private void UpdateTrayLanguage()
     {
         _trayOpenItem?.Text = LocalizationManager.Instance.Translate("FindHistory 열기");
+        _trayPauseItem?.Text = LocalizationManager.Instance.Translate(
+            _viewModel?.IsRecordingPaused == true ? "기록 다시 시작" : "기록 일시정지");
         _trayExitItem?.Text = LocalizationManager.Instance.Translate("종료");
         if (_trayIcon is not null)
         {
