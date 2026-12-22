@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using FindHistory.Localization;
@@ -34,11 +35,13 @@ internal sealed class SaveSearchDialog : Window
             FontSize = 15,
             VerticalContentAlignment = VerticalAlignment.Center
         };
+        AutomationProperties.SetName(_nameBox, LocalizationManager.Instance.Translate("검색 이름"));
         _validationMessage = new TextBlock
         {
             Margin = new Thickness(0, 2, 0, 10),
             MinHeight = 18
         };
+        AutomationProperties.SetLiveSetting(_validationMessage, AutomationLiveSetting.Polite);
         _validationMessage.SetResourceReference(TextBlock.ForegroundProperty, "DangerTextBrush");
         var description = new TextBlock
         {

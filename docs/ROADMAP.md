@@ -626,6 +626,7 @@ Jump List 파일 이름의 AppID를 앱 이름으로 해석해 항목에 함께 
 ### 접근성 입력·상태 알림 보강 — 2026-12-20
 
 - [x] 진단·항목 상세 보고서 `TextBox`, 프로젝트 목록·입력, 자동 백업·자동 보존 선택, 저장 검색 목록, 제외 폴더 목록, 업데이트 진행 막대에 `AutomationProperties.Name` 추가
+- [x] 코드 생성 `SaveSearchDialog` 검색 이름 입력 `AutomationProperties.Name`·검증 메시지 `Polite` 라이브 설정 추가
 - [x] 검색 상태·요약·감시 상태·업데이트 상태·복구 상태 텍스트에 `AutomationProperties.LiveSetting="Polite"` 적용
 - [x] 한국어·영어 접근성 이름 번역 키 추가
 - [x] `AccessibilityTests` — 모든 XAML 입력·목록·데이터그리드·진행 막대 컨트롤의 접근성 이름 존재, 상태 바인딩 텍스트의 Polite 라이브 설정 정적 감사

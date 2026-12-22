@@ -419,6 +419,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["지우기"] = "Clear",
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["저장 검색 목록"] = "Saved searches",
+            ["검색 이름"] = "Search name",
             ["릴리스 노트"] = "Release notes",
             ["설정 파일을 찾을 수 없습니다."] = "The settings file was not found.",
             ["설정을 가져와 적용했습니다."] = "Settings imported and applied.",
