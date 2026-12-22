@@ -4,6 +4,7 @@ using System.Windows.Media.Imaging;
 using Forms = System.Windows.Forms;
 using FindHistory.Services;
 using FindHistory.Localization;
+using FindHistory.Models;
 using FindHistory.ViewModels;
 
 namespace FindHistory;
@@ -25,6 +26,7 @@ public partial class App : System.Windows.Application
     private const string ActivationEventName = "FindHistory.ActivateInstance";
     private Mutex? _singleInstanceMutex;
     private SingleInstanceActivation? _instanceActivation;
+    private bool _isScreenshotRun;
     private bool _isExiting;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -35,7 +37,7 @@ public partial class App : System.Windows.Application
 
         var screenshotsEnabled =
             Environment.GetEnvironmentVariable("FINDHISTORY_ENABLE_SCREENSHOTS") == "1";
-        var isScreenshotRun = screenshotsEnabled &&
+        var isScreenshotRun = _isScreenshotRun = screenshotsEnabled &&
                               (HasOutputArgument(e.Args, "--screenshot") ||
                                HasOutputArgument(e.Args, "--screenshot-settings") ||
                                HasOutputArgument(e.Args, "--screenshot-projects") ||
@@ -89,6 +91,7 @@ public partial class App : System.Windows.Application
             _window.Closing += OnWindowClosing;
             if (!isScreenshotRun)
             {
+                WindowPlacementHelper.Apply(_window, _viewModel.GetWindowPlacement());
                 _instanceActivation = new SingleInstanceActivation(ActivationEventName,
                     () => Dispatcher.BeginInvoke(new Action(ShowWindow)));
             }
@@ -399,8 +402,25 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (!_isScreenshotRun)
+        {
+            SaveWindowPlacement();
+        }
         e.Cancel = true;
         _window?.Hide();
+    }
+
+    private void SaveWindowPlacement()
+    {
+        if (_window is null || _viewModel is null)
+        {
+            return;
+        }
+        var placement = WindowPlacementHelper.Capture(_window);
+        if (placement is not null)
+        {
+            _viewModel.SaveWindowPlacement(placement);
+        }
     }
 
     private async Task ExitApplicationAsync()
@@ -411,6 +431,10 @@ public partial class App : System.Windows.Application
         }
 
         _isExiting = true;
+        if (!_isScreenshotRun)
+        {
+            SaveWindowPlacement();
+        }
         _log.Information("FindHistory shutdown requested.");
         try
         {

@@ -1072,6 +1072,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsUpdateReady => _updateState == UpdateState.Ready;
     public bool IsUpdateDownloading => _updateState == UpdateState.Downloading;
     public int UpdateDownloadPercent => _updateDownloadPercent;
+    public WindowPlacement? GetWindowPlacement() => _settings.GetWindowPlacement();
+
+    public void SaveWindowPlacement(WindowPlacement placement)
+    {
+        try
+        {
+            _settings.SetWindowPlacement(placement);
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Saving window placement failed: {ex.GetType().Name}.");
+        }
+    }
+
     public bool ExportSettings(string destinationPath)
     {
         try

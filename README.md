@@ -65,6 +65,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택
 - 창을 닫은 뒤에도 시스템 트레이에서 백그라운드 기록
 - 실행 중 앱을 다시 실행하면 새 인스턴스를 띄우지 않고 기존 창을 복원·활성화
+- 메인 창 위치·크기·최대화 상태를 기억하고 재시작 시 현재 모니터 영역 안으로 보정해 복원
 - 선택적인 Windows 로그인 시 자동 실행
 - 감시 상태·DB 통계·수집원별 통계·애플리케이션별 통계·마지막 오류를 확인하는 진단 창(기본 켜짐인 경로 가리기 포함)과 DB 무결성 검사·검색 인덱스 재구축 로컬 복구 도구
 - 14일 보관·파일 크기 회전을 적용하고 로컬 경로·HTTP(S) URL을 가리는 로컬 진단 로그
@@ -454,6 +455,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Exports the complete history and per-open events to CSV or JSON
 - Keeps recording in the system tray after the window is closed
 - Re-launching while FindHistory is running restores and activates the existing window instead of starting a second instance
+- Remembers the main window position, size, and maximized state, clamped to the current monitor area on restart
 - Optional background startup at Windows sign-in
 - Diagnostics window for watcher health, database statistics, collection-source statistics, application statistics, and the latest error (with path hiding enabled by default), plus local database integrity check and search index rebuild recovery tools
 - Local diagnostic logs with 14-day retention, size-based rotation, and redaction of local paths and HTTP(S) URLs

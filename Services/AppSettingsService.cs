@@ -264,6 +264,49 @@ public sealed class AppSettingsService
 
     public IReadOnlyList<string> RecentSearches => _settings.RecentSearches.ToArray();
 
+    public WindowPlacement? GetWindowPlacement()
+    {
+        var settings = _settings;
+        if (settings.WindowLeft is not { } left ||
+            settings.WindowTop is not { } top ||
+            settings.WindowWidth is not { } width ||
+            settings.WindowHeight is not { } height ||
+            !double.IsFinite(left) || !double.IsFinite(top) ||
+            !double.IsFinite(width) || !double.IsFinite(height) ||
+            width <= 0 || height <= 0)
+        {
+            return null;
+        }
+        return new WindowPlacement(left, top, width, height, settings.WindowMaximized);
+    }
+
+    public void SetWindowPlacement(WindowPlacement placement)
+    {
+        if (!double.IsFinite(placement.Left) || !double.IsFinite(placement.Top) ||
+            !double.IsFinite(placement.Width) || !double.IsFinite(placement.Height) ||
+            placement.Width <= 0 || placement.Height <= 0)
+        {
+            return;
+        }
+        var settings = _settings;
+        if (settings.WindowLeft == placement.Left && settings.WindowTop == placement.Top &&
+            settings.WindowWidth == placement.Width && settings.WindowHeight == placement.Height &&
+            settings.WindowMaximized == placement.Maximized)
+        {
+            return;
+        }
+        var updatedSettings = settings with
+        {
+            WindowLeft = placement.Left,
+            WindowTop = placement.Top,
+            WindowWidth = placement.Width,
+            WindowHeight = placement.Height,
+            WindowMaximized = placement.Maximized
+        };
+        Save(updatedSettings);
+        _settings = updatedSettings;
+    }
+
     public bool AddRecentSearch(string? query)
     {
         var normalized = NormalizeRecentSearch(query);
@@ -462,5 +505,10 @@ public sealed class AppSettingsService
         public bool RecordingPaused { get; init; }
         public DateTimeOffset? RecordingResumeAfterUtc { get; init; }
         public string[] ExcludedFolders { get; init; } = [];
+        public double? WindowLeft { get; init; }
+        public double? WindowTop { get; init; }
+        public double? WindowWidth { get; init; }
+        public double? WindowHeight { get; init; }
+        public bool WindowMaximized { get; init; }
     }
 }

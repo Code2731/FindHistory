@@ -23,6 +23,7 @@ internal static class SettingsTransferTests
         source.SaveProject(new ProjectDefinition(Guid.NewGuid(), "Sample Project", root));
         source.AddRecentSearch("monthly report");
         source.SetProjectGrouping(true);
+        source.SetWindowPlacement(new WindowPlacement(120, 80, 1100, 700, true));
 
         var exportPath = Path.Combine(root, "exported.fhsettings");
         source.ExportSettings(exportPath);
@@ -51,7 +52,9 @@ internal static class SettingsTransferTests
                   service.SavedSearches[0].Name == "Monthly PDFs" &&
                   service.Projects.Count == 1 &&
                   service.Projects[0].Name == "Sample Project" &&
-                  service.RecentSearches.SequenceEqual(["monthly report"]),
+                  service.RecentSearches.SequenceEqual(["monthly report"]) &&
+                  service.GetWindowPlacement() ==
+                  new WindowPlacement(120, 80, 1100, 700, true),
                 "Imported settings were not applied, persisted, or preserved the target database path.");
         }
 
