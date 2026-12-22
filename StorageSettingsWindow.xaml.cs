@@ -452,6 +452,30 @@ public partial class StorageSettingsWindow : Window
 
     private void OnCancelUpdateClick(object sender, RoutedEventArgs e) => _viewModel.CancelUpdateDownload();
 
+    private void OnOpenReleasePageClick(object sender, RoutedEventArgs e)
+    {
+        var url = _viewModel.UpdateReleasePageUrl;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(
+                LocalizationManager.Instance.Format(
+                    "릴리스 페이지를 열지 못했습니다: {0}",
+                    "Could not open the release page: {0}", ex.Message),
+                T("릴리스 페이지 열기"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void OnExportSettingsClick(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog

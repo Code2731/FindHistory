@@ -486,6 +486,7 @@ internal static class UpdateTests
         Check(vm.IsUpdateAvailable && IsUpdateDownloadEnabled(vm) && vm.CanDownloadUpdate &&
               !vm.IsUpdateReady && vm.IsUpdateCheckEnabled &&
               vm.AvailableUpdateVersion == version &&
+              vm.UpdateReleasePageUrl == $"https://github.com/Code2731/FindHistory/releases/tag/v{version}" &&
               vm.HasUpdateReleaseNotes && vm.UpdateReleaseNotes == "Important update notes." &&
               vm.UpdateStatusText == $"새 버전 v{version}을(를) 사용할 수 있습니다.",
             "Update available UI state is incorrect.");
@@ -558,7 +559,7 @@ internal static class UpdateTests
         Check(!await vm.CheckForUpdatesAsync(), "Failed update check reported success.");
         Check(!vm.IsUpdateAvailable && !IsUpdateDownloadEnabled(vm) && vm.IsUpdateCheckEnabled &&
               !vm.CanDownloadUpdate && !vm.HasUpdateReleaseNotes &&
-              vm.UpdateReleaseNotes.Length == 0 &&
+              vm.UpdateReleaseNotes.Length == 0 && vm.UpdateReleasePageUrl is null &&
               vm.UpdateStatusText.StartsWith("업데이트 확인 실패:", StringComparison.Ordinal) &&
               vm.UpdateStatusText.Contains("HTTP 500", StringComparison.Ordinal),
             "Failed update check UI state is incorrect.");

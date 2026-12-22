@@ -1157,6 +1157,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool HasUpdateReleaseNotes => UpdateReleaseNotes.Length > 0;
     public string? AvailableUpdateVersion =>
         _updateResult?.IsUpdateAvailable == true ? _updateResult.LatestVersion : null;
+    public string? UpdateReleasePageUrl =>
+        _updateResult?.IsUpdateAvailable == true ? _updateResult.ReleasePageUrl : null;
     public string UpdateCurrentVersionText => LocalizationManager.Instance.Format(
         "현재 버전: {0}", "Current version: {0}", AppVersionText);
 
@@ -1239,6 +1241,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(UpdateReleaseNotes));
         OnPropertyChanged(nameof(HasUpdateReleaseNotes));
         OnPropertyChanged(nameof(AvailableUpdateVersion));
+        OnPropertyChanged(nameof(UpdateReleasePageUrl));
         OnPropertyChanged(nameof(UpdateStatusText));
     }
 
