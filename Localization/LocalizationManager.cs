@@ -425,6 +425,15 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["설정을 가져와 적용했습니다."] = "Settings imported and applied.",
             ["손상된 설정 파일을 백업하고 기본 설정으로 시작했습니다."] =
                 "The settings file was corrupted. A backup was kept and default settings were restored.",
+            ["손상된 설정 파일을 백업하지 못하고 기본 설정으로 시작했습니다."] =
+                "The settings file was corrupted. Default settings were restored, but no backup could be saved.",
+            ["이번 실행 설정 복구"] = "Settings recovery this session",
+            ["설정 백업 파일"] = "Settings backup file",
+            ["백업 위치 열기"] = "Open backup location",
+            ["보존된 설정 백업 파일을 찾을 수 없습니다."] =
+                "The preserved settings backup file was not found.",
+            ["보존된 설정 백업 파일 위치를 열었습니다."] =
+                "Opened the preserved settings backup location.",
             ["FindHistory 설정 내보내기"] = "Export FindHistory settings",
             ["FindHistory 설정 가져오기"] = "Import FindHistory settings",
             ["FindHistory 설정 (*.fhsettings)|*.fhsettings|JSON 파일 (*.json)|*.json"] =
@@ -488,6 +497,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["FindHistory를 시작하지 못했습니다.\n\n"] = "FindHistory could not start.\n\n",
             ["데이터 폴더를 열 수 없습니다: "] = "Could not open data folder: ",
             ["로그 폴더를 열 수 없습니다: "] = "Could not open log folder: ",
+            ["설정 백업 위치를 열 수 없습니다: "] = "Could not open the settings backup location: ",
             ["새로고침 실패: "] = "Refresh failed: ",
             ["검색 실패: "] = "Search failed: ",
             ["감시 오류: "] = "Monitoring error: ",

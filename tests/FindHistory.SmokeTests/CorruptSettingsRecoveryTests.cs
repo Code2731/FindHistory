@@ -79,7 +79,9 @@ internal static class CorruptSettingsRecoveryTests
             Directory.CreateDirectory(vmRoot);
             await File.WriteAllTextAsync(vmSettingsPath, "{");
             var vmSettings = new AppSettingsService(vmSettingsPath);
-            Check(vmSettings.RecoveredFromCorruptSettings,
+            var vmBackupPath = vmSettings.RecoveredSettingsBackupPath;
+            Check(vmSettings.RecoveredFromCorruptSettings &&
+                  !string.IsNullOrEmpty(vmBackupPath) && File.Exists(vmBackupPath),
                 "View model settings fixture was not marked recovered.");
             await using var database = new RecentDatabase(Path.Combine(vmRoot, "history.db"));
             await database.InitializeAsync();
@@ -93,10 +95,28 @@ internal static class CorruptSettingsRecoveryTests
             await vm.InitializeAsync();
             Check(vm.StatusText == "손상된 설정 파일을 백업하고 기본 설정으로 시작했습니다.",
                 "Recovered settings status was not shown after startup.");
+            Check(vm.RecoveredFromCorruptSettings && vm.HasRecoveredSettingsBackup &&
+                  vm.RecoveredSettingsNoticeText ==
+                  "손상된 설정 파일을 백업하고 기본 설정으로 시작했습니다.",
+                "Data storage recovery notice was not available.");
+            var maskedDiagnostics = await vm.BuildDiagnosticsReportAsync(maskSensitivePaths: true);
+            Check(maskedDiagnostics.Contains("이번 실행 설정 복구: 발생") &&
+                  maskedDiagnostics.Contains("설정 백업 파일: <path>") &&
+                  !maskedDiagnostics.Contains(vmRoot, StringComparison.OrdinalIgnoreCase),
+                "Diagnostics report did not include the masked settings backup path.");
+            var fullDiagnostics = await vm.BuildDiagnosticsReportAsync(maskSensitivePaths: false);
+            Check(fullDiagnostics.Contains($"설정 백업 파일: {vmBackupPath}"),
+                "Diagnostics report omitted the settings backup path when masking was off.");
             LocalizationManager.Instance.SetLanguage("en");
             Check(vm.StatusText ==
+                  "The settings file was corrupted. A backup was kept and default settings were restored." &&
+                  vm.RecoveredSettingsNoticeText ==
                   "The settings file was corrupted. A backup was kept and default settings were restored.",
-                "Recovered settings status was not localized.");
+                "Recovered settings notices were not localized.");
+            var englishDiagnostics = await vm.BuildDiagnosticsReportAsync(maskSensitivePaths: true);
+            Check(englishDiagnostics.Contains("Settings recovery this session: Occurred") &&
+                  englishDiagnostics.Contains("Settings backup file: <path>"),
+                "Localized diagnostics report did not include settings recovery details.");
         }
         finally
         {

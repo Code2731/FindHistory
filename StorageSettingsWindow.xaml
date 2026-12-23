@@ -37,6 +37,43 @@
             <TextBlock Text="{loc:Translate '데이터 저장소'}" FontSize="23" FontWeight="SemiBold" />
             <TextBlock Text="{loc:Translate '기록을 보관할 위치를 바꾸거나 이전 DB를 다시 연결합니다.'}"
                        Style="{StaticResource SecondaryText}" FontSize="13" Margin="0,5,0,0" />
+            <Border Margin="0,12,0,0" Background="{DynamicResource InfoSurfaceBrush}"
+                    BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1"
+                    CornerRadius="8" Padding="12,10">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding RecoveredFromCorruptSettings}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding RecoveredSettingsNoticeText}"
+                               Foreground="{DynamicResource InfoTextBrush}" FontSize="11"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="{loc:Translate '백업 위치 열기'}"
+                            Click="OnOpenRecoveredSettingsBackupClick" Margin="12,0,0,0"
+                            VerticalAlignment="Center">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasRecoveredSettingsBackup}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+            </Border>
         </StackPanel>
 
         <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}"

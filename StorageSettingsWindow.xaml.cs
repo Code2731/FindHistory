@@ -266,6 +266,9 @@ public partial class StorageSettingsWindow : Window
 
     private void OnOpenFolderClick(object sender, RoutedEventArgs e) => _viewModel.OpenDatabaseFolder();
 
+    private void OnOpenRecoveredSettingsBackupClick(object sender, RoutedEventArgs e) =>
+        _viewModel.RevealRecoveredSettingsBackup();
+
     private async void OnAddExcludedFolderClick(object sender, RoutedEventArgs e)
     {
         using var dialog = new Forms.FolderBrowserDialog

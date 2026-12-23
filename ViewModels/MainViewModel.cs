@@ -855,6 +855,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RecordingToggleText));
         OnPropertyChanged(nameof(StorageStatisticsText));
         OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
+        OnPropertyChanged(nameof(RecoveredSettingsNoticeText));
         OnPropertyChanged(nameof(UpdateCurrentVersionText));
         OnPropertyChanged(nameof(UpdateStatusText));
         OnPropertyChanged(nameof(PageText));
@@ -1062,6 +1063,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string DatabaseEncryptionStatusText => LocalizationManager.Instance.Translate(
         IsDatabaseEncrypted ? "암호화됨 (SQLCipher · DPAPI 키)" : "암호화되지 않음");
+    public bool RecoveredFromCorruptSettings => _settings.RecoveredFromCorruptSettings;
+    public bool HasRecoveredSettingsBackup =>
+        _settings.RecoveredSettingsBackupPath is { } path && File.Exists(path);
+    public string RecoveredSettingsNoticeText => !RecoveredFromCorruptSettings
+        ? string.Empty
+        : LocalizationManager.Instance.Translate(HasRecoveredSettingsBackup
+            ? "손상된 설정 파일을 백업하고 기본 설정으로 시작했습니다."
+            : "손상된 설정 파일을 백업하지 못하고 기본 설정으로 시작했습니다.");
 
     public bool IsUpdateBusy => _isUpdateBusy;
     public bool IsUpdateCheckEnabled => !_isUpdateBusy;
@@ -2243,6 +2252,35 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void RevealRecoveredSettingsBackup()
+    {
+        var backupPath = _settings.RecoveredSettingsBackupPath;
+        if (string.IsNullOrWhiteSpace(backupPath) || !File.Exists(backupPath))
+        {
+            StatusText = LocalizationManager.Instance.Translate(
+                "보존된 설정 백업 파일을 찾을 수 없습니다.");
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{backupPath}\"")
+            {
+                UseShellExecute = true
+            });
+            StatusText = LocalizationManager.Instance.Translate(
+                "보존된 설정 백업 파일 위치를 열었습니다.");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Opening the recovered settings backup location failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "설정 백업 위치를 열 수 없습니다: {0}",
+                "Could not open the settings backup location: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
+        }
+    }
+
     public async Task<string> BuildSelectedItemDetailsReportAsync(
         CancellationToken cancellationToken = default)
     {
@@ -2386,7 +2424,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         builder.AppendLine()
             .AppendLine(isEnglish ? "[Settings]" : "[설정]")
             .AppendLine($"{Label("로그인 시 자동 실행")}: {Label(AutoStartEnabled ? "사용" : "사용 안 함")}")
-            .AppendLine($"{Label("로그 폴더")}: {_log.LogDirectory}");
+            .AppendLine($"{Label("이번 실행 설정 복구")}: {(RecoveredFromCorruptSettings ? (isEnglish ? "Occurred" : "발생") : Label("없음"))}");
+        if (RecoveredFromCorruptSettings)
+        {
+            builder.AppendLine($"{Label("설정 백업 파일")}: {_settings.RecoveredSettingsBackupPath ?? Label("없음")}");
+        }
+        builder.AppendLine($"{Label("로그 폴더")}: {_log.LogDirectory}");
         var report = builder.ToString().TrimEnd();
         return maskSensitivePaths ? AppLogService.RedactSensitiveText(report) : report;
     }
