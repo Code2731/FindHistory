@@ -1865,9 +1865,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             UpdateMonitorStatus();
             await LoadAsync(CancellationToken.None);
             await LoadActivityAsync(CancellationToken.None);
-            StatusText = IsRecordingPaused
-                ? "기록을 일시정지했습니다. 재시작 후에도 유지됩니다."
-                : "최근 항목 폴더를 실시간으로 감시하고 있습니다.";
+            StatusText = _settings.RecoveredFromCorruptSettings
+                ? "손상된 설정 파일을 백업하고 기본 설정으로 시작했습니다."
+                : IsRecordingPaused
+                    ? "기록을 일시정지했습니다. 재시작 후에도 유지됩니다."
+                    : "최근 항목 폴더를 실시간으로 감시하고 있습니다.";
         }
         finally
         {

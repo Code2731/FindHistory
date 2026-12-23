@@ -423,6 +423,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["릴리스 노트"] = "Release notes",
             ["설정 파일을 찾을 수 없습니다."] = "The settings file was not found.",
             ["설정을 가져와 적용했습니다."] = "Settings imported and applied.",
+            ["손상된 설정 파일을 백업하고 기본 설정으로 시작했습니다."] =
+                "The settings file was corrupted. A backup was kept and default settings were restored.",
             ["FindHistory 설정 내보내기"] = "Export FindHistory settings",
             ["FindHistory 설정 가져오기"] = "Import FindHistory settings",
             ["FindHistory 설정 (*.fhsettings)|*.fhsettings|JSON 파일 (*.json)|*.json"] =

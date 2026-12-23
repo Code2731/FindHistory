@@ -73,6 +73,12 @@ public partial class App : System.Windows.Application
             var settings = new AppSettingsService(
                 screenshotSettingsIndex >= 0 && screenshotSettingsIndex + 1 < e.Args.Length
                     ? e.Args[screenshotSettingsIndex + 1] : null);
+            if (settings.RecoveredFromCorruptSettings)
+            {
+                _log.Warning(settings.RecoveredSettingsBackupPath is null
+                    ? "Settings file was invalid; started with default settings."
+                    : "Settings file was invalid; preserved a local backup and started with default settings.");
+            }
             LocalizationManager.Instance.SetLanguage(settings.Language);
             ThemeManager.Apply(settings.Theme);
             var databaseIndex = Array.FindIndex(e.Args,
