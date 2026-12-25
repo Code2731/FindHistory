@@ -2817,10 +2817,19 @@ try
     {
         await autoBackup.CheckAsync();
         Assert(!Directory.Exists(autoDirectory), "꺼진 자동 백업이 폴더를 생성했습니다.");
+        var disabledAutoStatus = autoBackup.GetStatus();
+        Assert(!disabledAutoStatus.Enabled && disabledAutoStatus.BackupCount == 0 &&
+               disabledAutoStatus.LastCheckSucceeded is null && disabledAutoStatus.LastBackupUtc is null,
+            "꺼진 자동 백업의 상태가 초기값과 다릅니다.");
         autoSettings.SetAutoBackup(true, 3);
         await Task.WhenAll(autoBackup.CheckAsync(), autoBackup.CheckAsync());
         var automaticFiles = Directory.GetFiles(autoDirectory, "*.fhbackup");
         Assert(automaticFiles.Length == 1, "동시 검사에서 하루에 여러 백업을 만들었습니다.");
+        var autoStatus = autoBackup.GetStatus();
+        Assert(autoStatus.Enabled && autoStatus.Retention == 3 && autoStatus.BackupCount == 1 &&
+               autoStatus.LastCheckSucceeded == true && autoStatus.LastFailureType is null &&
+               autoStatus.LastBackupUtc == backupNow && autoStatus.LastCheckUtc == backupNow,
+            "성공한 자동 백업 상태가 기록되지 않았습니다.");
         await using (var automaticDatabase = new RecentDatabase(automaticFiles[0]))
         {
             await automaticDatabase.InitializeAsync();
@@ -2848,6 +2857,8 @@ try
         await autoBackup.CheckAsync();
         Assert(Directory.GetFiles(autoDirectory, "FindHistory-auto-*.fhbackup").Length == 2,
             "오늘 백업 후 보관 개수 변경이 적용되지 않았습니다.");
+        Assert(autoBackup.GetStatus().BackupCount == 1,
+            "보관 개수 정리 후 관리 자동 백업 수가 갱신되지 않았습니다.");
         autoSettings.SetAutoBackup(false, 1);
         backupNow = backupNow.AddDays(1);
         await autoBackup.CheckAsync();
@@ -2899,6 +2910,12 @@ try
         await failureAutoDb.DisposeAsync();
         await AssertThrowsAsync(() => failureAutoBackup.CheckAsync(),
             "닫힌 DB의 자동 백업 실패를 감지하지 못했습니다.");
+        var failureAutoStatus = failureAutoBackup.GetStatus();
+        Assert(failureAutoStatus.Enabled && failureAutoStatus.BackupCount == 2 &&
+               failureAutoStatus.LastCheckSucceeded == false &&
+               !string.IsNullOrWhiteSpace(failureAutoStatus.LastFailureType) &&
+               failureAutoStatus.LastBackupUtc is not null,
+            "자동 백업 실패 상태가 기록되지 않았거나 이전 성공 백업 정보를 잃었습니다.");
         Assert(Directory.GetFiles(failureAutoDirectory, "*.fhbackup").Length == 2,
             "자동 백업 실패 후 이전 백업을 정리했습니다.");
     }
@@ -4119,11 +4136,12 @@ try
     await SettingsTransferTests.RunAsync(testRoot);
     await CorruptSettingsRecoveryTests.RunAsync(testRoot);
     await SelectionActionTests.RunAsync(testRoot);
+    await AutoBackupViewModelTests.RunAsync(testRoot);
     await LogPrivacyTests.RunAsync(testRoot);
     await RecentSearchTests.RunAsync(testRoot);
     await UpdateTests.RunAsync(testRoot);
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·접근성 정적 감사·결과 우클릭 메뉴·영어 번역 감사·단일 인스턴스 창 활성화·창 위치/크기 기억·설정 내보내기/가져오기·손상된 설정 복구·복구 백업 안내·결과 경로 복사·키보드 단축키·로그 경로 비식별화·최근 검색어 제안·개별 삭제·업데이트 확인·다운로드·진행률·취소·SHA-256 검증, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·접근성 정적 감사·결과 우클릭 메뉴·영어 번역 감사·단일 인스턴스 창 활성화·창 위치/크기 기억·설정 내보내기/가져오기·손상된 설정 복구·복구 백업 안내·결과 경로 복사·키보드 단축키·로그 경로 비식별화·최근 검색어 제안·개별 삭제·자동 백업 상태·업데이트 확인·다운로드·진행률·취소·SHA-256 검증, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {

@@ -281,6 +281,8 @@
                 </StackPanel>
                 <TextBlock Text="{Binding AutoBackupDirectory}" Style="{StaticResource SecondaryText}"
                            FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <TextBlock Text="{Binding AutoBackupStatusText}" Style="{StaticResource SecondaryText}"
+                           FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <TextBlock Text="{loc:Translate '자동 백업만 정리합니다. 수동 백업과 복원 전 안전 사본은 유지합니다.'}"
                            Style="{StaticResource TertiaryText}" FontSize="11"
                            TextWrapping="Wrap" Margin="0,6,0,0" />

@@ -15,9 +15,17 @@ public sealed class AutoBackupService : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _stop = new();
     private readonly object _lifecycleLock = new();
+    private readonly object _statusLock = new();
     private Task? _worker;
     private Task? _disposeTask;
     private int _disposed;
+    private int _managedBackupCount;
+    private DateTimeOffset? _lastBackupUtc;
+    private DateTimeOffset? _lastCheckUtc;
+    private bool? _lastCheckSucceeded;
+    private string? _lastFailureType;
+
+    public event EventHandler? StatusChanged;
 
     public AutoBackupService(RecentDatabase database, AppSettingsService settings,
         AppLogService log, string? backupDirectory = null, Func<DateTimeOffset>? clock = null)
@@ -30,6 +38,17 @@ public sealed class AutoBackupService : IAsyncDisposable
     }
 
     public string BackupDirectory { get; }
+
+    public AutoBackupStatus GetStatus()
+    {
+        var settings = _settings.GetAutoBackupSettings();
+        lock (_statusLock)
+        {
+            return new AutoBackupStatus(settings.Enabled, settings.Retention,
+                Volatile.Read(ref _managedBackupCount), _lastBackupUtc, _lastCheckUtc,
+                _lastCheckSucceeded, _lastFailureType);
+        }
+    }
 
     public void Start()
     {
@@ -66,45 +85,89 @@ public sealed class AutoBackupService : IAsyncDisposable
             var settings = _settings.GetAutoBackupSettings();
             if (!settings.Enabled) return;
 
-            var databasePath = _database.DatabasePath;
-            var identity = Convert.ToHexString(SHA256.HashData(
-                Encoding.UTF8.GetBytes(Path.GetFullPath(databasePath).ToUpperInvariant())))[..16];
-            var prefix = $"FindHistory-auto-{identity}-";
-            // Only exact generated names qualify. Manual backups and safety copies are never pruned.
-            var pattern = new Regex("^" + Regex.Escape(prefix) +
-                @"(?<stamp>\d{8}T\d{9}Z)-[a-f0-9]{32}\.fhbackup$", RegexOptions.CultureInvariant);
             var now = _clock();
-            Directory.CreateDirectory(BackupDirectory);
-            var backups = new List<(string Path, DateTimeOffset Time)>();
-            foreach (var path in Directory.EnumerateFiles(BackupDirectory, prefix + "*.fhbackup"))
+            try
             {
-                var match = pattern.Match(Path.GetFileName(path));
-                if (match.Success && DateTimeOffset.TryParseExact(match.Groups["stamp"].Value,
-                        "yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture,
-                        DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time) &&
-                    (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
-                    backups.Add((path, time));
-            }
+                var databasePath = _database.DatabasePath;
+                var identity = Convert.ToHexString(SHA256.HashData(
+                    Encoding.UTF8.GetBytes(Path.GetFullPath(databasePath).ToUpperInvariant())))[..16];
+                var prefix = $"FindHistory-auto-{identity}-";
+                // Only exact generated names qualify. Manual backups and safety copies are never pruned.
+                var pattern = new Regex("^" + Regex.Escape(prefix) +
+                    @"(?<stamp>\d{8}T\d{9}Z)-[a-f0-9]{32}\.fhbackup$", RegexOptions.CultureInvariant);
+                Directory.CreateDirectory(BackupDirectory);
+                var backups = new List<(string Path, DateTimeOffset Time)>();
+                foreach (var path in Directory.EnumerateFiles(BackupDirectory, prefix + "*.fhbackup"))
+                {
+                    var match = pattern.Match(Path.GetFileName(path));
+                    if (match.Success && DateTimeOffset.TryParseExact(match.Groups["stamp"].Value,
+                            "yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture,
+                            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time) &&
+                        (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+                        backups.Add((path, time));
+                }
 
-            if (!backups.Any(backup => backup.Time.ToOffset(now.Offset).Date == now.Date))
-            {
-                var destination = Path.Combine(BackupDirectory,
-                    $"{prefix}{now.UtcDateTime:yyyyMMdd'T'HHmmssfff'Z'}-{Guid.NewGuid():N}.fhbackup");
-                await _database.BackupToAsync(destination, cancellationToken, databasePath).ConfigureAwait(false);
-                backups.Add((destination, now));
-                _log.Information("Automatic backup saved.");
-            }
+                if (!backups.Any(backup => backup.Time.ToOffset(now.Offset).Date == now.Date))
+                {
+                    var destination = Path.Combine(BackupDirectory,
+                        $"{prefix}{now.UtcDateTime:yyyyMMdd'T'HHmmssfff'Z'}-{Guid.NewGuid():N}.fhbackup");
+                    await _database.BackupToAsync(destination, cancellationToken, databasePath).ConfigureAwait(false);
+                    backups.Add((destination, now));
+                    _log.Information("Automatic backup saved.");
+                }
 
-            // Prune only after a successful backup, or when today's backup is already present.
-            foreach (var backup in backups.OrderByDescending(backup => backup.Time)
-                         .ThenBy(backup => backup.Path, StringComparer.Ordinal).Skip(settings.Retention))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                File.Delete(backup.Path);
-                _log.Information("Expired automatic backup removed.");
+                // Prune only after a successful backup, or when today's backup is already present.
+                foreach (var backup in backups.OrderByDescending(backup => backup.Time)
+                             .ThenBy(backup => backup.Path, StringComparer.Ordinal)
+                             .Skip(settings.Retention).ToArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    File.Delete(backup.Path);
+                    backups.Remove(backup);
+                    _log.Information("Expired automatic backup removed.");
+                }
+
+                lock (_statusLock)
+                {
+                    Volatile.Write(ref _managedBackupCount, backups.Count);
+                    _lastBackupUtc = backups.Count == 0
+                        ? null
+                        : backups.Max(backup => backup.Time);
+                    _lastCheckUtc = now;
+                    _lastCheckSucceeded = true;
+                    _lastFailureType = null;
+                }
             }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lock (_statusLock)
+                {
+                    _lastCheckUtc = now;
+                    _lastCheckSucceeded = false;
+                    _lastFailureType = ex.GetType().Name;
+                }
+                RaiseStatusChanged();
+                throw;
+            }
+            RaiseStatusChanged();
         }
         finally { _gate.Release(); }
+    }
+
+    private void RaiseStatusChanged()
+    {
+        try
+        {
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Automatic backup status listener failed: {ex.GetType().Name}.");
+        }
     }
 
     public ValueTask DisposeAsync()
@@ -130,3 +193,12 @@ public sealed class AutoBackupService : IAsyncDisposable
         // Keep the semaphore alive so already queued checks can safely leave it.
     }
 }
+
+public sealed record AutoBackupStatus(
+    bool Enabled,
+    int Retention,
+    int BackupCount,
+    DateTimeOffset? LastBackupUtc,
+    DateTimeOffset? LastCheckUtc,
+    bool? LastCheckSucceeded,
+    string? LastFailureType);

@@ -20,6 +20,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly AppSettingsService _settings;
     private readonly AppLogService _log;
     private readonly AutoRetentionService? _autoRetention;
+    private readonly AutoBackupService? _autoBackup;
     private readonly Action<string> _copyToClipboard;
     private readonly UpdateService _updateService;
     private UpdateCheckResult? _updateResult;
@@ -648,7 +649,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         AppLogService log,
         AutoRetentionService? autoRetention = null,
         UpdateService? updateService = null,
-        Action<string>? copyToClipboard = null)
+        Action<string>? copyToClipboard = null,
+        AutoBackupService? autoBackup = null)
     {
         _database = database;
         _monitor = monitor;
@@ -656,6 +658,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settings = settings;
         _log = log;
         _autoRetention = autoRetention;
+        _autoBackup = autoBackup;
+        if (_autoBackup is not null)
+        {
+            _autoBackup.StatusChanged += OnAutoBackupStatusChanged;
+        }
         _copyToClipboard = copyToClipboard ?? new Action<string>(text => System.Windows.Clipboard.SetText(text));
         _updateService = updateService ?? new UpdateService();
         LocalizationManager.Instance.SetLanguage(_settings.Language);
@@ -859,6 +866,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RecordingToggleText));
         OnPropertyChanged(nameof(StorageStatisticsText));
         OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
+        OnPropertyChanged(nameof(AutoBackupStatusText));
         OnPropertyChanged(nameof(RecoveredSettingsNoticeText));
         OnPropertyChanged(nameof(UpdateCurrentVersionText));
         OnPropertyChanged(nameof(UpdateStatusText));
@@ -1163,6 +1171,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(ApplicationGroupingEnabled));
             OnPropertyChanged(nameof(AutoBackupEnabled));
             OnPropertyChanged(nameof(AutoBackupRetention));
+            OnPropertyChanged(nameof(AutoBackupStatusText));
             OnPropertyChanged(nameof(AutoRetentionEnabled));
             OnPropertyChanged(nameof(AutoRetentionDays));
             OnPropertyChanged(nameof(AutoRetentionMaxItems));
@@ -1679,6 +1688,46 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public string AutoBackupDirectory => AppPaths.AutoBackupDirectory;
     public IReadOnlyList<int> AutoBackupRetentionOptions { get; } = Enumerable.Range(1, 30).ToArray();
+    public string AutoBackupStatusText => FormatAutoBackupStatus(_autoBackup?.GetStatus());
+
+    private static string FormatAutoBackupStatus(AutoBackupStatus? status)
+    {
+        if (status is null)
+        {
+            return string.Empty;
+        }
+        if (!status.Enabled)
+        {
+            return LocalizationManager.Instance.Translate("자동 백업이 꺼져 있습니다.");
+        }
+        if (status.LastCheckSucceeded == false)
+        {
+            var failureTime = status.LastCheckUtc is { } checkedAt
+                ? checkedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                : LocalizationManager.Instance.Translate("없음");
+            var failureType = status.LastFailureType ?? LocalizationManager.Instance.Translate("알 수 없음");
+            return status.LastBackupUtc is { } lastBackupOnFailure
+                ? LocalizationManager.Instance.Format(
+                    "마지막 확인 실패: {0} ({1}) · 최근 자동 백업: {2} · 관리 백업 {3}개",
+                    "Last check failed: {0} ({1}) · Latest automatic backup: {2} · Managed backups: {3}",
+                    failureTime, failureType,
+                    lastBackupOnFailure.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
+                    status.BackupCount)
+                : LocalizationManager.Instance.Format(
+                    "마지막 확인 실패: {0} ({1})",
+                    "Last check failed: {0} ({1})", failureTime, failureType);
+        }
+        if (status.LastBackupUtc is { } lastBackup)
+        {
+            return LocalizationManager.Instance.Format(
+                "최근 자동 백업: {0} · 관리 백업 {1}개",
+                "Latest automatic backup: {0} · Managed backups: {1}",
+                lastBackup.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), status.BackupCount);
+        }
+        return LocalizationManager.Instance.Translate(status.LastCheckSucceeded == true
+            ? "자동 백업을 확인했지만 관리 백업이 없습니다."
+            : "아직 자동 백업을 확인하지 않았습니다.");
+    }
 
     public bool AutoBackupEnabled
     {
@@ -1710,7 +1759,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         OnPropertyChanged(nameof(AutoBackupEnabled));
         OnPropertyChanged(nameof(AutoBackupRetention));
+        OnPropertyChanged(nameof(AutoBackupStatusText));
     }
+
+    private void OnAutoBackupStatusChanged(object? sender, EventArgs e) =>
+        PostToUi(() => OnPropertyChanged(nameof(AutoBackupStatusText)),
+            "automatic backup status update");
 
     public IReadOnlyList<RetentionLimitOption> AutoRetentionDayOptions
     {
@@ -2451,6 +2505,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             .AppendLine(isEnglish ? "[Settings]" : "[설정]")
             .AppendLine($"{Label("로그인 시 자동 실행")}: {Label(AutoStartEnabled ? "사용" : "사용 안 함")}")
             .AppendLine($"{Label("이번 실행 설정 복구")}: {(RecoveredFromCorruptSettings ? (isEnglish ? "Occurred" : "발생") : Label("없음"))}");
+        if (_autoBackup is not null)
+        {
+            var autoBackup = _autoBackup.GetStatus();
+            builder.AppendLine($"{Label("자동 백업")}: {Label(autoBackup.Enabled ? "사용" : "사용 안 함")}");
+            if (autoBackup.Enabled)
+            {
+                builder.AppendLine($"{Label("최근 자동 백업")}: " +
+                                   (autoBackup.LastBackupUtc is { } lastBackup
+                                       ? FormatLocalTime(lastBackup)
+                                       : Label("없음")));
+                builder.AppendLine($"{Label("관리 자동 백업 수")}: {autoBackup.BackupCount:N0} {(isEnglish ? "backups" : "개")}");
+                builder.AppendLine($"{Label("마지막 자동 백업 확인")}: " +
+                                   (autoBackup.LastCheckUtc is { } lastCheck
+                                       ? FormatLocalTime(lastCheck)
+                                       : Label("없음")));
+                if (autoBackup.LastCheckSucceeded == false)
+                {
+                    builder.AppendLine($"{Label("마지막 자동 백업 오류")}: {autoBackup.LastFailureType ?? Label("알 수 없음")}");
+                }
+            }
+        }
         if (RecoveredFromCorruptSettings)
         {
             builder.AppendLine($"{Label("설정 백업 파일")}: {_settings.RecoveredSettingsBackupPath ?? Label("없음")}");
@@ -3134,6 +3209,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_autoRetention is not null)
         {
             _autoRetention.HistoryPruned -= OnHistoryPruned;
+        }
+        if (_autoBackup is not null)
+        {
+            _autoBackup.StatusChanged -= OnAutoBackupStatusChanged;
         }
         _searchCancellation?.Cancel();
         _searchCancellation?.Dispose();
