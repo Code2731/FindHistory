@@ -1,0 +1,84 @@
+using System.Xml.Linq;
+using FindHistory.Localization;
+
+internal static class ResultContextMenuTests
+{
+    public static Task RunAsync()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "FindHistory.sln")))
+        {
+            directory = directory.Parent;
+        }
+        if (directory is null)
+        {
+            throw new InvalidOperationException("Solution root was not found for context menu audit.");
+        }
+
+        var xaml = XDocument.Load(Path.Combine(directory.FullName, "MainWindow.xaml"));
+        var contextMenu = xaml.Descendants().SingleOrDefault(element =>
+            element.Name.LocalName == "ContextMenu" &&
+            GetAttribute(element, "Key") == "ResultRowContextMenu");
+        Check(contextMenu is not null, "Result row context menu resource was not found.");
+        var menuItems = contextMenu!.Elements()
+            .Where(element => element.Name.LocalName == "MenuItem")
+            .ToArray();
+        var expectedKeys = new[] { "열기", "위치 열기", "경로 복사", "상세", "기록 삭제" };
+        Check(menuItems.Length == expectedKeys.Length,
+            "Result row context menu does not contain the expected actions.");
+        for (var index = 0; index < expectedKeys.Length; index++)
+        {
+            var item = menuItems[index];
+            Check(GetAttribute(item, "Header") == $"{{loc:Translate '{expectedKeys[index]}'}}" &&
+                  GetAttribute(item, "AutomationProperties.Name") ==
+                  $"{{loc:Translate '{expectedKeys[index]}'}}",
+                $"Context menu action '{expectedKeys[index]}' is missing its localized header or accessible name.");
+        }
+        Check(contextMenu.Elements().Any(element => element.Name.LocalName == "Separator"),
+            "Context menu does not separate detailed/destructive actions.");
+
+        var codeBehind = File.ReadAllText(Path.Combine(directory.FullName, "MainWindow.xaml.cs"));
+        var handlers = new[]
+        {
+            "OnResultsGridPreviewMouseRightButtonDown",
+            "OnResultContextOpenClick",
+            "OnResultContextRevealClick",
+            "OnResultContextCopyPathClick",
+            "OnResultContextDetailsClick",
+            "OnResultContextDeleteClick"
+        };
+        Check(handlers.All(handler => codeBehind.Contains(handler + "(", StringComparison.Ordinal)),
+            "A context menu or right-click selection handler is missing from MainWindow code-behind.");
+        Check(xaml.Descendants().Any(element =>
+                element.Name.LocalName == "DataGrid" &&
+                GetAttribute(element, "PreviewMouseRightButtonDown") ==
+                "OnResultsGridPreviewMouseRightButtonDown") &&
+              xaml.Descendants().Any(element =>
+                  element.Name.LocalName == "Setter" &&
+                  GetAttribute(element, "Property") == "ContextMenu" &&
+                  GetAttribute(element, "Value") == "{StaticResource ResultRowContextMenu}"),
+            "Result grid is not wired to select rows on right-click and show the row context menu.");
+
+        var previousLanguage = LocalizationManager.Instance.Language;
+        try
+        {
+            LocalizationManager.Instance.SetLanguage("en");
+            Check(LocalizationManager.Instance.Translate("열기") == "Open",
+                "Context menu open action was not localized.");
+        }
+        finally
+        {
+            LocalizationManager.Instance.SetLanguage(previousLanguage);
+        }
+        return Task.CompletedTask;
+    }
+
+    private static string? GetAttribute(XElement element, string name) =>
+        element.Attributes().FirstOrDefault(attribute =>
+            string.Equals(attribute.Name.LocalName, name, StringComparison.Ordinal))?.Value;
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

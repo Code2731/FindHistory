@@ -60,7 +60,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 로컬 파일·폴더의 존재 상태를 백그라운드에서 순차 갱신
 - 검색어와 필터 조합을 최대 30개까지 이름을 붙여 로컬에 저장하고 다시 불러오기
 - DB 백업과 별도로 설정(저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어)을 파일로 내보내고 가져오기
-- 파일 열기 및 파일 탐색기에서 위치 열기, 웹 주소는 기본 브라우저에서 열기
+- 파일 열기 및 파일 탐색기에서 위치 열기, 웹 주소는 기본 브라우저에서 열기, 결과 항목 우클릭 메뉴에서 열기·위치 열기·경로 복사·상세·기록 삭제 실행
 - 선택한 항목의 전체 경로를 클립보드로 복사 — `Ctrl+Shift+C`, `Ctrl+K`/`Ctrl+F` 검색창 포커스, `Esc` 검색어 지우기, `F5` 새로고침, 결과표에서 `Enter`로 열기
 - 검색 결과의 폴더별·프로젝트별·애플리케이션별 그룹 보기
 - 사용자 지정 프로젝트 추가·수정·삭제와 프로젝트별 결과 보기
@@ -453,7 +453,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Adds, edits, and deletes custom projects and groups displayed results by project
 - Saves up to 30 named search combinations locally and restores them later
 - Exports and imports settings (saved searches, projects, excluded folders, theme, language, automatic backup/retention, recent searches) separately from database backups
-- Opens a file or reveals its location in File Explorer
+- Opens a file or reveals its location in File Explorer; right-clicking a result row selects it and offers Open, Open location, Copy path, Details, and Delete history in a themed context menu
 - Copies the selected item's full path to the clipboard, with keyboard shortcuts: `Ctrl+Shift+C` copy path, `Ctrl+K`/`Ctrl+F` focus search, `Esc` clear search, `F5` refresh, and `Enter` to open a result row
 - Moves the current database or switches to an existing `findhistory.db`
 - Exports the complete history and per-open events to CSV or JSON

@@ -446,6 +446,7 @@
                           BorderThickness="0" RowHeaderWidth="0" RowHeight="62"
                           ColumnHeaderHeight="38" MouseDoubleClick="OnResultDoubleClick"
                           PreviewKeyDown="OnResultsGridPreviewKeyDown"
+                          PreviewMouseRightButtonDown="OnResultsGridPreviewMouseRightButtonDown"
                           HorizontalScrollBarVisibility="Disabled"
                           ScrollViewer.CanContentScroll="True"
                           EnableRowVirtualization="True" EnableColumnVirtualization="True"
@@ -480,7 +481,27 @@
                         </GroupStyle>
                     </DataGrid.GroupStyle>
                     <DataGrid.Resources>
+                        <ContextMenu x:Key="ResultRowContextMenu">
+                            <MenuItem Header="{loc:Translate '열기'}"
+                                      AutomationProperties.Name="{loc:Translate '열기'}"
+                                      Click="OnResultContextOpenClick" />
+                            <MenuItem Header="{loc:Translate '위치 열기'}"
+                                      AutomationProperties.Name="{loc:Translate '위치 열기'}"
+                                      Click="OnResultContextRevealClick" />
+                            <MenuItem Header="{loc:Translate '경로 복사'}"
+                                      AutomationProperties.Name="{loc:Translate '경로 복사'}"
+                                      Click="OnResultContextCopyPathClick" />
+                            <Separator />
+                            <MenuItem Header="{loc:Translate '상세'}"
+                                      AutomationProperties.Name="{loc:Translate '상세'}"
+                                      Click="OnResultContextDetailsClick" />
+                            <MenuItem Header="{loc:Translate '기록 삭제'}"
+                                      AutomationProperties.Name="{loc:Translate '기록 삭제'}"
+                                      Foreground="{DynamicResource DangerTextBrush}"
+                                      Click="OnResultContextDeleteClick" />
+                        </ContextMenu>
                         <Style TargetType="DataGridRow">
+                            <Setter Property="ContextMenu" Value="{StaticResource ResultRowContextMenu}" />
                             <Setter Property="Background" Value="Transparent" />
                             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                             <Setter Property="BorderThickness" Value="0,0,0,1" />

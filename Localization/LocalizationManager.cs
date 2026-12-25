@@ -298,7 +298,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
                 "Advanced search: ext:pdf app:\"Sample Player\" source:jumplist exists:false after:2026-09-01",
             ["검색 결과가 없습니다"] = "No results found",
             ["다른 파일명이나 경로로 검색해 보세요"] = "Try another file name or path",
-            ["위치 열기"] = "Open location", ["파일 열기"] = "Open file",
+            ["위치 열기"] = "Open location", ["파일 열기"] = "Open file", ["열기"] = "Open",
             ["전체 상태"] = "Any status", ["존재함 (저장된 상태)"] = "Available (last checked)",
             ["찾을 수 없음"] = "Not found", ["존재함"] = "Available",
             ["전체 기간"] = "All time", ["오늘"] = "Today", ["최근 7일"] = "Last 7 days",

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using FindHistory.Localization;
+using FindHistory.Models;
 using FindHistory.Services;
 using FindHistory.ViewModels;
 
@@ -189,18 +190,61 @@ public partial class MainWindow : Window
 
     private void OnResultDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        DependencyObject? source = e.OriginalSource as DependencyObject;
-        while (source is not null && source is not System.Windows.Controls.DataGridRow &&
-               !ReferenceEquals(source, ResultsGrid))
+        if (FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject) is null)
         {
+            return;
+        }
+        ExecuteCommand(_viewModel.OpenCommand);
+    }
+
+    private void OnResultsGridPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        var row = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject);
+        if (row?.Item is not RecentItem item)
+        {
+            return;
+        }
+        ResultsGrid.SelectedItem = item;
+        _viewModel.SelectedItem = item;
+        row.IsSelected = true;
+        row.Focus();
+    }
+
+    private void OnResultContextOpenClick(object sender, RoutedEventArgs e) =>
+        ExecuteCommand(_viewModel.OpenCommand);
+
+    private void OnResultContextRevealClick(object sender, RoutedEventArgs e) =>
+        ExecuteCommand(_viewModel.RevealCommand);
+
+    private void OnResultContextCopyPathClick(object sender, RoutedEventArgs e) =>
+        ExecuteCommand(_viewModel.CopyPathCommand);
+
+    private void OnResultContextDeleteClick(object sender, RoutedEventArgs e) =>
+        ExecuteCommand(_viewModel.DeleteHistoryCommand);
+
+    private async void OnResultContextDetailsClick(object sender, RoutedEventArgs e) =>
+        await ShowSelectedItemDetailsAsync();
+
+    private static T? FindAncestor<T>(DependencyObject? source) where T : DependencyObject
+    {
+        while (source is not null)
+        {
+            if (source is T match)
+            {
+                return match;
+            }
             source = source is FrameworkContentElement content
                 ? content.Parent
                 : System.Windows.Media.VisualTreeHelper.GetParent(source);
         }
-        if (source is not System.Windows.Controls.DataGridRow) return;
-        if (_viewModel.OpenCommand.CanExecute(null))
+        return null;
+    }
+
+    private static void ExecuteCommand(ICommand command)
+    {
+        if (command.CanExecute(null))
         {
-            _viewModel.OpenCommand.Execute(null);
+            command.Execute(null);
         }
     }
 
@@ -219,7 +263,10 @@ public partial class MainWindow : Window
     private void OnProjectsClick(object sender, RoutedEventArgs e) =>
         new ProjectSettingsWindow(_viewModel) { Owner = this }.ShowDialog();
 
-    private async void OnItemDetailsClick(object sender, RoutedEventArgs e)
+    private async void OnItemDetailsClick(object sender, RoutedEventArgs e) =>
+        await ShowSelectedItemDetailsAsync();
+
+    private async Task ShowSelectedItemDetailsAsync()
     {
         if (_viewModel.SelectedItem is null)
         {
