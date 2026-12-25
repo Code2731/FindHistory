@@ -420,6 +420,10 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["저장 검색 목록"] = "Saved searches",
             ["검색 이름"] = "Search name",
+            ["경로 복사"] = "Copy path",
+            ["선택한 항목의 전체 경로를 클립보드에 복사합니다"] =
+                "Copy the selected item's full path to the clipboard",
+            ["항목 경로를 클립보드에 복사했습니다."] = "Copied the item path to the clipboard.",
             ["릴리스 노트"] = "Release notes",
             ["설정 파일을 찾을 수 없습니다."] = "The settings file was not found.",
             ["설정을 가져와 적용했습니다."] = "Settings imported and applied.",
@@ -475,6 +479,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["암호화 키 파일을 찾을 수 없습니다: "] = "Encryption key file not found: ",
             ["암호화 키 파일을 읽을 수 없습니다: "] = "Could not read the encryption key file: ",
             ["검색 저장 실패: "] = "Could not save search: ",
+            ["경로를 복사하지 못했습니다: "] = "Could not copy the path: ",
             ["검색 결과 내보내기 실패: "] = "Could not export search results: ",
             ["저장 검색 삭제 실패: "] = "Could not remove saved search: ",
             ["시작 프로그램 설정 실패: "] = "Could not update startup setting: ",

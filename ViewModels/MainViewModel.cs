@@ -20,6 +20,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly AppSettingsService _settings;
     private readonly AppLogService _log;
     private readonly AutoRetentionService? _autoRetention;
+    private readonly Action<string> _copyToClipboard;
     private readonly UpdateService _updateService;
     private UpdateCheckResult? _updateResult;
     private UpdateState _updateState = UpdateState.NotChecked;
@@ -646,7 +647,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         AppSettingsService settings,
         AppLogService log,
         AutoRetentionService? autoRetention = null,
-        UpdateService? updateService = null)
+        UpdateService? updateService = null,
+        Action<string>? copyToClipboard = null)
     {
         _database = database;
         _monitor = monitor;
@@ -654,6 +656,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _settings = settings;
         _log = log;
         _autoRetention = autoRetention;
+        _copyToClipboard = copyToClipboard ?? new Action<string>(text => System.Windows.Clipboard.SetText(text));
         _updateService = updateService ?? new UpdateService();
         LocalizationManager.Instance.SetLanguage(_settings.Language);
         DateRanges = BuildDateRanges();
@@ -684,6 +687,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             () => !IsBusy && (SelectedItem is not null || HasActiveHistoryFilter));
         OpenCommand = new RelayCommand(OpenSelected, () => SelectedItem is not null);
         RevealCommand = new RelayCommand(RevealSelected, () => SelectedItem is not null);
+        CopyPathCommand = new RelayCommand(CopySelectedPath, () => SelectedItem is not null);
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty, () => SearchText.Length > 0);
         SelectActivityDateCommand = new RelayCommand<ActivityDay>(SelectActivityDate,
             day => day.CanSelect);
@@ -881,6 +885,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
     public RelayCommand OpenCommand { get; }
     public RelayCommand RevealCommand { get; }
+    public RelayCommand CopyPathCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
     public RelayCommand<ActivityDay> SelectActivityDateCommand { get; }
 
@@ -1020,6 +1025,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             {
                 OpenCommand.RaiseCanExecuteChanged();
                 RevealCommand.RaiseCanExecuteChanged();
+                CopyPathCommand.RaiseCanExecuteChanged();
                 DeleteHistoryCommand.RaiseCanExecuteChanged();
             }
         }
@@ -2956,6 +2962,28 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _log.Error("Opening a recent item failed.", ex);
             StatusText = LocalizationManager.Instance.Format(
                 "열 수 없습니다: {0}", "Could not open: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
+        }
+    }
+
+    private void CopySelectedPath()
+    {
+        if (SelectedItem is not { } item)
+        {
+            return;
+        }
+
+        try
+        {
+            _copyToClipboard(item.TargetPath);
+            StatusText = LocalizationManager.Instance.Translate(
+                "항목 경로를 클립보드에 복사했습니다.");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Copying the selected item path failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "경로를 복사하지 못했습니다: {0}", "Could not copy the path: {0}",
                 LocalizationManager.Instance.Translate(ex.Message));
         }
     }

@@ -99,6 +99,16 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && _viewModel.ClearSearchCommand.CanExecute(null))
+        {
+            _dismissSuggestions = true;
+            _viewModel.ClearSearchCommand.Execute(null);
+            SearchSuggestionsPopup.IsOpen = false;
+            SearchSuggestionsList.SelectedIndex = -1;
+            SearchBox.CaretIndex = 0;
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Down && SearchSuggestionsPopup.IsOpen)
         {
             var count = SearchSuggestionsList.Items.Count;
@@ -235,15 +245,44 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnResultsGridPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _viewModel.OpenCommand.CanExecute(null))
+        {
+            _viewModel.OpenCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == Key.K && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        if ((e.Key == Key.K || e.Key == Key.F) &&
+            Keyboard.Modifiers == ModifierKeys.Control)
         {
             SearchBox.Focus();
             SearchBox.SelectAll();
             e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.F5 && _viewModel.RefreshCommand.CanExecute(null))
+        {
+            _viewModel.RefreshCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.C &&
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+            (ModifierKeys.Control | ModifierKeys.Shift) &&
+            !IsTextEntryFocused() &&
+            _viewModel.CopyPathCommand.CanExecute(null))
+        {
+            _viewModel.CopyPathCommand.Execute(null);
+            e.Handled = true;
         }
     }
+
+    private static bool IsTextEntryFocused() =>
+        Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox;
 
     internal bool PrepareInactiveSelectionScreenshot()
     {

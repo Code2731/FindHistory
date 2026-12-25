@@ -1,0 +1,99 @@
+using FindHistory.Localization;
+using FindHistory.Models;
+using FindHistory.Services;
+using FindHistory.ViewModels;
+
+internal static class SelectionActionTests
+{
+    public static async Task RunAsync(string testRoot)
+    {
+        var root = Path.Combine(testRoot, "selection-actions");
+        var recent = Path.Combine(root, "recent");
+        Directory.CreateDirectory(recent);
+        var settings = new AppSettingsService(Path.Combine(root, "settings.json"));
+        settings.SetRecordingPaused(true);
+        var logDirectory = Path.Combine(root, "logs");
+        var log = new AppLogService(logDirectory);
+        var targetPath = Path.Combine(root, "reports", "annual report.pdf");
+        await using var database = new RecentDatabase(Path.Combine(root, "history.db"));
+        await database.InitializeAsync();
+        await database.UpsertAsync(new RecentItemCandidate(
+            targetPath, "annual report.pdf", "PDF", "파일",
+            Path.Combine(root, "annual.lnk"), DateTimeOffset.UtcNow, true));
+
+        var copied = string.Empty;
+        var failCopy = false;
+        await using var monitor = new RecentItemsMonitor(
+            database, new ShortcutResolver(), recent, log, settings);
+        using var vm = new MainViewModel(
+            database, monitor, new AutoStartService(), settings, log,
+            copyToClipboard: text =>
+            {
+                if (failCopy) throw new InvalidOperationException("clipboard busy");
+                copied = text;
+            });
+        await vm.InitializeAsync();
+        await WaitUntilAsync(() => vm.Items.Count == 1, TimeSpan.FromSeconds(5));
+
+        Check(!vm.CopyPathCommand.CanExecute(null),
+            "Copy path command was enabled without a selected item.");
+        vm.SelectedItem = vm.Items.Single();
+        Check(vm.CopyPathCommand.CanExecute(null),
+            "Copy path command was disabled for a selected item.");
+        vm.CopyPathCommand.Execute(null);
+        Check(copied == targetPath &&
+              vm.StatusText == "항목 경로를 클립보드에 복사했습니다.",
+            "Selected item path was not copied or confirmed.");
+
+        var previousLanguage = LocalizationManager.Instance.Language;
+        try
+        {
+            LocalizationManager.Instance.SetLanguage("en");
+            Check(vm.StatusText == "Copied the item path to the clipboard.",
+                "Copy path confirmation was not localized.");
+            failCopy = true;
+            copied = string.Empty;
+            vm.CopyPathCommand.Execute(null);
+            Check(copied.Length == 0 &&
+                  vm.StatusText == "Could not copy the path: clipboard busy",
+                "Clipboard failure was not reported without changing the copied value.");
+            var logText = string.Concat(Directory.GetFiles(logDirectory, "*.log")
+                .Select(File.ReadAllText));
+            Check(logText.Contains("Copying the selected item path failed.", StringComparison.Ordinal) &&
+                  !logText.Contains(root, StringComparison.OrdinalIgnoreCase),
+                "Clipboard failure log was missing or leaked a local path.");
+        }
+        finally
+        {
+            LocalizationManager.Instance.SetLanguage(previousLanguage);
+        }
+
+        vm.SearchText = "annual";
+        Check(vm.ClearSearchCommand.CanExecute(null),
+            "Clear search command was disabled while search text existed.");
+        vm.ClearSearchCommand.Execute(null);
+        Check(vm.SearchText.Length == 0 && !vm.ClearSearchCommand.CanExecute(null),
+            "Escape clear-search command did not clear the query or update its state.");
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        using var cancellation = new CancellationTokenSource(timeout);
+        while (!condition())
+        {
+            try
+            {
+                await Task.Delay(50, cancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException("Selected item did not load within the timeout.");
+            }
+        }
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}
