@@ -333,6 +333,29 @@ public sealed class AppSettingsService
         return true;
     }
 
+    public bool RemoveRecentSearch(string? query)
+    {
+        var normalized = NormalizeRecentSearch(query);
+        if (normalized is null)
+        {
+            return false;
+        }
+        var recent = _settings.RecentSearches;
+        var index = Array.FindIndex(recent, existing =>
+            string.Equals(existing, normalized, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return false;
+        }
+        var updatedSettings = _settings with
+        {
+            RecentSearches = recent.Where((_, itemIndex) => itemIndex != index).ToArray()
+        };
+        Save(updatedSettings);
+        _settings = updatedSettings;
+        return true;
+    }
+
     public bool ClearRecentSearches()
     {
         if (_settings.RecentSearches.Length == 0)

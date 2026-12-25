@@ -939,6 +939,26 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         RememberSearch(suggestion);
     }
 
+    public bool RemoveRecentSearch(string? query)
+    {
+        try
+        {
+            if (!_settings.RemoveRecentSearch(query))
+            {
+                return false;
+            }
+            OnPropertyChanged(nameof(SearchSuggestions));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Removing a recent search failed: {ex.GetType().Name}.");
+            StatusText = LocalizationManager.Instance.Format(
+                "최근 검색어 삭제 실패: {0}", "Could not remove recent search: {0}", ex.Message);
+            return false;
+        }
+    }
+
     private bool RememberSearch(string? query)
     {
         try

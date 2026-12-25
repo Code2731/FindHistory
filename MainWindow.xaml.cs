@@ -88,7 +88,7 @@ public partial class MainWindow : Window
 
     private void OnSearchBoxPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key is not (Key.Down or Key.Up or Key.Enter or Key.Escape))
+        if (e.Key is not (Key.Down or Key.Up or Key.Enter or Key.Escape or Key.Delete))
         {
             _dismissSuggestions = false;
             return;
@@ -108,6 +108,16 @@ public partial class MainWindow : Window
             SearchSuggestionsList.SelectedIndex = -1;
             SearchBox.CaretIndex = 0;
             e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Delete)
+        {
+            if (SearchSuggestionsPopup.IsOpen &&
+                SearchSuggestionsList.SelectedItem is string suggestion)
+            {
+                RemoveRecentSearchSuggestion(suggestion);
+                e.Handled = true;
+            }
             return;
         }
         if (e.Key == Key.Down && SearchSuggestionsPopup.IsOpen)
@@ -157,6 +167,11 @@ public partial class MainWindow : Window
 
     private void OnSearchSuggestionMouseUp(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is DependencyObject origin &&
+            FindAncestor<System.Windows.Controls.Button>(origin) is not null)
+        {
+            return;
+        }
         if (e.OriginalSource is not DependencyObject source ||
             ItemsControl.ContainerFromElement(SearchSuggestionsList, source) is not ListBoxItem
             {
@@ -167,6 +182,25 @@ public partial class MainWindow : Window
         }
         ApplySearchSuggestion(suggestion);
         e.Handled = true;
+    }
+
+    private void OnRemoveRecentSearchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button { DataContext: string suggestion })
+        {
+            RemoveRecentSearchSuggestion(suggestion);
+            e.Handled = true;
+        }
+    }
+
+    private void RemoveRecentSearchSuggestion(string suggestion)
+    {
+        _dismissSuggestions = false;
+        _viewModel.RemoveRecentSearch(suggestion);
+        SearchSuggestionsList.SelectedIndex = -1;
+        SearchBox.Focus();
+        SearchBox.CaretIndex = SearchBox.Text.Length;
+        UpdateSearchSuggestionsPopup();
     }
 
     private void ApplySearchSuggestion(string suggestion)

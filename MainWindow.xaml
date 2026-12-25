@@ -180,8 +180,22 @@
                                     </ListBox.ItemContainerStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource TextBrush}" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <Button Grid.Column="1" Content="✕"
+                                                        Click="OnRemoveRecentSearchClick"
+                                                        Style="{StaticResource QuietButton}"
+                                                        MinWidth="24" MinHeight="24" Padding="4,0"
+                                                        FontSize="11" Margin="8,0,0,0"
+                                                        ToolTip="{loc:Translate '최근 검색어 삭제'}"
+                                                        AutomationProperties.Name="{loc:Translate '최근 검색어 삭제'}" />
+                                            </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>

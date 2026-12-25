@@ -52,7 +52,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 개별 열기 이벤트를 날짜별로 보존하고 특정 날짜만 조회
 - 최근 16주의 날짜별 활동량을 히트맵으로 확인하고 날짜를 눌러 바로 필터링
 - 파일명·전체 경로·애플리케이션 이름 검색, 여러 검색어 조합, `*`/`?` 와일드카드 지원
-- `Enter`로 최근 검색어를 최대 10개까지 로컬에 저장하고 입력 중인 검색어와 일치하는 최근 검색어 제안(키보드 선택·전체 지우기)
+- `Enter`로 최근 검색어를 최대 10개까지 로컬에 저장하고 입력 중인 검색어와 일치하는 최근 검색어 제안(키보드 선택·항목별 ✕ 버튼 또는 `Delete` 키로 개별 삭제·전체 지우기)
 - 최대 100만 건 이상의 기록을 페이지당 500개씩 키셋 커서로 탐색하고, 가상화된 결과표에서 이전/다음 페이지 이동
 - 전체 기간 / 오늘 / 최근 7일 / 최근 30일 / 최근 1년 / 날짜 지정 필터
 - 확장자 필터는 `mp4, mkv, avi`처럼 여러 확장자를 OR 조건으로 지정합니다. 쉼표, 세미콜론, 공백으로 구분합니다. `.pdf`와 `*.txt` 형식도 지원합니다. 대소문자를 구분하지 않습니다.
@@ -443,7 +443,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Preserves individual open events and filters them by an exact calendar date
 - Shows the last 16 weeks in an activity heatmap and filters by a clicked date
 - Searches file names and full paths with multiple terms and `*`/`?` wildcards
-- Saves up to 10 recent searches locally with `Enter` and suggests matching recent searches while typing (keyboard selection and clear all)
+- Saves up to 10 recent searches locally with `Enter` and suggests matching recent searches while typing (keyboard selection, per-item removal with the ✕ button or `Delete` key, and clear all)
 - Pages through large histories 500 items at a time with keyset cursors and previous/next navigation in the virtualized result grid
 - All time / Today / Last 7 days / Last 30 days / Last year / Specific date filters
 - The extension filter accepts multiple extensions, such as `mp4, mkv, avi`, with OR matching. Separate extensions with commas, semicolons, or spaces. `.pdf` and `*.txt` forms are also supported. Matching is case-insensitive.

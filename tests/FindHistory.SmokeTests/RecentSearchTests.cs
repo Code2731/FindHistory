@@ -36,6 +36,16 @@ internal static class RecentSearchTests
         var reloaded = new AppSettingsService(settingsPath);
         Check(reloaded.RecentSearches.SequenceEqual(settings.RecentSearches),
             "Recent searches were not persisted across restart.");
+        Check(!settings.RemoveRecentSearch(null) && !settings.RemoveRecentSearch("   ") &&
+              !settings.RemoveRecentSearch("missing"),
+            "Blank or missing recent search removal was accepted.");
+        Check(settings.RemoveRecentSearch("  QUERY   05  ") &&
+              settings.RecentSearches.Count == 9 &&
+              settings.RecentSearches.SequenceEqual(
+                  Enumerable.Range(2, 10).Reverse().Where(index => index != 5)
+                      .Select(index => $"query {index:D2}")) &&
+              new AppSettingsService(settingsPath).RecentSearches.SequenceEqual(settings.RecentSearches),
+            "Single recent search removal did not normalize, persist, or preserve other entries.");
         Check(settings.ClearRecentSearches() && settings.RecentSearches.Count == 0 &&
               !settings.ClearRecentSearches() &&
               new AppSettingsService(settingsPath).RecentSearches.Count == 0,
@@ -111,6 +121,11 @@ internal static class RecentSearchTests
         vm.SearchText = string.Empty;
         Check(vm.SearchSuggestions.SequenceEqual(["log", "new query", "invoice", "*.pdf report"]),
             "Applied suggestion ordering is incorrect.");
+        Check(vm.RemoveRecentSearch("  NEW   QUERY ") &&
+              vm.SearchSuggestions.SequenceEqual(["log", "invoice", "*.pdf report"]) &&
+              vmSettings.RecentSearches.SequenceEqual(["log", "invoice", "*.pdf report"]) &&
+              !vm.RemoveRecentSearch("missing"),
+            "Screen model single recent search removal failed or changed other suggestions.");
 
         Check(vm.ClearRecentSearches() && vm.SearchSuggestions.Count == 0 &&
               vmSettings.RecentSearches.Count == 0 && !vm.ClearRecentSearches(),

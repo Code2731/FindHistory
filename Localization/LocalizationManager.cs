@@ -416,6 +416,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["업데이트 설치 프로그램이 준비되었습니다. 트레이에서 FindHistory를 종료한 뒤 실행하세요."] =
                 "The update installer is ready. Exit FindHistory from the tray, then run it.",
             ["최근 검색어"] = "Recent searches",
+            ["최근 검색어 삭제"] = "Remove recent search",
             ["지우기"] = "Clear",
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["저장 검색 목록"] = "Saved searches",
@@ -482,6 +483,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["경로를 복사하지 못했습니다: "] = "Could not copy the path: ",
             ["검색 결과 내보내기 실패: "] = "Could not export search results: ",
             ["저장 검색 삭제 실패: "] = "Could not remove saved search: ",
+            ["최근 검색어 삭제 실패: "] = "Could not remove recent search: ",
             ["시작 프로그램 설정 실패: "] = "Could not update startup setting: ",
             ["DB를 새 위치로 옮겼지만 화면 갱신에 실패했습니다: "] = "The database moved, but the view could not refresh: ",
             ["데이터베이스 이동 실패: "] = "Database move failed: ",
