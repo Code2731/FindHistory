@@ -232,40 +232,44 @@
                 </DatePicker>
                 <Button Grid.Column="6" Content="{loc:Translate '새로고침'}" Command="{Binding RefreshCommand}" />
             </Grid>
-                <WrapPanel Margin="0,10,0,0">
-                    <TextBlock Text="{loc:Translate '확장자'}" VerticalAlignment="Center" Margin="4,0,8,0"
-                               Style="{StaticResource SecondaryText}" />
-                    <TextBox Width="160" FontSize="12" Padding="10,7" MinHeight="36"
-                             Text="{Binding ExtensionFilter, UpdateSourceTrigger=PropertyChanged}"
-                             AutomationProperties.Name="{loc:Translate '확장자'}"
-                             ToolTip="{loc:Translate '예: mp4, mkv, avi · 쉼표, 세미콜론 또는 공백으로 구분하세요'}" />
-                    <ComboBox Width="180" Margin="10,0,0,0" MinHeight="36"
-                              ItemsSource="{Binding ExistenceOptions}"
-                              SelectedItem="{Binding SelectedExistence}"
-                              AutomationProperties.Name="{loc:Translate '상태'}" />
-                    <ComboBox Width="160" Margin="10,0,0,0" MinHeight="36"
-                              ItemsSource="{Binding SourceOptions}"
-                              SelectedItem="{Binding SelectedSource}"
-                              AutomationProperties.Name="{loc:Translate '출처'}"
-                              ToolTip="{loc:Translate '수집원으로 결과를 필터링합니다'}" />
-                    <ComboBox Width="170" Margin="10,0,0,0" MinHeight="36"
-                              ItemsSource="{Binding ApplicationOptions}"
-                              SelectedItem="{Binding SelectedApplication}"
-                              AutomationProperties.Name="{loc:Translate '앱'}"
-                              ToolTip="{loc:Translate '애플리케이션 이름으로 결과를 필터링합니다'}" />
-                    <Button Content="{loc:Translate '폴더 선택'}" Margin="10,0,0,0" Command="{Binding ChooseFolderCommand}"
-                            ToolTip="{loc:Translate '선택한 폴더와 하위 폴더의 기록을 검색합니다'}" />
-                    <Button Content="{loc:Translate '필터 초기화'}" Margin="10,0,0,0" Style="{StaticResource QuietButton}"
-                            Command="{Binding ClearFiltersCommand}" />
-                    <ComboBox Width="190" Margin="10,0,0,0" MinHeight="36"
-                              ItemsSource="{Binding SavedSearches}"
-                              SelectedItem="{Binding SelectedSavedSearch, Mode=TwoWay}"
-                              AutomationProperties.Name="{loc:Translate '저장 검색 목록'}"
-                              ToolTip="{loc:Translate '저장한 검색 조건을 불러옵니다'}" />
-                    <Button Content="{loc:Translate '검색 저장'}" Margin="8,0,0,0" Command="{Binding SaveSearchCommand}" />
-                    <Button Content="{loc:Translate '선택 삭제'}" Margin="6,0,0,0" Style="{StaticResource QuietButton}"
-                            Command="{Binding RemoveSavedSearchCommand}" />
-                </WrapPanel>
+                <StackPanel Margin="0,10,0,0">
+                    <WrapPanel>
+                        <TextBlock Text="{loc:Translate '확장자'}" VerticalAlignment="Center" Margin="4,0,8,0"
+                                   Style="{StaticResource SecondaryText}" />
+                        <TextBox Width="160" FontSize="12" Padding="10,7" MinHeight="36"
+                                 Text="{Binding ExtensionFilter, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{loc:Translate '확장자'}"
+                                 ToolTip="{loc:Translate '예: mp4, mkv, avi · 쉼표, 세미콜론 또는 공백으로 구분하세요'}" />
+                        <ComboBox Width="180" Margin="10,0,0,0" MinHeight="36"
+                                  ItemsSource="{Binding ExistenceOptions}"
+                                  SelectedItem="{Binding SelectedExistence}"
+                                  AutomationProperties.Name="{loc:Translate '상태'}" />
+                        <ComboBox Width="160" Margin="10,0,0,0" MinHeight="36"
+                                  ItemsSource="{Binding SourceOptions}"
+                                  SelectedItem="{Binding SelectedSource}"
+                                  AutomationProperties.Name="{loc:Translate '출처'}"
+                                  ToolTip="{loc:Translate '수집원으로 결과를 필터링합니다'}" />
+                        <ComboBox Width="170" Margin="10,0,0,0" MinHeight="36"
+                                  ItemsSource="{Binding ApplicationOptions}"
+                                  SelectedItem="{Binding SelectedApplication}"
+                                  AutomationProperties.Name="{loc:Translate '앱'}"
+                                  ToolTip="{loc:Translate '애플리케이션 이름으로 결과를 필터링합니다'}" />
+                        <Button Content="{loc:Translate '폴더 선택'}" Margin="10,0,0,0" Command="{Binding ChooseFolderCommand}"
+                                ToolTip="{loc:Translate '선택한 폴더와 하위 폴더의 기록을 검색합니다'}" />
+                        <Button Content="{loc:Translate '필터 초기화'}" Margin="10,0,0,0" Style="{StaticResource QuietButton}"
+                                Command="{Binding ClearFiltersCommand}" />
+                    </WrapPanel>
+                    <WrapPanel Margin="0,10,0,0">
+                        <ComboBox Width="190" MinHeight="36"
+                                  ItemsSource="{Binding SavedSearches}"
+                                  SelectedItem="{Binding SelectedSavedSearch, Mode=TwoWay}"
+                                  AutomationProperties.Name="{loc:Translate '저장 검색 목록'}"
+                                  ToolTip="{loc:Translate '저장한 검색 조건을 불러옵니다'}" />
+                        <Button Content="{loc:Translate '검색 저장'}" Margin="10,0,0,0" Command="{Binding SaveSearchCommand}" />
+                        <Button Content="{loc:Translate '선택 삭제'}" Margin="8,0,0,0" Style="{StaticResource QuietButton}"
+                                Command="{Binding RemoveSavedSearchCommand}" />
+                    </WrapPanel>
+                </StackPanel>
                 <ItemsControl ItemsSource="{Binding FilterChips}" Margin="0,4,0,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
