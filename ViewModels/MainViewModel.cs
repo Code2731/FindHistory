@@ -1044,6 +1044,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public bool HasSelectedItem => SelectedItem is not null;
+
     public RecentItem? SelectedItem
     {
         get => _selectedItem;
@@ -1055,6 +1057,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 RevealCommand.RaiseCanExecuteChanged();
                 CopyPathCommand.RaiseCanExecuteChanged();
                 DeleteHistoryCommand.RaiseCanExecuteChanged();
+                OnPropertyChanged(nameof(HasSelectedItem));
             }
         }
     }

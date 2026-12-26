@@ -332,6 +332,26 @@ public partial class MainWindow : Window
         {
             _viewModel.OpenCommand.Execute(null);
             e.Handled = true;
+            return;
+        }
+        if (e.Key is not (Key.Apps or Key.F10) ||
+            (e.Key == Key.F10 && Keyboard.Modifiers != ModifierKeys.Shift) ||
+            ResultsGrid.SelectedItem is not { } selectedItem)
+        {
+            return;
+        }
+
+        ResultsGrid.ScrollIntoView(selectedItem);
+        ResultsGrid.UpdateLayout();
+        if (ResultsGrid.ItemContainerGenerator.ContainerFromItem(selectedItem) is DataGridRow row &&
+            row.ContextMenu is { } contextMenu)
+        {
+            contextMenu.PlacementTarget = row;
+            contextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            contextMenu.HorizontalOffset = 0;
+            contextMenu.VerticalOffset = 0;
+            contextMenu.IsOpen = true;
+            e.Handled = true;
         }
     }
 

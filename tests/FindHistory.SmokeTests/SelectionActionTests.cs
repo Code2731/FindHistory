@@ -35,11 +35,17 @@ internal static class SelectionActionTests
         await vm.InitializeAsync();
         await WaitUntilAsync(() => vm.Items.Count == 1, TimeSpan.FromSeconds(5));
 
-        Check(!vm.CopyPathCommand.CanExecute(null),
-            "Copy path command was enabled without a selected item.");
+        Check(!vm.HasSelectedItem && !vm.CopyPathCommand.CanExecute(null),
+            "Selection actions were enabled without a selected item.");
+        var selectionNotifications = 0;
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.HasSelectedItem)) selectionNotifications++;
+        };
         vm.SelectedItem = vm.Items.Single();
-        Check(vm.CopyPathCommand.CanExecute(null),
-            "Copy path command was disabled for a selected item.");
+        Check(vm.HasSelectedItem && vm.CopyPathCommand.CanExecute(null) &&
+              selectionNotifications == 1,
+            "Copy path command or selection state was not updated for a selected item.");
         vm.CopyPathCommand.Execute(null);
         Check(copied == targetPath &&
               vm.StatusText == "항목 경로를 클립보드에 복사했습니다.",
@@ -74,6 +80,9 @@ internal static class SelectionActionTests
         vm.ClearSearchCommand.Execute(null);
         Check(vm.SearchText.Length == 0 && !vm.ClearSearchCommand.CanExecute(null),
             "Escape clear-search command did not clear the query or update its state.");
+        vm.SelectedItem = null;
+        Check(!vm.HasSelectedItem && !vm.CopyPathCommand.CanExecute(null),
+            "Selection state did not clear after deselecting the result.");
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)

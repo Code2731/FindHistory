@@ -58,6 +58,15 @@ internal static class ResultContextMenuTests
                   GetAttribute(element, "Property") == "ContextMenu" &&
                   GetAttribute(element, "Value") == "{StaticResource ResultRowContextMenu}"),
             "Result grid is not wired to select rows on right-click and show the row context menu.");
+        Check(xaml.Descendants().Any(element =>
+                element.Name.LocalName == "Button" &&
+                GetAttribute(element, "Content") == "{loc:Translate '상세'}" &&
+                GetAttribute(element, "IsEnabled") == "{Binding HasSelectedItem}"),
+            "Details button was not disabled when no result item is selected.");
+        Check(codeBehind.Contains("Key.Apps", StringComparison.Ordinal) &&
+              codeBehind.Contains("Key.F10", StringComparison.Ordinal) &&
+              codeBehind.Contains("PlacementMode.Bottom", StringComparison.Ordinal),
+            "Keyboard context menu invocation was not wired for the result grid.");
 
         var previousLanguage = LocalizationManager.Instance.Language;
         try

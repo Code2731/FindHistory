@@ -643,6 +643,7 @@
                        AutomationProperties.LiveSetting="Polite"
                        FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             <Button Grid.Column="1" Content="{loc:Translate '상세'}" Click="OnItemDetailsClick"
+                    IsEnabled="{Binding HasSelectedItem}"
                     ToolTip="{loc:Translate '선택한 항목의 수집원별 상세 정보를 확인합니다'}" />
             <Button Grid.Column="3" Content="{loc:Translate '경로 복사'}" Command="{Binding CopyPathCommand}"
                     Style="{StaticResource QuietButton}"
