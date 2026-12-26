@@ -340,7 +340,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["현재 결과 CSV 파일 (*.csv)|*.csv"] = "Current results CSV files (*.csv)|*.csv",
             ["현재 결과 JSON 파일 (*.json)|*.json"] = "Current results JSON files (*.json)|*.json",
             ["Windows 시작 시 백그라운드 실행"] = "Run in the background when Windows starts",
-            ["현재 검색 조건에 이름을 붙여 저장합니다. 이름은 최대 64자이며 중복할 수 없습니다."] = "Name and save the current search. Names can have up to 64 characters and must be unique.",
+            ["현재 검색 조건에 이름을 붙여 저장합니다. 이름은 최대 64자이며, 같은 이름이 있으면 덮어쓸 수 있습니다."] =
+                "Name and save the current search. Names can have up to 64 characters, and an existing name can be overwritten.",
             ["이름을 입력하세요."] = "Enter a name.",
             ["같은 이름의 검색이 이미 있습니다."] = "A search with this name already exists.",
             ["취소"] = "Cancel", ["저장"] = "Save",
@@ -562,6 +563,11 @@ public sealed class LocalizationManager : INotifyPropertyChanged
         if (koreanText.StartsWith('\'') && koreanText.EndsWith(removedSuffix, StringComparison.Ordinal))
         {
             return $"Removed saved search '{koreanText[1..^removedSuffix.Length]}'.";
+        }
+        const string overwrittenSuffix = "' 저장 검색을 덮어썼습니다.";
+        if (koreanText.StartsWith('\'') && koreanText.EndsWith(overwrittenSuffix, StringComparison.Ordinal))
+        {
+            return $"Overwrote saved search '{koreanText[1..^overwrittenSuffix.Length]}'.";
         }
         const string openedSuffix = "에 열었던 파일을 표시합니다.";
         if (koreanText.EndsWith(openedSuffix, StringComparison.Ordinal))

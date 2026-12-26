@@ -408,7 +408,7 @@ public sealed class AppSettingsService
         return result.ToArray();
     }
 
-    public bool AddSavedSearch(SavedSearch savedSearch)
+    private static string ValidateSavedSearchName(SavedSearch savedSearch)
     {
         ArgumentNullException.ThrowIfNull(savedSearch);
         var name = savedSearch.Name?.Trim();
@@ -424,6 +424,12 @@ public sealed class AppSettingsService
                 "Saved search names can have up to {0} characters.",
                 MaxSavedSearchNameLength), nameof(savedSearch));
         }
+        return name;
+    }
+
+    public bool AddSavedSearch(SavedSearch savedSearch)
+    {
+        var name = ValidateSavedSearchName(savedSearch);
 
         var searches = _settings.SavedSearches.ToList();
         if (searches.Any(existing => string.Equals(existing.Name?.Trim(), name,
@@ -443,6 +449,25 @@ public sealed class AppSettingsService
         Save(updatedSettings);
         _settings = updatedSettings;
         return true;
+    }
+
+    public SavedSearch? UpdateSavedSearchByName(SavedSearch savedSearch)
+    {
+        var name = ValidateSavedSearchName(savedSearch);
+        var searches = _settings.SavedSearches.ToList();
+        var index = searches.FindIndex(existing =>
+            string.Equals(existing.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var updated = savedSearch with { Id = searches[index].Id, Name = name };
+        searches[index] = updated;
+        var updatedSettings = _settings with { SavedSearches = searches };
+        Save(updatedSettings);
+        _settings = updatedSettings;
+        return updated;
     }
 
     public void RemoveSavedSearch(Guid id)

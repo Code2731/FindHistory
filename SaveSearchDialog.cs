@@ -14,6 +14,7 @@ internal sealed class SaveSearchDialog : Window
     private readonly IReadOnlyCollection<string> _existingNames;
 
     public string SearchName => _nameBox.Text.Trim();
+    public bool OverwriteExisting { get; private set; }
 
     public SaveSearchDialog(IReadOnlyCollection<string> existingNames)
     {
@@ -46,7 +47,7 @@ internal sealed class SaveSearchDialog : Window
         var description = new TextBlock
         {
             Text = LocalizationManager.Instance.Translate(
-                "현재 검색 조건에 이름을 붙여 저장합니다. 이름은 최대 64자이며 중복할 수 없습니다."),
+                "현재 검색 조건에 이름을 붙여 저장합니다. 이름은 최대 64자이며, 같은 이름이 있으면 덮어쓸 수 있습니다."),
             TextWrapping = TextWrapping.Wrap
         };
         description.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
@@ -73,11 +74,25 @@ internal sealed class SaveSearchDialog : Window
             if (_existingNames.Any(name => string.Equals(name?.Trim(), SearchName,
                     StringComparison.OrdinalIgnoreCase)))
             {
-                _validationMessage.Text = LocalizationManager.Instance.Translate(
-                    "같은 이름의 검색이 이미 있습니다.");
-                _nameBox.Focus();
-                _nameBox.SelectAll();
-                return;
+                var answer = System.Windows.MessageBox.Show(
+                    this,
+                    LocalizationManager.Instance.Format(
+                        "'{0}' 이름의 저장 검색이 이미 있습니다.\n현재 검색 조건으로 덮어쓸까요?",
+                        "A saved search named '{0}' already exists.\nOverwrite it with the current search conditions?",
+                        SearchName),
+                    LocalizationManager.Instance.Translate("검색 저장"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                if (answer != MessageBoxResult.Yes)
+                {
+                    _nameBox.Focus();
+                    _nameBox.SelectAll();
+                    return;
+                }
+                OverwriteExisting = true;
+            }
+            else
+            {
+                OverwriteExisting = false;
             }
 
             DialogResult = true;

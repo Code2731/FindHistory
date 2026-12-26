@@ -2736,7 +2736,9 @@ try
            LocalizationManager.Instance.Translate("검색 인덱스 재구축") == "Rebuild search index" &&
            LocalizationManager.Instance.Translate("화면 테마") == "Color theme",
         "영어 번역을 불러오지 못했습니다.");
-    Assert(LocalizationManager.Instance.Translate("검색 실패: test") == "Search failed: test",
+    Assert(LocalizationManager.Instance.Translate("검색 실패: test") == "Search failed: test" &&
+           LocalizationManager.Instance.Translate("'Test' 저장 검색을 덮어썼습니다.") ==
+           "Overwrote saved search 'Test'.",
         "동적 상태 메시지를 영어로 번역하지 못했습니다.");
     LocalizationManager.Instance.SetLanguage("ko");
     Assert(LocalizationManager.Instance.Translate("최근 기록") == "최근 기록",
@@ -2747,6 +2749,38 @@ try
     reloadedSettings.RemoveSavedSearch(savedSearch.Id);
     Assert(new AppSettingsService(settingsPath).SavedSearches.Count == 0,
         "저장 검색 삭제가 설정 파일에 반영되지 않았습니다.");
+
+    var overwriteSettingsPath = Path.Combine(testRoot, "saved-search-overwrite.json");
+    var overwriteSettings = new AppSettingsService(overwriteSettingsPath);
+    var originalSearch = savedSearch with { Id = Guid.NewGuid(), Name = "Overwrite Target" };
+    var otherSearch = savedSearch with { Id = Guid.NewGuid(), Name = "Keep Other" };
+    Assert(overwriteSettings.AddSavedSearch(originalSearch) &&
+           overwriteSettings.AddSavedSearch(otherSearch),
+        "저장 검색 덮어쓰기 테스트 준비에 실패했습니다.");
+    var updatedSearch = originalSearch with
+    {
+        Name = "  overwrite target  ",
+        SearchText = "updated",
+        Extension = "pdf",
+        Folder = Path.Combine(testRoot, "updated-folder"),
+        CalendarDayCount = 30
+    };
+    var storedUpdate = overwriteSettings.UpdateSavedSearchByName(updatedSearch);
+    Assert(storedUpdate is not null && storedUpdate.Id == originalSearch.Id &&
+           storedUpdate.Name == "overwrite target" && storedUpdate.SearchText == "updated" &&
+           storedUpdate.Extension == "pdf" &&
+           storedUpdate.Folder == Path.Combine(testRoot, "updated-folder") &&
+           storedUpdate.CalendarDayCount == 30 &&
+           overwriteSettings.SavedSearches.Count == 2 &&
+           overwriteSettings.SavedSearches.Single(search => search.Id == otherSearch.Id) == otherSearch &&
+           new AppSettingsService(overwriteSettingsPath).SavedSearches
+               .Single(search => search.Id == originalSearch.Id) == storedUpdate,
+        "같은 이름의 저장 검색을 기존 ID와 다른 항목을 유지한 채 덮어쓰지 못했습니다.");
+    Assert(overwriteSettings.UpdateSavedSearchByName(updatedSearch with { Name = "Missing" }) is null,
+        "없는 저장 검색 이름을 덮어쓴 것으로 보고했습니다.");
+    await AssertThrowsAsync(
+        () => Task.Run(() => overwriteSettings.UpdateSavedSearchByName(updatedSearch with { Name = " " })),
+        "빈 이름으로 저장 검색 덮어쓰기를 거부하지 않았습니다.");
 
     var cappedSettings = new AppSettingsService(Path.Combine(testRoot, "saved-search-limit.json"));
     for (var index = 0; index < AppSettingsService.MaxSavedSearches; index++)
@@ -4142,7 +4176,7 @@ try
     await RecentSearchTests.RunAsync(testRoot);
     await UpdateTests.RunAsync(testRoot);
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·접근성 정적 감사·결과 우클릭 메뉴·결과 키보드 메뉴·메인 필터 레이아웃·영어 번역 감사·단일 인스턴스 창 활성화·창 위치/크기 기억·설정 내보내기/가져오기·손상된 설정 복구·복구 백업 안내·결과 경로 복사·키보드 단축키·로그 경로 비식별화·최근 검색어 제안·개별 삭제·자동 백업 상태·업데이트 확인·다운로드·진행률·취소·SHA-256 검증, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·접근성 정적 감사·결과 우클릭 메뉴·결과 키보드 메뉴·메인 필터 레이아웃·영어 번역 감사·단일 인스턴스 창 활성화·창 위치/크기 기억·설정 내보내기/가져오기·저장 검색 덮어쓰기·손상된 설정 복구·복구 백업 안내·결과 경로 복사·키보드 단축키·로그 경로 비식별화·최근 검색어 제안·개별 삭제·자동 백업 상태·업데이트 확인·다운로드·진행률·취소·SHA-256 검증, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {

@@ -417,17 +417,43 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             SelectedSource.Source, SelectedApplication.Value, SelectedApplication.NoApplication);
         try
         {
-            if (!_settings.AddSavedSearch(savedSearch))
+            var overwrite = dialog.OverwriteExisting;
+            SavedSearch stored;
+            if (overwrite)
             {
-                StatusText = LocalizationManager.Instance.Format(
-                    "저장 검색은 최대 {0}개까지 보관할 수 있습니다.",
-                    "You can save up to {0} searches.", AppSettingsService.MaxSavedSearches);
-                return;
+                var updated = _settings.UpdateSavedSearchByName(savedSearch);
+                if (updated is null)
+                {
+                    if (!_settings.AddSavedSearch(savedSearch))
+                    {
+                        ShowSavedSearchLimit();
+                        return;
+                    }
+                    overwrite = false;
+                    stored = _settings.SavedSearches.Single(search =>
+                        string.Equals(search.Name?.Trim(), savedSearch.Name,
+                            StringComparison.OrdinalIgnoreCase));
+                }
+                else
+                {
+                    stored = updated;
+                }
+            }
+            else
+            {
+                if (!_settings.AddSavedSearch(savedSearch))
+                {
+                    ShowSavedSearchLimit();
+                    return;
+                }
+                stored = savedSearch;
             }
 
             SavedSearches = _settings.SavedSearches.ToArray();
-            SelectedSavedSearch = savedSearch;
-            StatusText = $"'{savedSearch.Name}' 검색을 저장했습니다.";
+            SelectedSavedSearch = stored;
+            StatusText = overwrite
+                ? $"'{stored.Name}' 저장 검색을 덮어썼습니다."
+                : $"'{stored.Name}' 검색을 저장했습니다.";
         }
         catch (Exception ex)
         {
@@ -435,6 +461,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             StatusText = $"검색 저장 실패: {ex.Message}";
         }
     }
+
+    private void ShowSavedSearchLimit() =>
+        StatusText = LocalizationManager.Instance.Format(
+            "저장 검색은 최대 {0}개까지 보관할 수 있습니다.",
+            "You can save up to {0} searches.", AppSettingsService.MaxSavedSearches);
 
     private void RemoveSelectedSavedSearch()
     {
