@@ -421,6 +421,35 @@ public partial class App : System.Windows.Application
         _window.Activate();
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        var wasExiting = _isExiting;
+        if (!_isExiting)
+        {
+            if (!_isScreenshotRun)
+            {
+                SaveWindowPlacement();
+            }
+            _isExiting = true;
+            _log.Information("Windows session ending; window placement saved.");
+        }
+        base.OnSessionEnding(e);
+        if (e.Cancel)
+        {
+            _isExiting = wasExiting;
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (!_isExiting && !_isScreenshotRun)
+        {
+            SaveWindowPlacement();
+            _log.Information("Application exiting; window placement saved.");
+        }
+        base.OnExit(e);
+    }
+
     private void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         if (_isExiting)
