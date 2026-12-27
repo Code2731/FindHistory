@@ -3153,23 +3153,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         try
         {
-            if (WebUriRules.IsWebAddress(SelectedItem.TargetPath))
+            var target = RevealTargetResolver.Resolve(SelectedItem.TargetPath);
+            switch (target.Kind)
             {
-                Process.Start(new ProcessStartInfo(SelectedItem.TargetPath) { UseShellExecute = true });
-                StatusText = LocalizationManager.Instance.Format(
-                    "{0} 웹 주소 열기", "Open web address {0}", SelectedItem.DisplayName);
-            }
-            else if (Directory.Exists(SelectedItem.TargetPath))
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{SelectedItem.TargetPath}\"") { UseShellExecute = true });
-            }
-            else if (File.Exists(SelectedItem.TargetPath))
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{SelectedItem.TargetPath}\"") { UseShellExecute = true });
-            }
-            else
-            {
-                StatusText = LocalizationManager.Instance.Translate("파일 위치를 찾을 수 없습니다.");
+                case RevealTargetKind.WebAddress:
+                    Process.Start(new ProcessStartInfo(target.Path!) { UseShellExecute = true });
+                    StatusText = LocalizationManager.Instance.Format(
+                        "{0} 웹 주소 열기", "Open web address {0}", SelectedItem.DisplayName);
+                    break;
+                case RevealTargetKind.Directory:
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{target.Path}\"")
+                        { UseShellExecute = true });
+                    break;
+                case RevealTargetKind.File:
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{target.Path}\"")
+                        { UseShellExecute = true });
+                    break;
+                case RevealTargetKind.ParentFolder:
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{target.Path}\"")
+                        { UseShellExecute = true });
+                    StatusText = LocalizationManager.Instance.Translate(
+                        "파일을 찾을 수 없어 상위 폴더를 열었습니다.");
+                    break;
+                default:
+                    StatusText = LocalizationManager.Instance.Translate("파일 위치를 찾을 수 없습니다.");
+                    break;
             }
         }
         catch (Exception ex)
