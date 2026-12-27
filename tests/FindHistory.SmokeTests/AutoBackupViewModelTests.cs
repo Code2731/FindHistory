@@ -26,17 +26,22 @@ internal static class AutoBackupViewModelTests
 
         Check(vm.AutoBackupStatusText == "자동 백업이 꺼져 있습니다.",
             "Disabled automatic backup status was not shown.");
-        settings.SetAutoBackup(true, 2);
-        Check(vm.AutoBackupStatusText == "아직 자동 백업을 확인하지 않았습니다.",
-            "Unchecked automatic backup status was not shown.");
+        vm.AutoBackupRetention = 2;
+        Check(vm.AutoBackupStatusText == "자동 백업이 꺼져 있습니다.",
+            "Changing retention while disabled started a backup or changed status.");
 
         var statusEvents = 0;
         autoBackup.StatusChanged += (_, _) => statusEvents++;
-        await autoBackup.CheckAsync();
+        vm.AutoBackupEnabled = true;
+        await WaitUntilAsync(() =>
+            autoBackup.GetStatus().LastCheckSucceeded == true &&
+            statusEvents >= 1 &&
+            Directory.Exists(backupDirectory) &&
+            Directory.GetFiles(backupDirectory, "*.fhbackup").Length == 1);
         var successTime = now.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
         Check(statusEvents == 1 && autoBackup.GetStatus().BackupCount == 1 &&
               vm.AutoBackupStatusText == $"최근 자동 백업: {successTime} · 관리 백업 1개",
-            "Successful automatic backup status was not recorded or exposed.");
+            "Enabling automatic backup did not check immediately or expose its status.");
         var report = await vm.BuildDiagnosticsReportAsync();
         Check(report.Contains("자동 백업: 사용", StringComparison.Ordinal) &&
               report.Contains($"최근 자동 백업: {now.ToLocalTime():yyyy-MM-dd HH:mm:ss}", StringComparison.Ordinal) &&
@@ -85,6 +90,19 @@ internal static class AutoBackupViewModelTests
         finally
         {
             LocalizationManager.Instance.SetLanguage(previousLanguage);
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException("Automatic backup check after enabling timed out.");
+            }
+            await Task.Delay(20);
         }
     }
 

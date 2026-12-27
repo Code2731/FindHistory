@@ -1777,9 +1777,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void SaveAutoBackupSettings(bool enabled, int retention)
     {
+        var saved = false;
         try
         {
             _settings.SetAutoBackup(enabled, retention);
+            saved = true;
             StatusText = LocalizationManager.Instance.Format(
                 "자동 백업 설정을 저장했습니다.", "Automatic backup settings saved.");
         }
@@ -1794,6 +1796,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(AutoBackupEnabled));
         OnPropertyChanged(nameof(AutoBackupRetention));
         OnPropertyChanged(nameof(AutoBackupStatusText));
+        if (saved && enabled)
+        {
+            _ = CheckAutoBackupAfterSettingChangeAsync();
+        }
+    }
+
+    private async Task CheckAutoBackupAfterSettingChangeAsync()
+    {
+        var service = _autoBackup;
+        if (service is null || _disposed)
+        {
+            return;
+        }
+        try
+        {
+            await service.CheckAsync();
+        }
+        catch (ObjectDisposedException) when (_disposed)
+        {
+            // Shutdown may dispose the service while an immediate check is still queued.
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Automatic backup check after a settings change failed.", ex);
+        }
     }
 
     private void OnAutoBackupStatusChanged(object? sender, EventArgs e) =>

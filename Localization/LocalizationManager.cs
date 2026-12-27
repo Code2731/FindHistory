@@ -58,7 +58,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["조회 시점의 크기입니다. 백업 파일은 포함하지 않습니다. 빈 페이지 크기는 예상 회수량입니다."] = "Sizes are a snapshot. Backup files are excluded. Free pages indicate estimated reclaimable space.",
             ["공간 정리는 기록을 삭제하지 않습니다. 작업 중 검색과 수집은 대기합니다. 추가 디스크 공간이 필요할 수 있습니다."] = "Compaction preserves history. Search and capture wait during compaction. Extra disk space may be required.",
             ["자동 백업 사용"] = "Enable automatic backups",
-            ["앱 실행 중 하루에 한 번 백업합니다. 설정 변경은 1분 이내에 적용됩니다."] = "Back up once a day while the app is running. Settings apply within one minute.",
+            ["앱 실행 중 하루에 한 번 백업합니다. 자동 백업을 켜거나 보관 개수를 바꾸면 즉시 확인합니다."] =
+                "Back up once a day while the app is running. Enabling automatic backup or changing retention checks immediately.",
             ["DB별 보관 개수"] = "Backups per database",
             ["자동 백업만 정리합니다. 수동 백업과 복원 전 안전 사본은 유지합니다."] = "Only automatic backups are pruned. Manual backups and pre-restore safety copies are kept.",
             ["자동 백업"] = "Automatic backup",
