@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using FindHistory.Localization;
 using FindHistory.ViewModels;
 using Forms = System.Windows.Forms;
@@ -286,6 +287,9 @@ public partial class StorageSettingsWindow : Window
         finally { IsEnabled = true; }
     }
 
+    private void OnExcludedFolderSelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        RemoveExcludedFolderButton.IsEnabled = ExcludedFolderList.SelectedItem is string;
+
     private async void OnRemoveExcludedFolderClick(object sender, RoutedEventArgs e)
     {
         if (ExcludedFolderList.SelectedItem is not string path) return;
@@ -296,7 +300,11 @@ public partial class StorageSettingsWindow : Window
                 System.Windows.MessageBox.Show(this, _viewModel.StatusText, T("제외 폴더"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        finally { IsEnabled = true; }
+        finally
+        {
+            IsEnabled = true;
+            RemoveExcludedFolderButton.IsEnabled = ExcludedFolderList.SelectedItem is string;
+        }
     }
 
     private async void OnRefreshStorageClick(object sender, RoutedEventArgs e)

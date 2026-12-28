@@ -21,16 +21,22 @@ public partial class ProjectSettingsWindow : Window
 
     private void OnProjectSelected(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (ProjectList.SelectedItem is not ProjectDefinition project) return;
+        if (ProjectList.SelectedItem is not ProjectDefinition project)
+        {
+            DeleteProjectButton.IsEnabled = false;
+            return;
+        }
         _editingId = project.Id;
         ProjectName.Text = project.Name;
         ProjectFolder.Text = project.Folder;
+        DeleteProjectButton.IsEnabled = true;
     }
 
     private void OnNewProject(object sender, RoutedEventArgs e)
     {
         _editingId = null;
         ProjectList.SelectedItem = null;
+        DeleteProjectButton.IsEnabled = false;
         ProjectName.Clear();
         ProjectFolder.Clear();
         ProjectName.Focus();

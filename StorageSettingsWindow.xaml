@@ -478,6 +478,7 @@
                            Style="{StaticResource SecondaryText}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <ListBox x:Name="ExcludedFolderList" ItemsSource="{Binding ExcludedFolders}" MaxHeight="130"
                          MinHeight="52" Margin="0,8,0,0" Background="{DynamicResource PageBrush}"
+                         SelectionChanged="OnExcludedFolderSelectionChanged"
                          AutomationProperties.Name="{loc:Translate '제외 폴더'}"
                          Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrush}"
                          ScrollViewer.HorizontalScrollBarVisibility="Auto">
@@ -496,7 +497,8 @@
                 </ListBox>
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <Button Content="{loc:Translate '제외 폴더 추가'}" Click="OnAddExcludedFolderClick" />
-                    <Button Content="{loc:Translate '선택 해제'}" Click="OnRemoveExcludedFolderClick"
+                    <Button x:Name="RemoveExcludedFolderButton" Content="{loc:Translate '선택 해제'}"
+                            Click="OnRemoveExcludedFolderClick" IsEnabled="False"
                             Style="{StaticResource QuietButton}" Margin="12,0,0,0" />
                 </StackPanel>
             </StackPanel>
@@ -508,7 +510,8 @@
             </Grid.ColumnDefinitions>
             <CheckBox Content="{loc:Translate 'Windows 시작 시 백그라운드 실행'}"
                       IsChecked="{Binding AutoStartEnabled, Mode=TwoWay}" />
-            <Button Grid.Column="1" Content="{loc:Translate '닫기'}" Click="OnCloseClick" MinWidth="82" />
+            <Button Grid.Column="1" Content="{loc:Translate '닫기'}" Click="OnCloseClick"
+                    IsCancel="True" MinWidth="82" />
         </Grid>
         </StackPanel>
     </Grid>

@@ -83,7 +83,7 @@
                       ToolTip="{loc:Translate '진단 보고서에서 Windows 경로와 URL을 가립니다'}"
                       Click="OnMaskSensitivePathsClick" />
             <Button Grid.Column="6" Content="{loc:Translate '닫기'}" Style="{StaticResource PrimaryButton}"
-                    Click="OnCloseClick" MinWidth="82" />
+                    Click="OnCloseClick" IsCancel="True" MinWidth="82" />
         </Grid>
     </Grid>
 </Window>

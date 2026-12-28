@@ -76,9 +76,10 @@
             <StackPanel Orientation="Horizontal">
                 <Button Content="{loc:Translate '새 프로젝트'}" Click="OnNewProject" Style="{StaticResource QuietButton}" />
                 <Button Content="{loc:Translate '저장'}" Click="OnSaveProject" Margin="8,0,0,0" />
-                <Button Content="{loc:Translate '삭제'}" Click="OnDeleteProject" Style="{StaticResource QuietButton}" Margin="8,0,0,0" />
+                <Button Content="{loc:Translate '삭제'}" x:Name="DeleteProjectButton" IsEnabled="False"
+                        Click="OnDeleteProject" Style="{StaticResource QuietButton}" Margin="8,0,0,0" />
             </StackPanel>
-            <Button Grid.Column="1" Content="{loc:Translate '닫기'}" Click="OnClose" />
+            <Button Grid.Column="1" Content="{loc:Translate '닫기'}" Click="OnClose" IsCancel="True" />
         </Grid>
     </Grid>
 </Window>

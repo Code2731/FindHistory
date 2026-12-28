@@ -43,7 +43,7 @@
             </Grid.ColumnDefinitions>
             <Button Content="{loc:Translate '정보 복사'}" Click="OnCopyClick" />
             <Button Grid.Column="2" Content="{loc:Translate '닫기'}" Style="{StaticResource PrimaryButton}"
-                    Click="OnCloseClick" MinWidth="82" />
+                    Click="OnCloseClick" IsCancel="True" MinWidth="82" />
         </Grid>
     </Grid>
 </Window>
