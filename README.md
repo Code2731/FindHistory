@@ -67,7 +67,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 사용자 지정 프로젝트 추가·수정·삭제와 프로젝트별 결과 보기
 - 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택
 - 창을 닫은 뒤에도 시스템 트레이에서 백그라운드 기록
-- 트레이 아이콘 왼쪽 클릭 또는 실행 중 재실행으로 기존 창을 복원·활성화하고, 트레이 메뉴에서 기록 일시정지·다시 시작 가능
+- 트레이 아이콘 왼쪽 클릭 또는 실행 중 재실행으로 기존 창을 복원·활성화하고, 트레이 메뉴에서 기록 일시정지·다시 시작, 데이터 저장소·진단 창 열기
 - 메인 창 위치·크기·최대화 상태를 기억하고 재시작 시 현재 모니터 영역 안으로 보정해 복원 — 창 닫기·트레이 종료·Windows 종료/로그오프 시에도 저장, 실행 중 모니터 구성이 바뀌면 현재 가상 화면 안으로 다시 보정
 - 선택적인 Windows 로그인 시 자동 실행
 - 감시 상태·파일 존재 상태 갱신 현황·DB 통계·수집원별 통계·애플리케이션별 통계·마지막 오류를 확인하는 진단 창(기본 켜짐인 경로 가리기 포함)과 DB 무결성 검사·검색 인덱스 재구축 로컬 복구 도구
@@ -460,7 +460,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Moves the current database or switches to an existing `findhistory.db`
 - Exports the complete history and per-open events to CSV or JSON
 - Keeps recording in the system tray after the window is closed
-- Left-clicking the tray icon or re-launching while FindHistory is running restores and activates the existing window; pause and resume recording from the tray menu
+- Left-clicking the tray icon or re-launching while FindHistory is running restores and activates the existing window; pause and resume recording or open Data storage and Diagnostics from the tray menu
 - Remembers the main window position, size, and maximized state, clamped to the current monitor area on restart and re-clamped into the virtual screen when the monitor configuration changes while running; also saves on window close, tray exit, and Windows shutdown/logoff
 - Optional background startup at Windows sign-in
 - Diagnostics window for watcher health, file availability refresh status, database statistics, collection-source statistics, application statistics, and the latest error (with path hiding enabled by default), plus local database integrity check and search index rebuild recovery tools

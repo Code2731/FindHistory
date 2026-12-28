@@ -22,6 +22,8 @@ public partial class App : System.Windows.Application
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _trayOpenItem;
     private Forms.ToolStripMenuItem? _trayPauseItem;
+    private Forms.ToolStripMenuItem? _trayDataStorageItem;
+    private Forms.ToolStripMenuItem? _trayDiagnosticsItem;
     private Forms.ToolStripMenuItem? _trayExitItem;
     private System.Drawing.Icon? _trayApplicationIcon;
     private const string ActivationEventName = "FindHistory.ActivateInstance";
@@ -336,6 +338,12 @@ public partial class App : System.Windows.Application
             }
         };
         menu.Items.Add(_trayPauseItem);
+        _trayDataStorageItem = new Forms.ToolStripMenuItem();
+        _trayDataStorageItem.Click += (_, _) => ShowDataStorageWindow();
+        menu.Items.Add(_trayDataStorageItem);
+        _trayDiagnosticsItem = new Forms.ToolStripMenuItem();
+        _trayDiagnosticsItem.Click += (_, _) => ShowDiagnosticsWindow();
+        menu.Items.Add(_trayDiagnosticsItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         _trayExitItem = new Forms.ToolStripMenuItem();
         _trayExitItem.Click += (_, _) => _ = ExitApplicationAsync();
@@ -380,6 +388,8 @@ public partial class App : System.Windows.Application
         _trayOpenItem?.Text = LocalizationManager.Instance.Translate("FindHistory 열기");
         _trayPauseItem?.Text = LocalizationManager.Instance.Translate(
             _viewModel?.IsRecordingPaused == true ? "기록 다시 시작" : "기록 일시정지");
+        _trayDataStorageItem?.Text = LocalizationManager.Instance.Translate("데이터 저장소");
+        _trayDiagnosticsItem?.Text = LocalizationManager.Instance.Translate("진단");
         _trayExitItem?.Text = LocalizationManager.Instance.Translate("종료");
         if (_trayIcon is not null)
         {
@@ -405,6 +415,26 @@ public partial class App : System.Windows.Application
         }
 
         return (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+    }
+
+    private void ShowDataStorageWindow()
+    {
+        if (_window is null || _viewModel is null)
+        {
+            return;
+        }
+        ShowWindow();
+        new StorageSettingsWindow(_viewModel) { Owner = _window }.ShowDialog();
+    }
+
+    private void ShowDiagnosticsWindow()
+    {
+        if (_window is null || _viewModel is null)
+        {
+            return;
+        }
+        ShowWindow();
+        new DiagnosticsWindow(_viewModel) { Owner = _window }.ShowDialog();
     }
 
     private void ShowWindow()

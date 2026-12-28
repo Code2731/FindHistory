@@ -32,6 +32,19 @@ internal static class AppLifecycleTests
             throw new InvalidOperationException(
                 "Display configuration changes must re-clamp the main window into the virtual screen.");
         }
+        foreach (var member in new[]
+                 {
+                     "_trayDataStorageItem", "_trayDiagnosticsItem",
+                     "ShowDataStorageWindow();", "ShowDiagnosticsWindow();",
+                     "new StorageSettingsWindow(_viewModel) { Owner = _window }.ShowDialog();",
+                     "new DiagnosticsWindow(_viewModel) { Owner = _window }.ShowDialog();"
+                 })
+        {
+            if (!source.Contains(member, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"Tray quick-action wiring is missing: {member}");
+            }
+        }
         return Task.CompletedTask;
     }
 
