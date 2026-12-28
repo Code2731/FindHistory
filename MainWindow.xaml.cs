@@ -102,11 +102,7 @@ public partial class MainWindow : Window
         }
         if (e.Key == Key.Escape && _viewModel.ClearSearchCommand.CanExecute(null))
         {
-            _dismissSuggestions = true;
-            _viewModel.ClearSearchCommand.Execute(null);
-            SearchSuggestionsPopup.IsOpen = false;
-            SearchSuggestionsList.SelectedIndex = -1;
-            SearchBox.CaretIndex = 0;
+            ClearSearchText();
             e.Handled = true;
             return;
         }
@@ -297,6 +293,24 @@ public partial class MainWindow : Window
     private void OnProjectsClick(object sender, RoutedEventArgs e) =>
         new ProjectSettingsWindow(_viewModel) { Owner = this }.ShowDialog();
 
+    private void OnClearSearchClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.ClearSearchCommand.CanExecute(null))
+        {
+            ClearSearchText();
+        }
+        SearchBox.Focus();
+    }
+
+    private void ClearSearchText()
+    {
+        _dismissSuggestions = true;
+        _viewModel.ClearSearchCommand.Execute(null);
+        SearchSuggestionsPopup.IsOpen = false;
+        SearchSuggestionsList.SelectedIndex = -1;
+        SearchBox.CaretIndex = 0;
+    }
+
     private async void OnItemDetailsClick(object sender, RoutedEventArgs e) =>
         await ShowSelectedItemDetailsAsync();
 
@@ -369,6 +383,20 @@ public partial class MainWindow : Window
         {
             _viewModel.RefreshCommand.Execute(null);
             e.Handled = true;
+            return;
+        }
+        if ((e.Key == Key.PageUp || e.Key == Key.PageDown) &&
+            Keyboard.Modifiers == ModifierKeys.Control &&
+            !IsTextEntryFocused())
+        {
+            var pageCommand = e.Key == Key.PageUp
+                ? (ICommand)_viewModel.PreviousPageCommand
+                : _viewModel.NextPageCommand;
+            if (pageCommand.CanExecute(null))
+            {
+                pageCommand.Execute(null);
+                e.Handled = true;
+            }
             return;
         }
         if (e.Key == Key.C &&

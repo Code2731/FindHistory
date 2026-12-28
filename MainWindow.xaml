@@ -110,7 +110,7 @@
                 <Grid Grid.Column="0">
                     <TextBox x:Name="SearchBox"
                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                             FontSize="17" Padding="16,12,82,12"
+                             FontSize="17" Padding="16,12,128,12"
                              AutomationProperties.Name="{loc:Translate '검색'}"
                              ToolTip="{loc:Translate '고급 검색: ext:pdf app:&quot;Sample Player&quot; source:jumplist exists:false after:2026-09-01'}" />
                     <TextBlock Text="{loc:Translate '파일명이나 경로 검색 (예: *.mp4)'}" FontSize="16"
@@ -126,6 +126,25 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,64,0"
+                            Content="✕" Click="OnClearSearchClick"
+                            ToolTip="{loc:Translate '검색어 지우기 (Esc)'}"
+                            AutomationProperties.Name="{loc:Translate '검색어 지우기'}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Setter Property="MinWidth" Value="26" />
+                                <Setter Property="MinHeight" Value="26" />
+                                <Setter Property="Padding" Value="4,0" />
+                                <Setter Property="FontSize" Value="11" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SearchText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <Border Background="{DynamicResource SurfaceRaisedBrush}" BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1" CornerRadius="5" Padding="7,3"
                             HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -443,10 +462,12 @@
                         </Style>
                     </StackPanel.Style>
                     <Button Content="{loc:Translate '이전'}" Command="{Binding PreviousPageCommand}"
+                            ToolTip="{loc:Translate '이전 페이지 (Ctrl+PageUp)'}"
                             Style="{StaticResource QuietButton}" MinHeight="26" Padding="8,3" FontSize="11" />
                     <TextBlock Text="{Binding PageText}" Style="{StaticResource SecondaryText}"
                                FontSize="11" VerticalAlignment="Center" Margin="6,0" />
                     <Button Content="{loc:Translate '다음'}" Command="{Binding NextPageCommand}"
+                            ToolTip="{loc:Translate '다음 페이지 (Ctrl+PageDown)'}"
                             Style="{StaticResource QuietButton}" MinHeight="26" Padding="8,3" FontSize="11" />
                 </StackPanel>
             </StackPanel>

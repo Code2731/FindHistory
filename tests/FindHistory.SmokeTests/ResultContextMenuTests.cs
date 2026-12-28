@@ -63,10 +63,19 @@ internal static class ResultContextMenuTests
                 GetAttribute(element, "Content") == "{loc:Translate '상세'}" &&
                 GetAttribute(element, "IsEnabled") == "{Binding HasSelectedItem}"),
             "Details button was not disabled when no result item is selected.");
+        Check(xaml.Descendants().Any(element =>
+                element.Name.LocalName == "Button" &&
+                GetAttribute(element, "Click") == "OnClearSearchClick" &&
+                GetAttribute(element, "AutomationProperties.Name") ==
+                "{loc:Translate '검색어 지우기'}" &&
+                GetAttribute(element, "ToolTip") == "{loc:Translate '검색어 지우기 (Esc)'}"),
+            "Search clear button is missing its wiring, tooltip, or accessible name.");
         Check(codeBehind.Contains("Key.Apps", StringComparison.Ordinal) &&
               codeBehind.Contains("Key.F10", StringComparison.Ordinal) &&
-              codeBehind.Contains("PlacementMode.Bottom", StringComparison.Ordinal),
-            "Keyboard context menu invocation was not wired for the result grid.");
+              codeBehind.Contains("PlacementMode.Bottom", StringComparison.Ordinal) &&
+              codeBehind.Contains("Key.PageUp", StringComparison.Ordinal) &&
+              codeBehind.Contains("Key.PageDown", StringComparison.Ordinal),
+            "Keyboard context menu or pagination shortcuts were not wired for the result grid.");
 
         var previousLanguage = LocalizationManager.Instance.Language;
         try
