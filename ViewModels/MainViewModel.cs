@@ -21,6 +21,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly AppLogService _log;
     private readonly AutoRetentionService? _autoRetention;
     private readonly AutoBackupService? _autoBackup;
+    private readonly FileExistenceMonitor? _existenceMonitor;
     private readonly Action<string> _copyToClipboard;
     private readonly UpdateService _updateService;
     private UpdateCheckResult? _updateResult;
@@ -681,7 +682,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         AutoRetentionService? autoRetention = null,
         UpdateService? updateService = null,
         Action<string>? copyToClipboard = null,
-        AutoBackupService? autoBackup = null)
+        AutoBackupService? autoBackup = null,
+        FileExistenceMonitor? existenceMonitor = null)
     {
         _database = database;
         _monitor = monitor;
@@ -690,6 +692,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _log = log;
         _autoRetention = autoRetention;
         _autoBackup = autoBackup;
+        _existenceMonitor = existenceMonitor;
         if (_autoRetention is not null)
         {
             _autoRetention.StatusChanged += OnAutoRetentionStatusChanged;
@@ -2669,6 +2672,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                     builder.AppendLine($"{Label("마지막 자동 보존 오류")}: {autoRetention.LastFailureType ?? Label("알 수 없음")}");
                 }
             }
+        }
+        builder.AppendLine()
+            .AppendLine(isEnglish ? "[File availability]" : "[파일 존재 상태]");
+        if (_existenceMonitor is null)
+        {
+            builder.AppendLine(Label("사용 안 함"));
+        }
+        else
+        {
+            var existence = _existenceMonitor.GetStatus();
+            builder.AppendLine($"{Label("상태")}: {Label(existence.Started ? "사용" : "사용 안 함")}");
+            builder.AppendLine($"{Label("마지막 확인 시각")}: " +
+                               (existence.LastCheckUtc is { } existenceCheckedAt
+                                   ? FormatLocalTime(existenceCheckedAt)
+                                   : Label("없음")));
+            builder.AppendLine($"{Label("마지막 확인 항목 수")}: {existence.LastCheckedItems:N0}");
+            builder.AppendLine($"{Label("마지막 변경 항목 수")}: {existence.LastChangedItems:N0}");
+            builder.AppendLine($"{Label("마지막 오류")}: " +
+                               (existence.LastCheckSucceeded == false
+                                   ? existence.LastFailureType ?? Label("알 수 없음")
+                                   : Label("없음")));
         }
         if (RecoveredFromCorruptSettings)
         {

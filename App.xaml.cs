@@ -93,9 +93,10 @@ public partial class App : System.Windows.Application
             _monitor = new RecentItemsMonitor(_database, new ShortcutResolver(), log: _log, settings: settings);
             _autoRetention = new AutoRetentionService(_database, settings, _log);
             _autoBackup = new AutoBackupService(_database, settings, _log);
+            _existenceMonitor = new FileExistenceMonitor(_database, _log);
             _viewModel = new MainViewModel(
                 _database, _monitor, new AutoStartService(), settings, _log, _autoRetention,
-                autoBackup: _autoBackup);
+                autoBackup: _autoBackup, existenceMonitor: _existenceMonitor);
             _viewModel.PropertyChanged += OnRecordingPropertyChanged;
             _window = new MainWindow(_viewModel);
             _window.Closing += OnWindowClosing;
@@ -144,7 +145,6 @@ public partial class App : System.Windows.Application
             {
                 _autoBackup.Start();
                 _autoRetention?.Start();
-                _existenceMonitor = new FileExistenceMonitor(_database, _log);
                 _existenceMonitor.HistoryChanged += OnExistenceChanged;
                 _existenceMonitor.Start();
             }
