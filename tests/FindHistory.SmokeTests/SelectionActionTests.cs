@@ -35,7 +35,8 @@ internal static class SelectionActionTests
         await vm.InitializeAsync();
         await WaitUntilAsync(() => vm.Items.Count == 1, TimeSpan.FromSeconds(5));
 
-        Check(!vm.HasSelectedItem && !vm.CopyPathCommand.CanExecute(null),
+        Check(!vm.HasSelectedItem && !vm.CopyPathCommand.CanExecute(null) &&
+              !vm.CheckExistenceCommand.CanExecute(null),
             "Selection actions were enabled without a selected item.");
         var selectionNotifications = 0;
         vm.PropertyChanged += (_, e) =>
@@ -44,7 +45,7 @@ internal static class SelectionActionTests
         };
         vm.SelectedItem = vm.Items.Single();
         Check(vm.HasSelectedItem && vm.CopyPathCommand.CanExecute(null) &&
-              selectionNotifications == 1,
+              vm.CheckExistenceCommand.CanExecute(null) && selectionNotifications == 1,
             "Copy path command or selection state was not updated for a selected item.");
         vm.CopyPathCommand.Execute(null);
         Check(copied == targetPath &&
@@ -81,6 +82,14 @@ internal static class SelectionActionTests
         {
             LocalizationManager.Instance.SetLanguage(previousLanguage);
         }
+
+        await vm.CheckExistenceCommand.ExecuteAsync();
+        Check(vm.StatusText == "파일 존재 상태가 변경되었습니다." &&
+              (await database.SearchAsync("annual", null)).Single().Exists == false,
+            "Immediate existence recheck did not update the stored file status.");
+        await vm.CheckExistenceCommand.ExecuteAsync();
+        Check(vm.StatusText == "파일 존재 상태가 그대로입니다.",
+            "Immediate existence recheck did not report an unchanged status.");
 
         vm.SearchText = "annual";
         Check(vm.ClearSearchCommand.CanExecute(null),

@@ -727,6 +727,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         ToggleRecordingCommand = new AsyncCommand(ToggleRecordingAsync, OnCommandError, () => !IsBusy);
         DeleteHistoryCommand = new AsyncCommand(DeleteHistoryAsync, OnCommandError,
             () => !IsBusy && (SelectedItem is not null || HasActiveHistoryFilter));
+        CheckExistenceCommand = new AsyncCommand(CheckSelectedExistenceAsync, OnCommandError,
+            () => !IsBusy && SelectedItem is not null);
         OpenCommand = new RelayCommand(OpenSelected, () => SelectedItem is not null);
         RevealCommand = new RelayCommand(RevealSelected, () => SelectedItem is not null);
         CopyPathCommand = new RelayCommand(CopySelectedPath, () => SelectedItem is not null);
@@ -920,6 +922,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public AsyncCommand ToggleRecordingCommand { get; }
     public AsyncCommand PreviousPageCommand { get; }
     public AsyncCommand NextPageCommand { get; }
+    public AsyncCommand CheckExistenceCommand { get; }
 
     private void OnCommandError(Exception exception)
     {
@@ -1092,6 +1095,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 OpenCommand.RaiseCanExecuteChanged();
                 RevealCommand.RaiseCanExecuteChanged();
                 CopyPathCommand.RaiseCanExecuteChanged();
+                CheckExistenceCommand.RaiseCanExecuteChanged();
                 DeleteHistoryCommand.RaiseCanExecuteChanged();
                 OnPropertyChanged(nameof(HasSelectedItem));
             }
@@ -2041,6 +2045,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 RefreshCommand.RaiseCanExecuteChanged();
                 ToggleRecordingCommand.RaiseCanExecuteChanged();
                 DeleteHistoryCommand.RaiseCanExecuteChanged();
+                CheckExistenceCommand.RaiseCanExecuteChanged();
                 PreviousPageCommand?.RaiseCanExecuteChanged();
                 NextPageCommand?.RaiseCanExecuteChanged();
             }
@@ -3176,6 +3181,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 : diagnostics.IsStarted
                     ? "감시 복구 필요"
                     : "기록 준비 중";
+    }
+
+    private async Task CheckSelectedExistenceAsync()
+    {
+        if (SelectedItem is not { } item)
+        {
+            return;
+        }
+
+        StatusText = LocalizationManager.Instance.Translate("파일 존재 상태를 확인하는 중…");
+        var result = await _database.RefreshExistenceBatchAsync(
+            item.Id > 0 ? item.Id - 1 : 0, limit: 1);
+        if (result.ChangedItems > 0)
+        {
+            ScheduleReload();
+            StatusText = LocalizationManager.Instance.Translate("파일 존재 상태가 변경되었습니다.");
+        }
+        else
+        {
+            StatusText = LocalizationManager.Instance.Translate("파일 존재 상태가 그대로입니다.");
+        }
     }
 
     private void OpenSelected()

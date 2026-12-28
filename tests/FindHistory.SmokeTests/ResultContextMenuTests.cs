@@ -23,7 +23,10 @@ internal static class ResultContextMenuTests
         var menuItems = contextMenu!.Elements()
             .Where(element => element.Name.LocalName == "MenuItem")
             .ToArray();
-        var expectedKeys = new[] { "열기", "위치 열기", "경로 복사", "상세", "기록 삭제" };
+        var expectedKeys = new[]
+        {
+            "열기", "위치 열기", "경로 복사", "존재 상태 다시 확인", "상세", "기록 삭제"
+        };
         Check(menuItems.Length == expectedKeys.Length,
             "Result row context menu does not contain the expected actions.");
         for (var index = 0; index < expectedKeys.Length; index++)
@@ -44,6 +47,7 @@ internal static class ResultContextMenuTests
             "OnResultContextOpenClick",
             "OnResultContextRevealClick",
             "OnResultContextCopyPathClick",
+            "OnResultContextCheckExistenceClick",
             "OnResultContextDetailsClick",
             "OnResultContextDeleteClick"
         };

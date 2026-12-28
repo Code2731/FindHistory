@@ -249,6 +249,9 @@ public partial class MainWindow : Window
     private void OnResultContextCopyPathClick(object sender, RoutedEventArgs e) =>
         ExecuteCommand(_viewModel.CopyPathCommand);
 
+    private void OnResultContextCheckExistenceClick(object sender, RoutedEventArgs e) =>
+        ExecuteCommand(_viewModel.CheckExistenceCommand);
+
     private void OnResultContextDeleteClick(object sender, RoutedEventArgs e) =>
         ExecuteCommand(_viewModel.DeleteHistoryCommand);
 

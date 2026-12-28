@@ -530,6 +530,9 @@
                             <MenuItem Header="{loc:Translate '경로 복사'}"
                                       AutomationProperties.Name="{loc:Translate '경로 복사'}"
                                       Click="OnResultContextCopyPathClick" />
+                            <MenuItem Header="{loc:Translate '존재 상태 다시 확인'}"
+                                      AutomationProperties.Name="{loc:Translate '존재 상태 다시 확인'}"
+                                      Click="OnResultContextCheckExistenceClick" />
                             <Separator />
                             <MenuItem Header="{loc:Translate '상세'}"
                                       AutomationProperties.Name="{loc:Translate '상세'}"
