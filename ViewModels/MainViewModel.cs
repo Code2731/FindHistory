@@ -690,6 +690,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _log = log;
         _autoRetention = autoRetention;
         _autoBackup = autoBackup;
+        if (_autoRetention is not null)
+        {
+            _autoRetention.StatusChanged += OnAutoRetentionStatusChanged;
+        }
         if (_autoBackup is not null)
         {
             _autoBackup.StatusChanged += OnAutoBackupStatusChanged;
@@ -898,6 +902,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(StorageStatisticsText));
         OnPropertyChanged(nameof(DatabaseEncryptionStatusText));
         OnPropertyChanged(nameof(AutoBackupStatusText));
+        OnPropertyChanged(nameof(AutoRetentionStatusText));
         OnPropertyChanged(nameof(RecoveredSettingsNoticeText));
         OnPropertyChanged(nameof(UpdateCurrentVersionText));
         OnPropertyChanged(nameof(UpdateStatusText));
@@ -1209,6 +1214,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(AutoRetentionEnabled));
             OnPropertyChanged(nameof(AutoRetentionDays));
             OnPropertyChanged(nameof(AutoRetentionMaxItems));
+            OnPropertyChanged(nameof(AutoRetentionStatusText));
             OnPropertyChanged(nameof(IsRecordingPaused));
             OnPropertyChanged(nameof(RecordingToggleText));
             OnPropertyChanged(nameof(ExcludedFolders));
@@ -1839,6 +1845,53 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         private set => SetField(ref _autoRetentionItemOptions, value);
     }
 
+    public string AutoRetentionStatusText =>
+        FormatAutoRetentionStatus(_autoRetention?.GetStatus());
+
+    private static string FormatAutoRetentionStatus(AutoRetentionStatus? status)
+    {
+        if (status is null)
+        {
+            return string.Empty;
+        }
+        if (!status.Enabled)
+        {
+            return LocalizationManager.Instance.Translate("자동 보존이 꺼져 있습니다.");
+        }
+        if (status.LastCheckSucceeded == false)
+        {
+            var failureTime = status.LastCheckUtc is { } checkedAt
+                ? checkedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                : LocalizationManager.Instance.Translate("없음");
+            var failureType = status.LastFailureType ??
+                              LocalizationManager.Instance.Translate("알 수 없음");
+            return LocalizationManager.Instance.Format(
+                "마지막 확인 실패: {0} ({1})",
+                "Last check failed: {0} ({1})", failureTime, failureType);
+        }
+        if (status.LastCheckSucceeded is null)
+        {
+            return LocalizationManager.Instance.Translate("아직 자동 보존을 확인하지 않았습니다.");
+        }
+        var cleanupTime = status.LastCheckUtc is { } lastCheck
+            ? lastCheck.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+            : LocalizationManager.Instance.Translate("없음");
+        if (status.LastDeletedItems > 0 || status.LastDeletedEvents > 0)
+        {
+            return LocalizationManager.Instance.Format(
+                "마지막 정리: {0} · 항목 {1:N0}개 · 이벤트 {2:N0}개 삭제",
+                "Last cleanup: {0} · {1:N0} items and {2:N0} events removed",
+                cleanupTime, status.LastDeletedItems, status.LastDeletedEvents);
+        }
+        return LocalizationManager.Instance.Format(
+            "마지막 정리: {0} · 삭제된 기록 없음",
+            "Last cleanup: {0} · No history removed", cleanupTime);
+    }
+
+    private void OnAutoRetentionStatusChanged(object? sender, EventArgs e) =>
+        PostToUi(() => OnPropertyChanged(nameof(AutoRetentionStatusText)),
+            "automatic retention status update");
+
     public bool AutoRetentionEnabled
     {
         get => _settings.AutoRetentionEnabled;
@@ -1911,6 +1964,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(AutoRetentionEnabled));
         OnPropertyChanged(nameof(AutoRetentionDays));
         OnPropertyChanged(nameof(AutoRetentionMaxItems));
+        OnPropertyChanged(nameof(AutoRetentionStatusText));
     }
 
     private void TriggerAutoRetentionCheck()
@@ -2584,6 +2638,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 if (autoBackup.LastCheckSucceeded == false)
                 {
                     builder.AppendLine($"{Label("마지막 자동 백업 오류")}: {autoBackup.LastFailureType ?? Label("알 수 없음")}");
+                }
+            }
+        }
+        if (_autoRetention is not null)
+        {
+            var autoRetention = _autoRetention.GetStatus();
+            builder.AppendLine($"{Label("자동 보존")}: {Label(autoRetention.Enabled ? "사용" : "사용 안 함")}");
+            if (autoRetention.Enabled)
+            {
+                builder.AppendLine($"{Label("마지막 자동 보존 확인")}: " +
+                                   (autoRetention.LastCheckUtc is { } lastRetentionCheck
+                                       ? FormatLocalTime(lastRetentionCheck)
+                                       : Label("없음")));
+                builder.AppendLine($"{Label("마지막 자동 보존 삭제")}: " +
+                                   (autoRetention.LastCheckSucceeded == true
+                                       ? LocalizationManager.Instance.Format(
+                                           "항목 {0:N0}개 · 이벤트 {1:N0}개",
+                                           "{0:N0} items · {1:N0} events",
+                                           autoRetention.LastDeletedItems,
+                                           autoRetention.LastDeletedEvents)
+                                       : Label("없음")));
+                if (autoRetention.LastCheckSucceeded == false)
+                {
+                    builder.AppendLine($"{Label("마지막 자동 보존 오류")}: {autoRetention.LastFailureType ?? Label("알 수 없음")}");
                 }
             }
         }
@@ -3278,6 +3356,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_autoRetention is not null)
         {
             _autoRetention.HistoryPruned -= OnHistoryPruned;
+            _autoRetention.StatusChanged -= OnAutoRetentionStatusChanged;
         }
         if (_autoBackup is not null)
         {

@@ -296,6 +296,8 @@
                 <TextBlock Text="{loc:Translate '자동 보존'}" FontSize="14" FontWeight="SemiBold" />
                 <CheckBox Content="{loc:Translate '자동 보존 사용'}" Margin="0,8,0,0"
                           IsChecked="{Binding AutoRetentionEnabled, Mode=TwoWay}" />
+                <TextBlock Text="{Binding AutoRetentionStatusText}" Style="{StaticResource SecondaryText}"
+                           FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <TextBlock Text="{loc:Translate '앱 실행 중 기준을 넘은 오래된 기록을 정리합니다. 설정을 바꾸면 즉시 한 번 적용하고 이후 주기적으로 확인합니다. Windows 최근 항목과 실제 파일은 삭제하지 않습니다.'}"
                            Style="{StaticResource SecondaryText}" FontSize="11"
                            TextWrapping="Wrap" Margin="0,6,0,0" />

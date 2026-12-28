@@ -18,11 +18,18 @@ public sealed class AutoRetentionService : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _stop = new();
     private readonly object _lifecycleLock = new();
+    private readonly object _statusLock = new();
     private Task? _worker;
     private Task? _disposeTask;
     private int _disposed;
+    private DateTimeOffset? _lastCheckUtc;
+    private bool? _lastCheckSucceeded;
+    private long _lastDeletedItems;
+    private long _lastDeletedEvents;
+    private string? _lastFailureType;
 
     public event EventHandler<HistoryDeletionResult>? HistoryPruned;
+    public event EventHandler? StatusChanged;
 
     public AutoRetentionService(
         RecentDatabase database,
@@ -36,6 +43,17 @@ public sealed class AutoRetentionService : IAsyncDisposable
         _log = log;
         _clock = clock ?? (() => DateTimeOffset.Now);
         _timeZone = timeZone ?? TimeZoneInfo.Local;
+    }
+
+    public AutoRetentionStatus GetStatus()
+    {
+        var policy = _settings.GetAutoRetentionSettings();
+        lock (_statusLock)
+        {
+            return new AutoRetentionStatus(policy.Enabled, policy.Days, policy.MaxItems,
+                _lastCheckUtc, _lastCheckSucceeded, _lastDeletedItems, _lastDeletedEvents,
+                _lastFailureType);
+        }
     }
 
     public void Start()
@@ -83,6 +101,7 @@ public sealed class AutoRetentionService : IAsyncDisposable
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         HistoryDeletionResult? result = null;
+        var now = _clock();
         try
         {
             if (Volatile.Read(ref _disposed) != 0)
@@ -96,7 +115,6 @@ public sealed class AutoRetentionService : IAsyncDisposable
                 return null;
             }
 
-            var now = _clock();
             DateTimeOffset? olderThanUtc = null;
             if (policy.Days > 0)
             {
@@ -117,18 +135,54 @@ public sealed class AutoRetentionService : IAsyncDisposable
                     $"Automatic history retention pruned {result.DeletedItems:N0} items and " +
                     $"{result.DeletedEvents:N0} open events.");
             }
+            lock (_statusLock)
+            {
+                _lastCheckUtc = now;
+                _lastCheckSucceeded = true;
+                _lastDeletedItems = result.DeletedItems;
+                _lastDeletedEvents = result.DeletedEvents;
+                _lastFailureType = null;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            lock (_statusLock)
+            {
+                _lastCheckUtc = now;
+                _lastCheckSucceeded = false;
+                _lastFailureType = ex.GetType().Name;
+            }
+            RaiseStatusChanged();
+            throw;
         }
         finally
         {
             _gate.Release();
         }
 
+        RaiseStatusChanged();
         if (result is { DeletedItems: > 0 })
         {
             HistoryPruned?.Invoke(this, result);
         }
 
         return result;
+    }
+
+    private void RaiseStatusChanged()
+    {
+        try
+        {
+            StatusChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _log.Warning($"Automatic retention status listener failed: {ex.GetType().Name}.");
+        }
     }
 
     public ValueTask DisposeAsync()
@@ -157,3 +211,13 @@ public sealed class AutoRetentionService : IAsyncDisposable
         // Keep the semaphore alive so already queued checks can safely leave it.
     }
 }
+
+public sealed record AutoRetentionStatus(
+    bool Enabled,
+    int Days,
+    int MaxItems,
+    DateTimeOffset? LastCheckUtc,
+    bool? LastCheckSucceeded,
+    long LastDeletedItems,
+    long LastDeletedEvents,
+    string? LastFailureType);

@@ -193,7 +193,7 @@ URI 기록은 Jump List DestList의 HTTP(S) URI 대상만 수집합니다. 표�
 
 **데이터 저장소 → 자동 보존**에서 **자동 보존 사용**을 켜면 FindHistory DB의 오래된 기록을 자동으로 정리할 수 있습니다. 기본값은 꺼짐입니다. **보존 기간**은 로컬 날짜 기준 오늘을 포함한 최근 N일(7일·30일·90일·180일·365일·2년 또는 제한 없음)을 유지하며, **최대 항목 수**는 마지막 기록이 최신인 항목부터 지정한 개수(1,000~1,000,000개 또는 제한 없음)를 유지합니다. 기간과 개수를 모두 설정하면 **둘 중 하나라도 넘는 항목**을 정리합니다. 기간 또는 개수 중 하나 이상을 설정해야 하며, 제한 없이 사용을 켜면 기본 보존 기간 365일이 적용됩니다.
 
-설정을 켜거나 바꾸면 즉시 한 번 적용하고, 앱 실행 중에는 주기적으로 다시 확인합니다. 데이터 저장소 화면의 **지금 정리**로 같은 기준을 확인 후 즉시 실행할 수도 있습니다. 기준을 넘은 항목은 모든 열기 이력과 수집원별 관측 행을 포함해 항목 전체가 삭제되며, 삭제 시각과 대상 경로가 재수집 차단 목록에 기록됩니다. 따라서 원본 바로가기가 그대로여도 같은 항목이 곧바로 다시 수집되지 않지만, 삭제 시각보다 새로운 열기 기록이 확인되면 새 기록으로 다시 추가됩니다. 자동 정리 건수는 로컬 진단 로그에 개수만 기록하며 경로는 기록하지 않습니다. Windows 최근 항목·Jump List·레지스트리·실제 파일은 변경하지 않으며, 삭제한 기록은 앱 안에서 되돌릴 수 없고 백업이 있으면 **백업 복원**으로 되돌릴 수 있습니다.
+설정을 켜거나 바꾸면 즉시 한 번 적용하고, 앱 실행 중에는 주기적으로 다시 확인합니다. 데이터 저장소 화면의 **지금 정리**로 같은 기준을 확인 후 즉시 실행할 수도 있습니다. 기준을 넘은 항목은 모든 열기 이력과 수집원별 관측 행을 포함해 항목 전체가 삭제되며, 삭제 시각과 대상 경로가 재수집 차단 목록에 기록됩니다. 따라서 원본 바로가기가 그대로여도 같은 항목이 곧바로 다시 수집되지 않지만, 삭제 시각보다 새로운 열기 기록이 확인되면 새 기록으로 다시 추가됩니다. 자동 정리 건수는 로컬 진단 로그에 개수만 기록하며 경로는 기록하지 않습니다. 자동 보존 설정 아래에는 마지막 정리 시각·삭제된 항목/이벤트 수·마지막 확인 실패 여부가 표시되며, **진단** 보고서에도 같은 상태가 기록됩니다. Windows 최근 항목·Jump List·레지스트리·실제 파일은 변경하지 않으며, 삭제한 기록은 앱 안에서 되돌릴 수 없고 백업이 있으면 **백업 복원**으로 되돌릴 수 있습니다.
 
 ### DB 암호화
 
@@ -571,7 +571,7 @@ The database records each deleted target path and deletion time. While the sourc
 
 Enable **Use automatic retention** in **Data storage → Automatic retention** to remove old FindHistory database records automatically. This is off by default. **Retention period** keeps the latest N local calendar days including today (7 days, 30 days, 90 days, 180 days, 365 days, 2 years, or no limit). **Maximum items** keeps the most recently seen items up to the selected count (1,000–1,000,000, or no limit). When both limits are set, an item is removed if it exceeds either limit. At least one limit is required; enabling without a limit defaults to a 365-day period.
 
-Changes are applied once immediately and checked periodically while the app runs. **Apply now** in Data storage runs the current limits after confirmation. Each matched item is removed entirely, including all open events and per-source observation rows, and its path and deletion time are added to the re-collection guard. Unchanged sources are therefore not re-collected immediately, while a genuinely newer open is added again. Automatic pruning logs only counts, never paths. Windows recent items, Jump Lists, the registry, and actual files are not changed. Removed history cannot be restored inside the app, but a backup can be restored with **Restore Backup**.
+Changes are applied once immediately and checked periodically while the app runs. **Apply now** in Data storage runs the current limits after confirmation. Each matched item is removed entirely, including all open events and per-source observation rows, and its path and deletion time are added to the re-collection guard. Unchanged sources are therefore not re-collected immediately, while a genuinely newer open is added again. Automatic pruning logs only counts, never paths. The automatic retention settings show the latest cleanup time, removed item/event counts, and last check failure (if any); the **Diagnostics** report records the same status. Windows recent items, Jump Lists, the registry, and actual files are not changed. Removed history cannot be restored inside the app, but a backup can be restored with **Restore Backup**.
 
 ### Database encryption
 
