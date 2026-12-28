@@ -57,6 +57,14 @@ internal static class SelectionActionTests
             LocalizationManager.Instance.SetLanguage("en");
             Check(vm.StatusText == "Copied the item path to the clipboard.",
                 "Copy path confirmation was not localized.");
+            vm.OpenCommand.Execute(null);
+            Check(vm.StatusText == "The file was not found.",
+                "Missing file status was not localized.");
+            LocalizationManager.Instance.SetLanguage("ko");
+            vm.OpenCommand.Execute(null);
+            Check(vm.StatusText == "파일을 찾을 수 없습니다.",
+                "Opening a missing file did not show the localized not-found status.");
+            LocalizationManager.Instance.SetLanguage("en");
             failCopy = true;
             copied = string.Empty;
             vm.CopyPathCommand.Execute(null);

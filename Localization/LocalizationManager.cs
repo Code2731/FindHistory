@@ -396,6 +396,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["선택한 데이터베이스를 사용합니다."] = "Using the selected database.",
             ["최근 항목을 다시 확인하는 중…"] = "Refreshing recent items…",
             ["파일 위치를 찾을 수 없습니다."] = "File location not found.",
+            ["파일을 찾을 수 없습니다."] = "The file was not found.",
             ["파일을 찾을 수 없어 상위 폴더를 열었습니다."] =
                 "The file was not found, so its parent folder was opened.",
             ["저장 검색은 최대 30개까지 보관할 수 있습니다."] = "You can save up to 30 searches.",

@@ -3185,9 +3185,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
+        var target = RevealTargetResolver.Resolve(SelectedItem.TargetPath);
+        if (target.Kind is RevealTargetKind.NotFound or RevealTargetKind.ParentFolder)
+        {
+            StatusText = LocalizationManager.Instance.Translate("파일을 찾을 수 없습니다.");
+            return;
+        }
+
         try
         {
-            Process.Start(new ProcessStartInfo(SelectedItem.TargetPath) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(target.Path!) { UseShellExecute = true });
             StatusText = LocalizationManager.Instance.Format(
                 "{0} 열기", "Open {0}", SelectedItem.DisplayName);
         }
