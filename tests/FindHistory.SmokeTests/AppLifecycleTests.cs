@@ -17,10 +17,20 @@ internal static class AppLifecycleTests
         var exiting = ExtractMethod(source, "protected override void OnExit(ExitEventArgs e)");
         if (!sessionEnding.Contains("SaveWindowPlacement();", StringComparison.Ordinal) ||
             !sessionEnding.Contains("if (e.Cancel)", StringComparison.Ordinal) ||
-            !exiting.Contains("SaveWindowPlacement();", StringComparison.Ordinal))
+            !exiting.Contains("SaveWindowPlacement();", StringComparison.Ordinal) ||
+            !exiting.Contains("SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;",
+                StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
                 "Windows session ending or application exit must persist the window placement.");
+        }
+        if (!source.Contains("SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;",
+                StringComparison.Ordinal) ||
+            !source.Contains("WindowPlacementHelper.ClampToVirtualScreen(_window);",
+                StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "Display configuration changes must re-clamp the main window into the virtual screen.");
         }
         return Task.CompletedTask;
     }

@@ -52,11 +52,7 @@ public static class WindowPlacementHelper
 
     public static bool Apply(Window window, WindowPlacement? placement)
     {
-        var virtualScreen = new Rect(
-            SystemParameters.VirtualScreenLeft,
-            SystemParameters.VirtualScreenTop,
-            SystemParameters.VirtualScreenWidth,
-            SystemParameters.VirtualScreenHeight);
+        var virtualScreen = GetVirtualScreen();
         var normalized = Normalize(placement, virtualScreen);
         if (normalized is not { } bounds)
         {
@@ -73,6 +69,39 @@ public static class WindowPlacementHelper
         }
         return true;
     }
+
+    public static bool ClampToVirtualScreen(Window window)
+    {
+        if (window.WindowState != WindowState.Normal)
+        {
+            return false;
+        }
+        var current = new WindowPlacement(
+            window.Left, window.Top, window.Width, window.Height, false);
+        var normalized = Normalize(current, GetVirtualScreen());
+        if (normalized is not { } bounds)
+        {
+            return false;
+        }
+        if (Math.Abs(window.Left - bounds.Left) < 0.5 &&
+            Math.Abs(window.Top - bounds.Top) < 0.5 &&
+            Math.Abs(window.Width - bounds.Width) < 0.5 &&
+            Math.Abs(window.Height - bounds.Height) < 0.5)
+        {
+            return false;
+        }
+        window.Left = bounds.Left;
+        window.Top = bounds.Top;
+        window.Width = bounds.Width;
+        window.Height = bounds.Height;
+        return true;
+    }
+
+    private static Rect GetVirtualScreen() => new(
+        SystemParameters.VirtualScreenLeft,
+        SystemParameters.VirtualScreenTop,
+        SystemParameters.VirtualScreenWidth,
+        SystemParameters.VirtualScreenHeight);
 
     private static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 }

@@ -34,6 +34,7 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
         RegisterUnhandledExceptionLogging();
+        SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
         _log.Information($"FindHistory {GetType().Assembly.GetName().Version} starting.");
 
         var screenshotsEnabled =
@@ -442,12 +443,43 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
         if (!_isExiting && !_isScreenshotRun)
         {
             SaveWindowPlacement();
             _log.Information("Application exiting; window placement saved.");
         }
         base.OnExit(e);
+    }
+
+    private void OnSystemParametersChanged(object? sender,
+        System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_isExiting || _isScreenshotRun || _window is null)
+        {
+            return;
+        }
+        if (e.PropertyName is not (nameof(SystemParameters.VirtualScreenLeft)
+            or nameof(SystemParameters.VirtualScreenTop)
+            or nameof(SystemParameters.VirtualScreenWidth)
+            or nameof(SystemParameters.VirtualScreenHeight)
+            or nameof(SystemParameters.PrimaryScreenWidth)
+            or nameof(SystemParameters.PrimaryScreenHeight)))
+        {
+            return;
+        }
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+        {
+            return;
+        }
+        _ = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_window is null || _isExiting || _isScreenshotRun)
+            {
+                return;
+            }
+            WindowPlacementHelper.ClampToVirtualScreen(_window);
+        }));
     }
 
     private void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
