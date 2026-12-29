@@ -270,6 +270,9 @@ public partial class StorageSettingsWindow : Window
 
     private void OnOpenFolderClick(object sender, RoutedEventArgs e) => _viewModel.OpenDatabaseFolder();
 
+    private void OnOpenSettingsFolderClick(object sender, RoutedEventArgs e) =>
+        _viewModel.OpenSettingsFolder();
+
     private void OnOpenRecoveredSettingsBackupClick(object sender, RoutedEventArgs e) =>
         _viewModel.RevealRecoveredSettingsBackup();
 

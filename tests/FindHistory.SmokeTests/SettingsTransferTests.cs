@@ -12,6 +12,8 @@ internal static class SettingsTransferTests
         Directory.CreateDirectory(root);
         var sourcePath = Path.Combine(root, "source-settings.json");
         var source = new AppSettingsService(sourcePath);
+        Check(source.SettingsDirectory == root,
+            "Settings directory was not derived from the settings file path.");
         source.SetDatabasePath(Path.Combine(root, "source.db"));
         source.SetLanguage("en");
         source.SetTheme("light");

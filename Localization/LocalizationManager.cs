@@ -478,6 +478,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
                 "FindHistory settings (*.fhsettings)|*.fhsettings|JSON files (*.json)|*.json",
             ["설정 내보내기"] = "Export settings",
             ["설정 가져오기"] = "Import settings",
+            ["설정 폴더 열기"] = "Open settings folder",
+            ["설정 폴더를 열 수 없습니다: "] = "Could not open the settings folder: ",
             ["설정 내보내기 완료"] = "Settings exported",
             ["설정 가져오기 완료"] = "Settings imported",
             ["저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어 설정을 파일로 보관합니다. 가져오면 현재 DB 경로는 유지됩니다."] =

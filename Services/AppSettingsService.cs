@@ -32,6 +32,8 @@ public sealed class AppSettingsService
     public string DatabasePath => string.IsNullOrWhiteSpace(_settings.DatabasePath)
         ? AppPaths.DefaultDatabasePath
         : Path.GetFullPath(Environment.ExpandEnvironmentVariables(_settings.DatabasePath));
+    public string SettingsDirectory =>
+        Path.GetDirectoryName(Path.GetFullPath(_settingsPath)) ?? Path.GetFullPath(_settingsPath);
 
     public bool RecoveredFromCorruptSettings { get; private set; }
     public string? RecoveredSettingsBackupPath { get; private set; }

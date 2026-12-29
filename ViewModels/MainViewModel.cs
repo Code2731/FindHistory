@@ -2477,6 +2477,26 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void OpenSettingsFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(_settings.SettingsDirectory);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_settings.SettingsDirectory}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Opening the settings folder failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "설정 폴더를 열 수 없습니다: {0}",
+                "Could not open the settings folder: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
+        }
+    }
+
     public void OpenDatabaseFolder()
     {
         try
