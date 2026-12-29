@@ -78,8 +78,9 @@ internal static class ResultContextMenuTests
               codeBehind.Contains("Key.F10", StringComparison.Ordinal) &&
               codeBehind.Contains("PlacementMode.Bottom", StringComparison.Ordinal) &&
               codeBehind.Contains("Key.PageUp", StringComparison.Ordinal) &&
-              codeBehind.Contains("Key.PageDown", StringComparison.Ordinal),
-            "Keyboard context menu or pagination shortcuts were not wired for the result grid.");
+              codeBehind.Contains("Key.PageDown", StringComparison.Ordinal) &&
+              codeBehind.Contains("_viewModel.ClearFiltersCommand.Execute(null);", StringComparison.Ordinal),
+            "Keyboard context menu, pagination, or Escape filter reset was not wired for the result grid.");
 
         var previousLanguage = LocalizationManager.Instance.Language;
         try

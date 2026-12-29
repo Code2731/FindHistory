@@ -114,6 +114,15 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && _viewModel.ClearFiltersCommand.CanExecute(null))
+        {
+            _dismissSuggestions = true;
+            _viewModel.ClearFiltersCommand.Execute(null);
+            SearchSuggestionsPopup.IsOpen = false;
+            SearchSuggestionsList.SelectedIndex = -1;
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Delete)
         {
             if (SearchSuggestionsPopup.IsOpen &&
