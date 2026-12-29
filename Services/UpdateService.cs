@@ -128,10 +128,18 @@ public sealed class UpdateService : IDisposable
             {
                 releaseNotes = releaseNotes[..MaximumReleaseNotesLength] + "…";
             }
+            DateTimeOffset? publishedAt = null;
+            if (TryGetString(root, "published_at", out var publishedText) &&
+                DateTimeOffset.TryParse(publishedText, CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                    out var parsedPublishedAt))
+            {
+                publishedAt = parsedPublishedAt;
+            }
             if (latestVersion.CompareTo(_currentVersion) <= 0)
             {
                 return new UpdateCheckResult(false, CurrentVersion, latestVersion.Normalized,
-                    releasePageUrl, null, null, null, 0, null);
+                    releasePageUrl, null, null, null, 0, null, releaseNotes, publishedAt);
             }
 
             var expectedInstaller = $"FindHistory-Setup-v{latestVersion.Normalized}-{RuntimeIdentifier}.exe";
@@ -174,7 +182,8 @@ public sealed class UpdateService : IDisposable
             _ = ParseAssetSize(checksumAsset.Value, MaximumChecksumBytes);
             var digest = ParseDigest(installerAsset.Value);
             return new UpdateCheckResult(true, CurrentVersion, latestVersion.Normalized, releasePageUrl,
-                installerUri, checksumUri, expectedInstaller, installerSize, digest, releaseNotes);
+                installerUri, checksumUri, expectedInstaller, installerSize, digest, releaseNotes,
+                publishedAt);
         }
     }
 

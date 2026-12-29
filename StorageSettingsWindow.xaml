@@ -363,6 +363,19 @@
                         <TextBlock Text="{loc:Translate '업데이트'}" FontSize="14" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding UpdateCurrentVersionText}" Style="{StaticResource SecondaryText}"
                                    FontSize="11" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding UpdateReleaseMetadataText}" FontSize="11"
+                                   Margin="0,3,0,0" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasUpdateReleaseMetadata}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                     <Button Grid.Column="1" Content="{loc:Translate '업데이트 확인'}"
                             Click="OnCheckForUpdatesClick"

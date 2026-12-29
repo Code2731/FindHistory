@@ -99,6 +99,8 @@ internal static class UpdateTests
                 "Release page URL was not parsed.");
             Check(update.ReleaseNotes == "Release notes line 1\nline 2",
                 "Release notes were not parsed.");
+            Check(update.PublishedAt == new DateTimeOffset(2026, 12, 20, 8, 30, 0, TimeSpan.Zero),
+                "Release publish date was not parsed.");
 
             var oldInstaller = Path.Combine(updateRoot, "FindHistory-Setup-v1.0.0-win-x64.exe");
             Directory.CreateDirectory(updateRoot);
@@ -483,17 +485,24 @@ internal static class UpdateTests
             "Initial update UI state is incorrect.");
 
         Check(await vm.CheckForUpdatesAsync(), "Update check command failed.");
+        var releaseLocalDate = new DateTimeOffset(2026, 12, 20, 8, 30, 0, TimeSpan.Zero)
+            .ToLocalTime().ToString("yyyy-MM-dd");
         Check(vm.IsUpdateAvailable && IsUpdateDownloadEnabled(vm) && vm.CanDownloadUpdate &&
               !vm.IsUpdateReady && vm.IsUpdateCheckEnabled &&
               vm.AvailableUpdateVersion == version &&
               vm.UpdateReleasePageUrl == $"https://github.com/Code2731/FindHistory/releases/tag/v{version}" &&
               vm.HasUpdateReleaseNotes && vm.UpdateReleaseNotes == "Important update notes." &&
+              vm.HasUpdateReleaseMetadata &&
+              vm.UpdateReleaseMetadataText ==
+              $"릴리스 날짜: {releaseLocalDate} · 설치 프로그램 크기: 4 KB" &&
               vm.UpdateStatusText == $"새 버전 v{version}을(를) 사용할 수 있습니다.",
             "Update available UI state is incorrect.");
 
         vm.SelectedLanguage = "en";
         Check(vm.UpdateStatusText == $"A new version is available: v{version}." &&
-              vm.UpdateCurrentVersionText.StartsWith("Current version: v1.6.0", StringComparison.Ordinal),
+              vm.UpdateCurrentVersionText.StartsWith("Current version: v1.6.0", StringComparison.Ordinal) &&
+              vm.UpdateReleaseMetadataText ==
+              $"Released: {releaseLocalDate} · Installer size: 4 KB",
             "Update UI text was not translated to English.");
         vm.SelectedLanguage = "ko";
 
@@ -560,6 +569,7 @@ internal static class UpdateTests
         Check(!vm.IsUpdateAvailable && !IsUpdateDownloadEnabled(vm) && vm.IsUpdateCheckEnabled &&
               !vm.CanDownloadUpdate && !vm.HasUpdateReleaseNotes &&
               vm.UpdateReleaseNotes.Length == 0 && vm.UpdateReleasePageUrl is null &&
+              !vm.HasUpdateReleaseMetadata && vm.UpdateReleaseMetadataText.Length == 0 &&
               vm.UpdateStatusText.StartsWith("업데이트 확인 실패:", StringComparison.Ordinal) &&
               vm.UpdateStatusText.Contains("HTTP 500", StringComparison.Ordinal),
             "Failed update check UI state is incorrect.");
@@ -599,6 +609,7 @@ internal static class UpdateTests
         {
             ["tag_name"] = tag,
             ["html_url"] = $"https://github.com/Code2731/FindHistory/releases/tag/{tag}",
+            ["published_at"] = "2026-12-20T08:30:00Z",
             ["assets"] = assets
         };
         if (body is not null)

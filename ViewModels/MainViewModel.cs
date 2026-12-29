@@ -911,6 +911,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(RecoveredSettingsNoticeText));
         OnPropertyChanged(nameof(UpdateCurrentVersionText));
         OnPropertyChanged(nameof(UpdateStatusText));
+        OnPropertyChanged(nameof(UpdateReleaseMetadataText));
+        OnPropertyChanged(nameof(HasUpdateReleaseMetadata));
         OnPropertyChanged(nameof(PageText));
         if (_initialized)
         {
@@ -1252,6 +1254,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _updateResult?.IsUpdateAvailable == true ? _updateResult.ReleasePageUrl : null;
     public string UpdateCurrentVersionText => LocalizationManager.Instance.Format(
         "현재 버전: {0}", "Current version: {0}", AppVersionText);
+    public bool HasUpdateReleaseMetadata => UpdateReleaseMetadataText.Length > 0;
+    public string UpdateReleaseMetadataText
+    {
+        get
+        {
+            if (_updateResult is not { IsUpdateAvailable: true } update)
+            {
+                return string.Empty;
+            }
+            var parts = new List<string>();
+            if (update.PublishedAt is { } publishedAt)
+            {
+                parts.Add(LocalizationManager.Instance.Format(
+                    "릴리스 날짜: {0}", "Released: {0}",
+                    publishedAt.ToLocalTime().ToString("yyyy-MM-dd")));
+            }
+            if (update.InstallerSize > 0)
+            {
+                parts.Add(LocalizationManager.Instance.Format(
+                    "설치 프로그램 크기: {0}", "Installer size: {0}",
+                    FormatBytes(update.InstallerSize)));
+            }
+            return string.Join(" · ", parts);
+        }
+    }
 
     public string UpdateStatusText => _updateState switch
     {
@@ -1333,6 +1360,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(HasUpdateReleaseNotes));
         OnPropertyChanged(nameof(AvailableUpdateVersion));
         OnPropertyChanged(nameof(UpdateReleasePageUrl));
+        OnPropertyChanged(nameof(UpdateReleaseMetadataText));
+        OnPropertyChanged(nameof(HasUpdateReleaseMetadata));
         OnPropertyChanged(nameof(UpdateStatusText));
     }
 

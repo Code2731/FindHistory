@@ -17,7 +17,8 @@ public sealed record UpdateCheckResult(
     string? InstallerFileName,
     long InstallerSize,
     string? InstallerDigest,
-    string? ReleaseNotes = null);
+    string? ReleaseNotes = null,
+    DateTimeOffset? PublishedAt = null);
 
 public sealed record DownloadedUpdate(
     string Version,
