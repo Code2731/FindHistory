@@ -70,6 +70,18 @@ internal static class CorruptSettingsRecoveryTests
               semantic.Projects.Count == 0,
             "Settings failing semantic validation were not recovered.");
 
+        var oversizedPath = Path.Combine(root, "oversized-settings.json");
+        await File.WriteAllTextAsync(oversizedPath,
+            new string(' ', checked((int)AppSettingsService.MaxSettingsFileBytes) + 1));
+        var oversized = new AppSettingsService(oversizedPath);
+        Check(oversized.RecoveredFromCorruptSettings &&
+              oversized.RecoveredSettingsBackupPath is not null &&
+              File.Exists(oversized.RecoveredSettingsBackupPath) &&
+              new FileInfo(oversized.RecoveredSettingsBackupPath).Length >
+              AppSettingsService.MaxSettingsFileBytes &&
+              oversized.Language == "ko",
+            "Oversized settings file was not preserved and replaced with defaults.");
+
         var previousLanguage = LocalizationManager.Instance.Language;
         var previousTheme = ThemeManager.CurrentTheme;
         try

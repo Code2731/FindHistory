@@ -1251,7 +1251,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             _log.Warning($"Settings import failed: {ex.GetType().Name}.");
             StatusText = LocalizationManager.Instance.Format(
-                "설정 가져오기 실패: {0}", "Settings import failed: {0}", ex.Message);
+                "설정 가져오기 실패: {0}", "Settings import failed: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
             return false;
         }
     }

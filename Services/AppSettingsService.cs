@@ -14,6 +14,7 @@ public sealed class AppSettingsService
     public const int DefaultAutoRetentionDays = 365;
     public const int MaxAutoRetentionDays = 3650;
     public const int MaxAutoRetentionItems = 10_000_000;
+    public const long MaxSettingsFileBytes = 1024 * 1024;
     private static readonly JsonSerializerOptions SettingsJsonOptions = new()
     {
         WriteIndented = true,
@@ -542,6 +543,12 @@ public sealed class AppSettingsService
 
     private static AppSettings LoadSettingsFile(string path)
     {
+        var fileInfo = new FileInfo(path);
+        if (fileInfo.Exists && fileInfo.Length > MaxSettingsFileBytes)
+        {
+            throw new InvalidDataException(
+                LocalizationManager.Instance.Translate("설정 파일이 너무 큽니다."));
+        }
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         var settings = JsonSerializer.Deserialize<AppSettings>(stream, SettingsJsonOptions)
                        ?? throw new InvalidDataException(

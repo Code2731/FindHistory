@@ -130,6 +130,27 @@ internal static class SettingsTransferTests
         {
             missing = true;
         }
+        var oversizedPath = Path.Combine(root, "oversized-settings.json");
+        await File.WriteAllTextAsync(oversizedPath,
+            new string(' ', checked((int)AppSettingsService.MaxSettingsFileBytes) + 1));
+        var previousOversizedLanguage = LocalizationManager.Instance.Language;
+        string? oversizedError = null;
+        try
+        {
+            LocalizationManager.Instance.SetLanguage("en");
+            target.ImportSettings(oversizedPath);
+        }
+        catch (InvalidDataException ex)
+        {
+            oversizedError = ex.Message;
+        }
+        finally
+        {
+            LocalizationManager.Instance.SetLanguage(previousOversizedLanguage);
+        }
+        Check(oversizedError == "The settings file is too large." &&
+              target.Language == "en" && target.DatabasePath == targetDatabase,
+            "Oversized settings import was not rejected with a localized error.");
         Check(missing, "Missing settings file was not rejected.");
     }
 

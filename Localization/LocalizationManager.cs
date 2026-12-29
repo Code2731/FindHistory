@@ -460,6 +460,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["데이터베이스 경로를 복사하지 못했습니다: "] = "Could not copy the database path: ",
             ["릴리스 노트"] = "Release notes",
             ["설정 파일을 찾을 수 없습니다."] = "The settings file was not found.",
+            ["설정 파일이 너무 큽니다."] = "The settings file is too large.",
             ["설정을 가져와 적용했습니다."] = "Settings imported and applied.",
             ["손상된 설정 파일을 백업하고 기본 설정으로 시작했습니다."] =
                 "The settings file was corrupted. A backup was kept and default settings were restored.",
