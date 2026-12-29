@@ -2782,6 +2782,44 @@ try
         () => Task.Run(() => overwriteSettings.UpdateSavedSearchByName(updatedSearch with { Name = " " })),
         "빈 이름으로 저장 검색 덮어쓰기를 거부하지 않았습니다.");
 
+    var normalizedSearchPath = Path.Combine(testRoot, "saved-search-normalize.json");
+    var shortId = Guid.NewGuid();
+    var duplicateId = Guid.NewGuid();
+    var blankId = Guid.NewGuid();
+    var longNameId = Guid.NewGuid();
+    await File.WriteAllTextAsync(normalizedSearchPath, $$"""
+        {"SavedSearches":[
+          {"Id":"{{shortId}}","Name":"  Keep Me  ","SearchText":null,"Extension":null,"Folder":null,"ApplicationName":null},
+          {"Id":"{{duplicateId}}","Name":"keep me","SearchText":"duplicate"},
+          {"Id":"{{blankId}}","Name":"   ","SearchText":"blank"},
+          {"Id":"00000000-0000-0000-0000-000000000000","Name":"Missing Id"},
+          {"Id":"{{longNameId}}","Name":"{{new string('x', AppSettingsService.MaxSavedSearchNameLength + 1)}}"}
+        ]}
+        """);
+    var normalizedSearchSettings = new AppSettingsService(normalizedSearchPath);
+    Assert(normalizedSearchSettings.SavedSearches.Count == 1 &&
+           normalizedSearchSettings.SavedSearches[0].Id == shortId &&
+           normalizedSearchSettings.SavedSearches[0].Name == "Keep Me" &&
+           normalizedSearchSettings.SavedSearches[0].SearchText == string.Empty &&
+           normalizedSearchSettings.SavedSearches[0].Extension == string.Empty &&
+           normalizedSearchSettings.SavedSearches[0].Folder == string.Empty &&
+           normalizedSearchSettings.SavedSearches[0].ApplicationName == string.Empty &&
+           !normalizedSearchSettings.RecoveredFromCorruptSettings,
+        "Loaded saved searches were not normalized safely.");
+
+    var cappedSavedSearchPath = Path.Combine(testRoot, "saved-search-normalize-limit.json");
+    await File.WriteAllTextAsync(cappedSavedSearchPath, JsonSerializer.Serialize(new
+    {
+        SavedSearches = Enumerable.Range(0, AppSettingsService.MaxSavedSearches + 5)
+            .Select(index => new SavedSearch(Guid.NewGuid(), $"S{index:D2}", "q", "",
+                null, "", null, null, false))
+    }));
+    var cappedNormalized = new AppSettingsService(cappedSavedSearchPath);
+    Assert(cappedNormalized.SavedSearches.Count == AppSettingsService.MaxSavedSearches &&
+           cappedNormalized.SavedSearches[0].Name == "S00" &&
+           cappedNormalized.SavedSearches[^1].Name == "S29",
+        "Loaded saved searches exceeded the configured limit or lost order.");
+
     var cappedSettings = new AppSettingsService(Path.Combine(testRoot, "saved-search-limit.json"));
     for (var index = 0; index < AppSettingsService.MaxSavedSearches; index++)
     {

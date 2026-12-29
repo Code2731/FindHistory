@@ -411,6 +411,45 @@ public sealed class AppSettingsService
         return result.ToArray();
     }
 
+    private static List<SavedSearch> NormalizeSavedSearches(IEnumerable<SavedSearch?>? searches)
+    {
+        var result = new List<SavedSearch>();
+        if (searches is null)
+        {
+            return result;
+        }
+        foreach (var search in searches)
+        {
+            if (search is null || search.Id == Guid.Empty)
+            {
+                continue;
+            }
+            var name = search.Name?.Trim();
+            if (string.IsNullOrWhiteSpace(name) || name.Length > MaxSavedSearchNameLength)
+            {
+                continue;
+            }
+            if (result.Any(existing => existing.Id == search.Id ||
+                    string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+            result.Add(search with
+            {
+                Name = name,
+                SearchText = search.SearchText ?? string.Empty,
+                Extension = search.Extension ?? string.Empty,
+                Folder = search.Folder ?? string.Empty,
+                ApplicationName = search.ApplicationName ?? string.Empty
+            });
+            if (result.Count >= MaxSavedSearches)
+            {
+                break;
+            }
+        }
+        return result;
+    }
+
     private static string ValidateSavedSearchName(SavedSearch savedSearch)
     {
         ArgumentNullException.ThrowIfNull(savedSearch);
@@ -563,7 +602,7 @@ public sealed class AppSettingsService
             var autoRetentionMaxItems = NormalizeAutoRetentionItems(settings.AutoRetentionMaxItems);
             return settings with
             {
-                SavedSearches = settings.SavedSearches ?? [],
+                SavedSearches = NormalizeSavedSearches(settings.SavedSearches),
                 RecentSearches = NormalizeRecentSearches(settings.RecentSearches),
                 ExcludedFolders = ExcludedFolderPathRules.Normalize(settings.ExcludedFolders ?? []),
                 Projects = NormalizeProjects(settings.Projects ?? []),
