@@ -1231,6 +1231,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(UpdateCurrentVersionText));
             _log.Information("Settings imported and applied.");
             StatusText = LocalizationManager.Instance.Translate("설정을 가져와 적용했습니다.");
+            if (_autoBackup is not null && _settings.AutoBackupEnabled)
+            {
+                _ = CheckAutoBackupAfterSettingChangeAsync();
+            }
+            if (_autoRetention is not null && _settings.AutoRetentionEnabled)
+            {
+                TriggerAutoRetentionCheck();
+            }
             return true;
         }
         catch (Exception ex)
