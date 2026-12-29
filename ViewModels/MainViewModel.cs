@@ -2459,6 +2459,24 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public void CopyDatabasePath()
+    {
+        try
+        {
+            _copyToClipboard(DatabasePath);
+            StatusText = LocalizationManager.Instance.Translate(
+                "데이터베이스 경로를 클립보드에 복사했습니다.");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Copying the database path failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "데이터베이스 경로를 복사하지 못했습니다: {0}",
+                "Could not copy the database path: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
+        }
+    }
+
     public void OpenDatabaseFolder()
     {
         try

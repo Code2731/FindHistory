@@ -65,7 +65,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 선택한 항목의 전체 경로를 클립보드로 복사 — `Ctrl+Shift+C`, `Ctrl+K`/`Ctrl+F` 검색창 포커스, `Esc`·검색창 ✕ 버튼으로 검색어 지우기, `F5` 새로고침, 결과표에서 `Enter`로 열기, `Ctrl+PageUp`/`Ctrl+PageDown`으로 이전/다음 페이지 이동
 - 검색 결과의 폴더별·프로젝트별·애플리케이션별 그룹 보기
 - 사용자 지정 프로젝트 추가·수정·삭제와 프로젝트별 결과 보기
-- 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택
+- 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택, 현재 DB 전체 경로를 클립보드로 복사
 - 창을 닫은 뒤에도 시스템 트레이에서 백그라운드 기록
 - 트레이 아이콘 왼쪽 클릭 또는 실행 중 재실행으로 기존 창을 복원·활성화하고, 트레이 메뉴에서 기록 일시정지·다시 시작, 데이터 저장소·진단 창 열기
 - 메인 창 위치·크기·최대화 상태를 기억하고 재시작 시 현재 모니터 영역 안으로 보정해 복원 — 창 닫기·트레이 종료·Windows 종료/로그오프 시에도 저장, 실행 중 모니터 구성이 바뀌면 현재 가상 화면 안으로 다시 보정
@@ -457,7 +457,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Exports and imports settings (saved searches, projects, excluded folders, theme, language, automatic backup/retention, recent searches) separately from database backups
 - Opens a file (showing a localized not-found status for missing files) or reveals its location in File Explorer (opening the existing parent folder when the file was deleted or moved); right-clicking a result row selects it and offers Open, Open location, Copy path, Recheck availability, Details, and Delete history in a themed context menu (also opened with `Shift+F10` or the Menu key on the selected row)
 - Copies the selected item's full path to the clipboard, with keyboard shortcuts: `Ctrl+Shift+C` copy path, `Ctrl+K`/`Ctrl+F` focus search, `Esc` or the search clear button to clear search, `F5` refresh, `Enter` to open a result row, and `Ctrl+PageUp`/`Ctrl+PageDown` for previous/next page
-- Moves the current database or switches to an existing `findhistory.db`
+- Moves the current database or switches to an existing `findhistory.db`, and copies the current database path to the clipboard
 - Exports the complete history and per-open events to CSV or JSON
 - Keeps recording in the system tray after the window is closed
 - Left-clicking the tray icon or re-launching while FindHistory is running restores and activates the existing window; pause and resume recording or open Data storage and Diagnostics from the tray menu

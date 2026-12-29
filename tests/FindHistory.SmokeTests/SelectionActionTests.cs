@@ -51,13 +51,28 @@ internal static class SelectionActionTests
         Check(copied == targetPath &&
               vm.StatusText == "항목 경로를 클립보드에 복사했습니다.",
             "Selected item path was not copied or confirmed.");
+        copied = string.Empty;
+        vm.CopyDatabasePath();
+        Check(copied == database.DatabasePath &&
+              vm.StatusText == "데이터베이스 경로를 클립보드에 복사했습니다.",
+            "Database path was not copied or confirmed.");
 
         var previousLanguage = LocalizationManager.Instance.Language;
         try
         {
             LocalizationManager.Instance.SetLanguage("en");
-            Check(vm.StatusText == "Copied the item path to the clipboard.",
+            Check(vm.StatusText == "Database path copied to the clipboard.",
+                "Copy database path confirmation was not localized.");
+            copied = string.Empty;
+            vm.CopyPathCommand.Execute(null);
+            Check(copied == targetPath &&
+                  vm.StatusText == "Copied the item path to the clipboard.",
                 "Copy path confirmation was not localized.");
+            copied = string.Empty;
+            vm.CopyDatabasePath();
+            Check(copied == database.DatabasePath &&
+                  vm.StatusText == "Database path copied to the clipboard.",
+                "Database path copy confirmation was not localized.");
             vm.OpenCommand.Execute(null);
             Check(vm.StatusText == "The file was not found.",
                 "Missing file status was not localized.");

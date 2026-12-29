@@ -265,6 +265,9 @@ public partial class StorageSettingsWindow : Window
         }
     }
 
+    private void OnCopyDatabasePathClick(object sender, RoutedEventArgs e) =>
+        _viewModel.CopyDatabasePath();
+
     private void OnOpenFolderClick(object sender, RoutedEventArgs e) => _viewModel.OpenDatabaseFolder();
 
     private void OnOpenRecoveredSettingsBackupClick(object sender, RoutedEventArgs e) =>

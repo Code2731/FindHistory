@@ -93,8 +93,13 @@
                     <TextBlock Text="{Binding DatabaseSizeText}" Style="{StaticResource TertiaryText}"
                                FontSize="11" Margin="0,5,0,0" />
                 </StackPanel>
-                <Button Grid.Column="1" Content="{loc:Translate '폴더 열기'}" Style="{StaticResource QuietButton}"
-                        Click="OnOpenFolderClick" Margin="14,0,0,0" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="14,0,0,0"
+                            VerticalAlignment="Center">
+                    <Button Content="{loc:Translate '경로 복사'}" Style="{StaticResource QuietButton}"
+                            Click="OnCopyDatabasePathClick" />
+                    <Button Content="{loc:Translate '폴더 열기'}" Style="{StaticResource QuietButton}"
+                            Click="OnOpenFolderClick" Margin="8,0,0,0" />
+                </StackPanel>
             </Grid>
         </Border>
 

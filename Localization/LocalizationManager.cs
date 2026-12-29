@@ -456,6 +456,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["선택한 항목의 전체 경로를 클립보드에 복사합니다"] =
                 "Copy the selected item's full path to the clipboard",
             ["항목 경로를 클립보드에 복사했습니다."] = "Copied the item path to the clipboard.",
+            ["데이터베이스 경로를 클립보드에 복사했습니다."] = "Database path copied to the clipboard.",
+            ["데이터베이스 경로를 복사하지 못했습니다: "] = "Could not copy the database path: ",
             ["릴리스 노트"] = "Release notes",
             ["설정 파일을 찾을 수 없습니다."] = "The settings file was not found.",
             ["설정을 가져와 적용했습니다."] = "Settings imported and applied.",
