@@ -74,12 +74,18 @@ internal static class SettingsTransferTests
             var vmLog = new AppLogService(Path.Combine(vmRoot, "logs"));
             await using var monitor = new RecentItemsMonitor(database, new ShortcutResolver(), vmRecent, vmLog, vmSettings);
             using var vm = new MainViewModel(database, monitor, new AutoStartService(), vmSettings, vmLog);
+            var importedPlacements = new List<WindowPlacement>();
+            vm.WindowPlacementImported += (_, _) => importedPlacements.Add(vm.ImportedWindowPlacement!);
             await vm.InitializeAsync();
             Check(vm.SelectedLanguage == "ko" && vm.SelectedTheme == "dark" &&
                   !vm.IsRecordingPaused && vm.SavedSearches.Count == 0,
                 "Target screen model did not start with its initial settings.");
             Check(await vm.ImportSettingsAsync(exportPath),
                 "Settings import command failed.");
+            var expectedImportedPlacement = new WindowPlacement(120, 80, 1100, 700, true);
+            Check(vm.ImportedWindowPlacement == expectedImportedPlacement &&
+                  importedPlacements.SequenceEqual([expectedImportedPlacement]),
+                "Imported window placement was not exposed for live application.");
             Check(vm.SelectedLanguage == "en" && vm.SelectedTheme == "light" &&
                   LocalizationManager.Instance.Language == "en" &&
                   ThemeManager.CurrentTheme == "light" &&

@@ -100,6 +100,7 @@ public partial class App : System.Windows.Application
                 _database, _monitor, new AutoStartService(), settings, _log, _autoRetention,
                 autoBackup: _autoBackup, existenceMonitor: _existenceMonitor);
             _viewModel.PropertyChanged += OnRecordingPropertyChanged;
+            _viewModel.WindowPlacementImported += OnWindowPlacementImported;
             _window = new MainWindow(_viewModel);
             _window.Closing += OnWindowClosing;
             if (!isScreenshotRun)
@@ -482,6 +483,15 @@ public partial class App : System.Windows.Application
         base.OnExit(e);
     }
 
+    private void OnWindowPlacementImported(object? sender, EventArgs e)
+    {
+        if (_window is null || _viewModel?.ImportedWindowPlacement is not { } placement)
+        {
+            return;
+        }
+        WindowPlacementHelper.Apply(_window, placement);
+    }
+
     private void OnSystemParametersChanged(object? sender,
         System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -555,7 +565,11 @@ public partial class App : System.Windows.Application
         _log.Information("FindHistory shutdown requested.");
         try
         {
-            if (_viewModel is not null) _viewModel.PropertyChanged -= OnRecordingPropertyChanged;
+            if (_viewModel is not null)
+            {
+                _viewModel.PropertyChanged -= OnRecordingPropertyChanged;
+                _viewModel.WindowPlacementImported -= OnWindowPlacementImported;
+            }
             _viewModel?.Dispose();
             _viewModel = null;
             if (_monitor is not null)

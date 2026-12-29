@@ -59,6 +59,7 @@ public static class WindowPlacementHelper
             return false;
         }
         window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.WindowState = WindowState.Normal;
         window.Left = bounds.Left;
         window.Top = bounds.Top;
         window.Width = bounds.Width;

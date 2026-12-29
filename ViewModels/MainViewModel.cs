@@ -1231,6 +1231,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(UpdateCurrentVersionText));
             _log.Information("Settings imported and applied.");
             StatusText = LocalizationManager.Instance.Translate("설정을 가져와 적용했습니다.");
+            var importedPlacement = _settings.GetWindowPlacement();
+            if (importedPlacement is not null)
+            {
+                ImportedWindowPlacement = importedPlacement;
+                WindowPlacementImported?.Invoke(this, EventArgs.Empty);
+            }
             if (_autoBackup is not null && _settings.AutoBackupEnabled)
             {
                 _ = CheckAutoBackupAfterSettingChangeAsync();
@@ -1251,6 +1257,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public string? DownloadedUpdatePath => _downloadedUpdatePath;
+    public WindowPlacement? ImportedWindowPlacement { get; private set; }
+    public event EventHandler? WindowPlacementImported;
     public string UpdateReleaseNotes =>
         _updateResult is { IsUpdateAvailable: true } update
             ? update.ReleaseNotes ?? string.Empty

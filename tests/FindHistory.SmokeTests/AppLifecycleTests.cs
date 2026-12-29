@@ -37,7 +37,10 @@ internal static class AppLifecycleTests
                      "_trayDataStorageItem", "_trayDiagnosticsItem",
                      "ShowDataStorageWindow();", "ShowDiagnosticsWindow();",
                      "new StorageSettingsWindow(_viewModel) { Owner = _window }.ShowDialog();",
-                     "new DiagnosticsWindow(_viewModel) { Owner = _window }.ShowDialog();"
+                     "new DiagnosticsWindow(_viewModel) { Owner = _window }.ShowDialog();",
+                     "OnWindowPlacementImported",
+                     "WindowPlacementHelper.Apply(_window, placement);",
+                     "WindowPlacementImported -= OnWindowPlacementImported;"
                  })
         {
             if (!source.Contains(member, StringComparison.Ordinal))
