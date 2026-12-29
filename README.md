@@ -29,7 +29,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 
 - 메인 화면에서 한국어/영어 UI와 화면 테마(다크·라이트)를 선택하고 설정에 즉시 저장
 - 모든 화면·대화상자·상태 메시지·검증 및 복구 오류를 한국어와 영어로 제공
-- 키보드 포커스 강조와 검색·필터·대화상자 입력·목록·결과표의 접근성 이름, 상태 메시지 스크린 리더 알림 지원
+- 키보드 포커스 강조와 검색·필터·대화상자 입력·목록·결과표의 접근성 이름, 앱 시작 시 검색창 자동 포커스, 상태 메시지·자동 백업/보존·설정 복구·릴리스 정보의 스크린 리더 라이브 알림 지원
 - 데이터 저장소·진단·항목 상세·프로젝트 관리 창을 `Esc`로 닫기, 선택 없는 프로젝트 삭제·제외 폴더 선택 해제 버튼 비활성화
 - 사용자별 설치 프로그램 — 시작 메뉴 바로 가기와 Windows 앱 제거 항목을 만들고, 제거해도 로컬 기록·설정은 유지
 - 수동 업데이트 확인 — GitHub Releases에서 새 버전을 확인해 아키텍처별 설치 프로그램과 SHA-256을 내려받아 검증하고 업데이트 폴더에 준비(진행률 표시·다운로드 취소 지원)
@@ -421,7 +421,7 @@ Your history is not sent to an external server. It remains in the database file 
 
 - Switch the interface between Korean and English and choose the dark or light color theme from the main window; both choices are saved locally
 - All screens, dialogs, status messages, and validation/recovery errors are available in Korean and English
-- Keyboard focus highlighting and accessibility names for the search box, filters, dialog inputs, lists, and result grid, plus screen reader status announcements
+- Keyboard focus highlighting and accessibility names for the search box, filters, dialog inputs, lists, and result grid; focuses the search box on startup; announces status, backup/retention, settings recovery, and release metadata updates as polite live regions
 - Close Data storage, Diagnostics, Item details, and Project management windows with `Esc`; project delete and excluded-folder remove remain disabled without a selection
 - Per-user installer — creates a Start Menu shortcut and a Windows uninstall entry while keeping local history and settings after uninstall
 - Manual update check — checks GitHub Releases, downloads the architecture-specific installer and SHA-256 file with progress and cancellation, verifies them, and prepares the updates folder

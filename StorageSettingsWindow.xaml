@@ -56,6 +56,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding RecoveredSettingsNoticeText}"
+                               AutomationProperties.LiveSetting="Polite"
                                Foreground="{DynamicResource InfoTextBrush}" FontSize="11"
                                TextWrapping="Wrap" VerticalAlignment="Center" />
                     <Button Grid.Column="1" Content="{loc:Translate '백업 위치 열기'}"
@@ -282,6 +283,7 @@
                 <TextBlock Text="{Binding AutoBackupDirectory}" Style="{StaticResource SecondaryText}"
                            FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <TextBlock Text="{Binding AutoBackupStatusText}" Style="{StaticResource SecondaryText}"
+                           AutomationProperties.LiveSetting="Polite"
                            FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <TextBlock Text="{loc:Translate '자동 백업만 정리합니다. 수동 백업과 복원 전 안전 사본은 유지합니다.'}"
                            Style="{StaticResource TertiaryText}" FontSize="11"
@@ -297,6 +299,7 @@
                 <CheckBox Content="{loc:Translate '자동 보존 사용'}" Margin="0,8,0,0"
                           IsChecked="{Binding AutoRetentionEnabled, Mode=TwoWay}" />
                 <TextBlock Text="{Binding AutoRetentionStatusText}" Style="{StaticResource SecondaryText}"
+                           AutomationProperties.LiveSetting="Polite"
                            FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
                 <TextBlock Text="{loc:Translate '앱 실행 중 기준을 넘은 오래된 기록을 정리합니다. 설정을 바꾸면 즉시 한 번 적용하고 이후 주기적으로 확인합니다. Windows 최근 항목과 실제 파일은 삭제하지 않습니다.'}"
                            Style="{StaticResource SecondaryText}" FontSize="11"
@@ -364,6 +367,7 @@
                         <TextBlock Text="{Binding UpdateCurrentVersionText}" Style="{StaticResource SecondaryText}"
                                    FontSize="11" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding UpdateReleaseMetadataText}" FontSize="11"
+                                   AutomationProperties.LiveSetting="Polite"
                                    Margin="0,3,0,0" TextWrapping="Wrap">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">

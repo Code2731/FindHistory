@@ -9,7 +9,7 @@ internal static class AccessibilityTests
     ];
 
     private static readonly Regex LiveStatusBinding = new(
-        @"^\{Binding (StatusText|SummaryText|MonitorStatusText|UpdateStatusText|RecoveryStatusText)\}$",
+        @"^\{Binding (StatusText|SummaryText|MonitorStatusText|UpdateStatusText|RecoveryStatusText|AutoBackupStatusText|AutoRetentionStatusText|RecoveredSettingsNoticeText|UpdateReleaseMetadataText)\}$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static Task RunAsync(string testRoot)
@@ -51,6 +51,10 @@ internal static class AccessibilityTests
         }
         Check(checkedControls >= 20,
             $"XAML accessibility audit found too few controls: {checkedControls}");
+        var mainWindowCode = File.ReadAllText(Path.Combine(directory.FullName, "MainWindow.xaml.cs"));
+        Check(mainWindowCode.Contains("Loaded += OnWindowLoaded;", StringComparison.Ordinal) &&
+              mainWindowCode.Contains("Keyboard.Focus(SearchBox);", StringComparison.Ordinal),
+            "Main window does not focus the search box when loaded.");
         return Task.CompletedTask;
     }
 

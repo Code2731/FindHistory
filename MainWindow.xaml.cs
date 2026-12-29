@@ -26,10 +26,18 @@ public partial class MainWindow : Window
         SearchBox.GotKeyboardFocus += OnSearchBoxGotKeyboardFocus;
         SearchBox.LostKeyboardFocus += OnSearchBoxLostKeyboardFocus;
         SearchBox.PreviewKeyDown += OnSearchBoxPreviewKeyDown;
+        Loaded += OnWindowLoaded;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     private void OnThemeChanged(object? sender, EventArgs e) => ThemeManager.ApplyWindowChrome(this);
+
+    private void OnWindowLoaded(object sender, RoutedEventArgs e) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            SearchBox.Focus();
+            Keyboard.Focus(SearchBox);
+        }));
 
     private void OnClosed(object? sender, EventArgs e)
     {
