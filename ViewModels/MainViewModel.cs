@@ -186,7 +186,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref _extensionFilter, value))
             {
                 ClearSavedSearchSelection();
-                OnPropertyChanged(nameof(FilterChips));
+                NotifyFilterChipsChanged();
                 RaiseHistoryDeletionScopeChanged();
                 ScheduleReload(resetPage: true);
             }
@@ -201,7 +201,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref _folderFilter, value))
             {
                 ClearSavedSearchSelection();
-                OnPropertyChanged(nameof(FilterChips));
+                NotifyFilterChipsChanged();
                 RaiseHistoryDeletionScopeChanged();
                 ScheduleReload(resetPage: true);
             }
@@ -216,7 +216,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value is not null && SetField(ref _selectedExistence, value))
             {
                 ClearSavedSearchSelection();
-                OnPropertyChanged(nameof(FilterChips));
+                NotifyFilterChipsChanged();
                 RaiseHistoryDeletionScopeChanged();
                 ScheduleReload(resetPage: true);
             }
@@ -237,7 +237,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value is not null && SetField(ref _selectedSource, value))
             {
                 ClearSavedSearchSelection();
-                OnPropertyChanged(nameof(FilterChips));
+                NotifyFilterChipsChanged();
                 RaiseHistoryDeletionScopeChanged();
                 ScheduleReload(resetPage: true);
             }
@@ -258,7 +258,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value is not null && SetField(ref _selectedApplication, value))
             {
                 ClearSavedSearchSelection();
-                OnPropertyChanged(nameof(FilterChips));
+                NotifyFilterChipsChanged();
                 RaiseHistoryDeletionScopeChanged();
                 ScheduleReload(resetPage: true);
             }
@@ -346,7 +346,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var filterChipsChanged = extensionChanged || existenceChanged || sourceChanged || applicationChanged ||
                                  folderChanged || rangeChanged || (dateChanged && range.IsSpecificDate);
         if (filterChipsChanged)
-            OnPropertyChanged(nameof(FilterChips));
+            NotifyFilterChipsChanged();
         if (searchChanged || filterChipsChanged)
             RaiseHistoryDeletionScopeChanged();
         if (dateChanged || rangeChanged) UpdateActivitySelection();
@@ -355,6 +355,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ScheduleReload(resetPage: true);
     }
 
+    public bool HasActiveFilters => FilterChips.Count > 0;
     public bool HasActiveHistoryFilter =>
         !string.IsNullOrWhiteSpace(SearchText) || FilterChips.Count > 0;
 
@@ -720,7 +721,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         RemoveFilterCommand = new RelayCommand<FilterChip>(RemoveFilter);
         ClearFiltersCommand = new RelayCommand(() => ApplySearchState(
             SearchText, string.Empty, ExistenceOptions[0], string.Empty, SpecificDate, DateRanges[0],
-            SourceOptions[0], ApplicationOptions[0], null));
+            SourceOptions[0], ApplicationOptions[0], null), () => HasActiveFilters);
         SaveSearchCommand = new RelayCommand(SaveCurrentSearch);
         RemoveSavedSearchCommand = new RelayCommand(RemoveSelectedSavedSearch,
             () => SelectedSavedSearch is not null);
@@ -796,7 +797,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             option.NoApplication == selectedNoApplication &&
             string.Equals(option.Value, selectedValue, StringComparison.OrdinalIgnoreCase)) ?? options[0];
         OnPropertyChanged(nameof(SelectedApplication));
-        OnPropertyChanged(nameof(FilterChips));
+        NotifyFilterChipsChanged();
     }
 
     private ApplicationFilterOption ResolveApplicationOption(string? applicationName, bool noApplication)
@@ -894,7 +895,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(SelectedExistence));
         OnPropertyChanged(nameof(SelectedSource));
         OnPropertyChanged(nameof(IsSpecificDateSelected));
-        OnPropertyChanged(nameof(FilterChips));
+        NotifyFilterChipsChanged();
         Items = Items.ToArray();
         ActivityWeeks = ActivityWeeks.ToArray();
         OnPropertyChanged(nameof(ActivityPeriodText));
@@ -1059,7 +1060,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (value is not null && SetField(ref _selectedDateRange, value))
             {
                 OnPropertyChanged(nameof(IsSpecificDateSelected));
-                OnPropertyChanged(nameof(FilterChips));
+                NotifyFilterChipsChanged();
                 ClearSavedSearchSelection();
                 UpdateActivitySelection();
                 ScheduleReload(resetPage: true);
@@ -1078,7 +1079,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref _specificDate, normalizedDate))
             {
                 ClearSavedSearchSelection();
-                OnPropertyChanged(nameof(FilterChips));
+                NotifyFilterChipsChanged();
                 UpdateActivitySelection();
                 if (IsSpecificDateSelected)
                 {
@@ -2801,6 +2802,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         return maskSensitivePaths ? AppLogService.RedactSensitiveText(report) : report;
     }
 
+    private void NotifyFilterChipsChanged()
+    {
+        OnPropertyChanged(nameof(FilterChips));
+        OnPropertyChanged(nameof(HasActiveFilters));
+        ClearFiltersCommand?.RaiseCanExecuteChanged();
+    }
+
     private void NotifyDatabaseLocationChanged()
     {
         Interlocked.Increment(ref _storageLoadSequence);
@@ -3076,7 +3084,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(IsSpecificDateSelected));
             }
             ClearSavedSearchSelection();
-            OnPropertyChanged(nameof(FilterChips));
+            NotifyFilterChipsChanged();
             UpdateActivitySelection();
             ScheduleReload(resetPage: true);
         }

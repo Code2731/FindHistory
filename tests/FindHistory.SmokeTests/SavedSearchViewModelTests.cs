@@ -291,22 +291,25 @@ internal static class SavedSearchViewModelTests
         vm.SearchText = string.Empty;
         vm.ClearFiltersCommand.Execute(null);
         await WaitUntilAsync(() => vm.Items.Count == 4 && vm.FilterChips.Count == 0);
-        Check(!vm.HasActiveHistoryFilter && !vm.DeleteHistoryCommand.CanExecute(null),
-            "선택과 검색 조건이 없을 때 기록 삭제 명령이 활성화되었습니다.");
+        Check(!vm.HasActiveHistoryFilter && !vm.DeleteHistoryCommand.CanExecute(null) &&
+              !vm.HasActiveFilters && !vm.ClearFiltersCommand.CanExecute(null),
+            "선택과 검색 조건·필터가 없을 때 초기화·기록 삭제 명령이 활성화되었습니다.");
         vm.SearchText = "preset";
-        Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null),
-            "검색어만 있을 때 기록 삭제 명령이 활성화되지 않았습니다.");
+        Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null) &&
+              !vm.HasActiveFilters && !vm.ClearFiltersCommand.CanExecute(null),
+            "검색어만 있을 때 필터 초기화 명령이 활성화되었거나 기록 삭제 명령이 비활성화되었습니다.");
         vm.SearchText = string.Empty;
         Check(!vm.HasActiveHistoryFilter && !vm.DeleteHistoryCommand.CanExecute(null),
             "검색어를 지운 뒤 기록 삭제 명령이 비활성화되지 않았습니다.");
         vm.ExtensionFilter = "txt";
-        Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null),
-            "확장자 필터만 있을 때 기록 삭제 명령이 활성화되지 않았습니다.");
+        Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null) &&
+              vm.HasActiveFilters && vm.ClearFiltersCommand.CanExecute(null),
+            "확장자 필터만 있을 때 기록 삭제 또는 필터 초기화 명령이 활성화되지 않았습니다.");
         await WaitUntilAsync(() => vm.Items.Count == 3);
         vm.ExtensionFilter = string.Empty;
         await WaitUntilAsync(() => vm.Items.Count == 4 && vm.FilterChips.Count == 0);
-        Check(!vm.DeleteHistoryCommand.CanExecute(null),
-            "필터를 지운 뒤 기록 삭제 명령이 비활성화되지 않았습니다.");
+        Check(!vm.DeleteHistoryCommand.CanExecute(null) && !vm.ClearFiltersCommand.CanExecute(null),
+            "필터를 지운 뒤 기록 삭제 또는 필터 초기화 명령이 비활성화되지 않았습니다.");
         vm.SelectedDateRange = vm.DateRanges[1];
         Check(vm.HasActiveHistoryFilter && vm.DeleteHistoryCommand.CanExecute(null),
             "기간 필터만 있을 때 기록 삭제 명령이 활성화되지 않았습니다.");

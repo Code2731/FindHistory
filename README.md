@@ -57,7 +57,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 최대 100만 건 이상의 기록을 페이지당 500개씩 키셋 커서로 탐색하고, 가상화된 결과표에서 이전/다음 페이지 이동
 - 전체 기간 / 오늘 / 최근 7일 / 최근 30일 / 최근 1년 / 날짜 지정 필터
 - 확장자 필터는 `mp4, mkv, avi`처럼 여러 확장자를 OR 조건으로 지정합니다. 쉼표, 세미콜론, 공백으로 구분합니다. `.pdf`와 `*.txt` 형식도 지원합니다. 대소문자를 구분하지 않습니다.
-- 확장자·저장된 존재 상태·폴더(하위 폴더 포함)·수집원·애플리케이션 이름을 날짜·검색어와 AND 조건으로 조합하고 필터 칩으로 개별 해제합니다. 확장자 칩을 해제하면 확장자 목록 전체를 해제합니다. 저장 검색과 내보내기에도 같은 조건을 적용합니다.
+- 확장자·저장된 존재 상태·폴더(하위 폴더 포함)·수집원·애플리케이션 이름을 날짜·검색어와 AND 조건으로 조합하고 필터 칩으로 개별 해제합니다. 확장자 칩을 해제하면 확장자 목록 전체를 해제합니다. 저장 검색과 내보내기에도 같은 조건을 적용합니다. 적용된 필터가 없으면 **필터 초기화** 버튼을 비활성화합니다.
 - 로컬 파일·폴더의 존재 상태를 백그라운드에서 순차 갱신
 - 검색어와 필터 조합을 최대 30개까지 이름을 붙여 로컬에 저장하고 다시 불러오기, 같은 이름으로 저장하면 확인 후 덮어쓰기
 - DB 백업과 별도로 설정(저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어)을 파일로 내보내고 가져오기
@@ -449,7 +449,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Pages through large histories 500 items at a time with keyset cursors and previous/next navigation in the virtualized result grid
 - All time / Today / Last 7 days / Last 30 days / Last year / Specific date filters
 - The extension filter accepts multiple extensions, such as `mp4, mkv, avi`, with OR matching. Separate extensions with commas, semicolons, or spaces. `.pdf` and `*.txt` forms are also supported. Matching is case-insensitive.
-- Combines extension, last recorded existence, folder (including descendants), collection source, and application name with date and search terms using AND matching. Removing the extension chip clears the entire extension list. Saved searches and exports use the same conditions.
+- Combines extension, last recorded existence, folder (including descendants), collection source, and application name with date and search terms using AND matching. Removing the extension chip clears the entire extension list. Saved searches and exports use the same conditions. **Clear filters** is disabled when no filters are active.
 - Refreshes local file and folder existence in background batches
 - Groups displayed search results by parent folder, project, or application
 - Adds, edits, and deletes custom projects and groups displayed results by project
