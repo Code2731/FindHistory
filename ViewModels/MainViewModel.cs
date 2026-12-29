@@ -1882,6 +1882,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private void TriggerAutomationAfterDatabaseChange()
+    {
+        if (_autoBackup is not null && _settings.AutoBackupEnabled)
+        {
+            _ = CheckAutoBackupAfterSettingChangeAsync();
+        }
+        if (_autoRetention is not null && _settings.AutoRetentionEnabled)
+        {
+            TriggerAutoRetentionCheck();
+        }
+    }
+
     private void OnAutoBackupStatusChanged(object? sender, EventArgs e) =>
         PostToUi(() => OnPropertyChanged(nameof(AutoBackupStatusText)),
             "automatic backup status update");
@@ -2144,6 +2156,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             var destinationPath = Path.Combine(destinationDirectory, "findhistory.db");
             var previousDatabaseRemoved = await _database.MoveToAsync(destinationPath, _settings.SetDatabasePath);
             NotifyDatabaseLocationChanged();
+            TriggerAutomationAfterDatabaseChange();
             try
             {
                 ResetSearchPage();
@@ -2414,6 +2427,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             await _database.UseAsync(databasePath);
             _settings.SetDatabasePath(_database.DatabasePath);
             NotifyDatabaseLocationChanged();
+            TriggerAutomationAfterDatabaseChange();
             await ReloadDeletionTombstonesAfterDatabaseChangeAsync();
             ResetSearchPage();
             await LoadAsync(CancellationToken.None);
