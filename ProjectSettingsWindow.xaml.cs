@@ -64,6 +64,16 @@ public partial class ProjectSettingsWindow : Window
         ProjectList.SelectedItem = _viewModel.Projects.Single(project => project.Id == id);
     }
 
+    private void OnProjectFieldKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter)
+        {
+            return;
+        }
+        OnSaveProject(sender, e);
+        e.Handled = true;
+    }
+
     private void OnDeleteProject(object sender, RoutedEventArgs e)
     {
         if (_editingId is not Guid id) return;

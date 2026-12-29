@@ -63,6 +63,20 @@ internal static class DialogBehaviorTests
         var saveSearchCode = File.ReadAllText(Path.Combine(directory.FullName, "SaveSearchDialog.cs"));
         Check(saveSearchCode.Contains("IsCancel = true", StringComparison.Ordinal),
             "Save search dialog cancel button does not support Escape.");
+
+        var mainDocument = XDocument.Load(Path.Combine(directory.FullName, "MainWindow.xaml"));
+        Check(mainDocument.Descendants().Any(element =>
+                element.Name.LocalName == "TextBlock" &&
+                GetAttribute(element, "Text") == "{Binding StatusText}" &&
+                GetAttribute(element, "ToolTip") == "{Binding StatusText}"),
+            "Main status text does not expose its full message as a tooltip.");
+        var projectSettings = XDocument.Load(Path.Combine(directory.FullName, "ProjectSettingsWindow.xaml"));
+        Check(projectSettings.Descendants().Count(element =>
+                element.Name.LocalName == "TextBox" &&
+                GetAttribute(element, "KeyDown") == "OnProjectFieldKeyDown") == 2 &&
+              projectCode.Contains("OnProjectFieldKeyDown", StringComparison.Ordinal) &&
+              projectCode.Contains("OnSaveProject(sender, e);", StringComparison.Ordinal),
+            "Project fields do not save with Enter.");
         return Task.CompletedTask;
     }
 

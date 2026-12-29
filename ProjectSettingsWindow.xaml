@@ -53,7 +53,7 @@
         </ListBox>
         <StackPanel Grid.Row="2">
             <TextBlock Text="{loc:Translate '프로젝트 이름'}" Margin="0,0,0,6" />
-            <TextBox x:Name="ProjectName" MaxLength="64"
+            <TextBox x:Name="ProjectName" MaxLength="64" KeyDown="OnProjectFieldKeyDown"
                      AutomationProperties.Name="{loc:Translate '프로젝트 이름'}" />
             <TextBlock Text="{loc:Translate '기준 폴더'}" Margin="0,10,0,6" />
             <Grid>
@@ -61,7 +61,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="ProjectFolder" IsReadOnly="True"
+                <TextBox x:Name="ProjectFolder" IsReadOnly="True" KeyDown="OnProjectFieldKeyDown"
                          AutomationProperties.Name="{loc:Translate '기준 폴더'}" />
                 <Button Grid.Column="1" Content="{loc:Translate '폴더 선택'}" Click="OnChooseFolder" Margin="10,0,0,0" />
             </Grid>
