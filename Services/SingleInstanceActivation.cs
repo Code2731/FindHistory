@@ -2,7 +2,7 @@ namespace FindHistory.Services;
 
 public sealed class SingleInstanceActivation : IDisposable
 {
-    private readonly EventWaitHandle _activateEvent;
+    private readonly Semaphore _activateSemaphore;
     private readonly ManualResetEvent _stopEvent = new(false);
     private readonly Thread _listenerThread;
 
@@ -10,7 +10,7 @@ public sealed class SingleInstanceActivation : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(eventName);
         ArgumentNullException.ThrowIfNull(onActivated);
-        _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, eventName);
+        _activateSemaphore = new Semaphore(0, int.MaxValue, eventName, out _);
         _listenerThread = new Thread(() => Listen(onActivated))
         {
             IsBackground = true,
@@ -21,7 +21,7 @@ public sealed class SingleInstanceActivation : IDisposable
 
     private void Listen(Action onActivated)
     {
-        var handles = new WaitHandle[] { _activateEvent, _stopEvent };
+        var handles = new WaitHandle[] { _activateSemaphore, _stopEvent };
         while (true)
         {
             int index;
@@ -56,11 +56,12 @@ public sealed class SingleInstanceActivation : IDisposable
         }
         try
         {
-            using var activationEvent = EventWaitHandle.OpenExisting(eventName);
-            activationEvent.Set();
+            using var activationSemaphore = Semaphore.OpenExisting(eventName);
+            activationSemaphore.Release();
             return true;
         }
-        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or
+                                       UnauthorizedAccessException or SemaphoreFullException)
         {
             return false;
         }
@@ -77,7 +78,7 @@ public sealed class SingleInstanceActivation : IDisposable
         {
             // Disposal is best-effort during shutdown.
         }
-        _activateEvent.Dispose();
+        _activateSemaphore.Dispose();
         _stopEvent.Dispose();
     }
 }

@@ -22,16 +22,18 @@ internal static class SingleInstanceActivationTests
         var callbacks = 0;
         using (new SingleInstanceActivation(secondEventName, () => Interlocked.Increment(ref callbacks)))
         {
-            Check(SingleInstanceActivation.Signal(secondEventName) &&
-                  SingleInstanceActivation.Signal(secondEventName),
-                "Repeated activation signals failed.");
+            for (var index = 0; index < 5; index++)
+            {
+                Check(SingleInstanceActivation.Signal(secondEventName),
+                    $"Activation signal {index + 1} failed.");
+            }
             var deadline = DateTime.UtcNow.AddSeconds(5);
-            while (Volatile.Read(ref callbacks) < 2 && DateTime.UtcNow < deadline)
+            while (Volatile.Read(ref callbacks) < 5 && DateTime.UtcNow < deadline)
             {
                 await Task.Delay(20);
             }
-            Check(Volatile.Read(ref callbacks) == 2,
-                "Repeated activation signals were not delivered.");
+            Check(Volatile.Read(ref callbacks) == 5,
+                "Repeated rapid activation signals were not all delivered.");
         }
     }
 
