@@ -105,7 +105,8 @@ internal static class SavedSearchViewModelTests
         consistent = () => vm.SearchText == "preset" && vm.ExtensionFilter == "txt" &&
             vm.SelectedExistence.Exists == true && vm.FolderFilter == folder && vm.SpecificDate == date && vm.IsSpecificDateSelected;
         vm.SelectedSavedSearch = vm.SavedSearches.Single();
-        Check(!intermediateState && consistent() && vm.SelectedSavedSearch == preset,
+        Check(vm.HasSelectedSavedSearch &&
+              !intermediateState && consistent() && vm.SelectedSavedSearch == preset,
             "저장 검색이 일부 조건만 적용된 상태를 알림으로 노출했습니다.");
         Check(notifications.Count(name => name == nameof(MainViewModel.FilterChips)) == 1 &&
               notifications.Count(name => name == nameof(MainViewModel.ActivityWeeks)) == 1 && vm.FilterChips.Count == 4,
@@ -118,7 +119,8 @@ internal static class SavedSearchViewModelTests
         vm.RemoveFilterCommand.Execute(vm.FilterChips.Single(chip => chip.Key == "extension"));
         await WaitUntilAsync(() => vm.Items.Count == 2);
         Check(vm.SearchText == "preset" && vm.FolderFilter == folder && vm.SelectedExistence.Exists == true &&
-              vm.IsSpecificDateSelected && vm.SelectedSavedSearch is null && vm.FilterChips.Count == 3,
+              vm.IsSpecificDateSelected && vm.SelectedSavedSearch is null &&
+              !vm.HasSelectedSavedSearch && vm.FilterChips.Count == 3,
             "필터 칩 개별 해제가 다른 조건 또는 저장 검색 선택을 잘못 유지했습니다.");
 
         notifications.Clear();

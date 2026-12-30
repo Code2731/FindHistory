@@ -286,7 +286,8 @@
                                   ToolTip="{loc:Translate '저장한 검색 조건을 불러옵니다'}" />
                         <Button Content="{loc:Translate '검색 저장'}" Margin="10,0,0,0" Command="{Binding SaveSearchCommand}" />
                         <Button Content="{loc:Translate '선택 삭제'}" Margin="8,0,0,0" Style="{StaticResource QuietButton}"
-                                Command="{Binding RemoveSavedSearchCommand}" />
+                                IsEnabled="{Binding HasSelectedSavedSearch}"
+                                Click="OnRemoveSavedSearchClick" />
                     </WrapPanel>
                 </StackPanel>
                 <ItemsControl ItemsSource="{Binding FilterChips}" Margin="0,4,0,0">

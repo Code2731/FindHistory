@@ -226,6 +226,27 @@ public partial class MainWindow : Window
         SearchBox.CaretIndex = SearchBox.Text.Length;
     }
 
+    private void OnRemoveSavedSearchClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedSavedSearch is not { } savedSearch)
+        {
+            return;
+        }
+        var answer = System.Windows.MessageBox.Show(
+            this,
+            LocalizationManager.Instance.Format(
+                "'{0}' 저장 검색을 삭제할까요?",
+                "Delete saved search '{0}'?",
+                savedSearch.Name),
+            LocalizationManager.Instance.Translate("저장 검색 삭제"),
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer == MessageBoxResult.Yes &&
+            _viewModel.RemoveSavedSearchCommand.CanExecute(null))
+        {
+            _viewModel.RemoveSavedSearchCommand.Execute(null);
+        }
+    }
+
     private void OnClearRecentSearchesClick(object sender, RoutedEventArgs e)
     {
         _dismissSuggestions = true;

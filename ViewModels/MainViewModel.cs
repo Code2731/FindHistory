@@ -271,6 +271,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         private set => SetField(ref _savedSearches, value);
     }
 
+    public bool HasSelectedSavedSearch => SelectedSavedSearch is not null;
+
     public SavedSearch? SelectedSavedSearch
     {
         get => _selectedSavedSearch;
@@ -278,7 +280,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             if (value is null)
             {
-                if (SetField(ref _selectedSavedSearch, null)) RemoveSavedSearchCommand.RaiseCanExecuteChanged();
+                if (SetField(ref _selectedSavedSearch, null))
+                {
+                    RemoveSavedSearchCommand.RaiseCanExecuteChanged();
+                    OnPropertyChanged(nameof(HasSelectedSavedSearch));
+                }
                 return;
             }
             if (value == _selectedSavedSearch) return;
@@ -324,6 +330,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (presetChanged)
         {
             OnPropertyChanged(nameof(SelectedSavedSearch));
+            OnPropertyChanged(nameof(HasSelectedSavedSearch));
             RemoveSavedSearchCommand.RaiseCanExecuteChanged();
         }
         if (searchChanged)

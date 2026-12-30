@@ -451,6 +451,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["지우기"] = "Clear",
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["저장 검색 목록"] = "Saved searches",
+            ["저장 검색 삭제"] = "Delete saved search",
             ["검색 이름"] = "Search name",
             ["경로 복사"] = "Copy path",
             ["선택한 항목의 전체 경로를 클립보드에 복사합니다"] =

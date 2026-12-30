@@ -77,6 +77,16 @@ internal static class DialogBehaviorTests
               projectCode.Contains("OnProjectFieldKeyDown", StringComparison.Ordinal) &&
               projectCode.Contains("OnSaveProject(sender, e);", StringComparison.Ordinal),
             "Project fields do not save with Enter.");
+        var mainDocumentForSavedSearches = XDocument.Load(Path.Combine(directory.FullName, "MainWindow.xaml"));
+        var mainCode = File.ReadAllText(Path.Combine(directory.FullName, "MainWindow.xaml.cs"));
+        Check(mainDocumentForSavedSearches.Descendants().Any(element =>
+                element.Name.LocalName == "Button" &&
+                GetAttribute(element, "Content") == "{loc:Translate '선택 삭제'}" &&
+                GetAttribute(element, "Click") == "OnRemoveSavedSearchClick" &&
+                GetAttribute(element, "IsEnabled") == "{Binding HasSelectedSavedSearch}") &&
+              mainCode.Contains("OnRemoveSavedSearchClick", StringComparison.Ordinal) &&
+              mainCode.Contains("_viewModel.RemoveSavedSearchCommand.Execute(null);", StringComparison.Ordinal),
+            "Saved search deletion is not guarded by confirmation or selection state.");
         return Task.CompletedTask;
     }
 
