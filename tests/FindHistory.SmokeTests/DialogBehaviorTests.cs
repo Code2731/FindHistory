@@ -87,6 +87,10 @@ internal static class DialogBehaviorTests
               mainCode.Contains("OnRemoveSavedSearchClick", StringComparison.Ordinal) &&
               mainCode.Contains("_viewModel.RemoveSavedSearchCommand.Execute(null);", StringComparison.Ordinal),
             "Saved search deletion is not guarded by confirmation or selection state.");
+        Check(mainCode.Contains("OnClearRecentSearchesClick", StringComparison.Ordinal) &&
+              mainCode.Contains("최근 검색어를 모두 지울까요?", StringComparison.Ordinal) &&
+              mainCode.Contains("_viewModel.ClearRecentSearches();", StringComparison.Ordinal),
+            "Clearing all recent searches is not guarded by confirmation.");
         return Task.CompletedTask;
     }
 

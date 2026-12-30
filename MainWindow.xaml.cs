@@ -249,6 +249,20 @@ public partial class MainWindow : Window
 
     private void OnClearRecentSearchesClick(object sender, RoutedEventArgs e)
     {
+        if (_viewModel.SearchSuggestions.Count == 0)
+        {
+            return;
+        }
+        var answer = System.Windows.MessageBox.Show(
+            this,
+            LocalizationManager.Instance.Translate("최근 검색어를 모두 지울까요?"),
+            LocalizationManager.Instance.Translate("최근 검색어"),
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+        {
+            SearchBox.Focus();
+            return;
+        }
         _dismissSuggestions = true;
         _viewModel.ClearRecentSearches();
         SearchSuggestionsPopup.IsOpen = false;

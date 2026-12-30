@@ -448,6 +448,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["이전 페이지 (Ctrl+PageUp)"] = "Previous page (Ctrl+PageUp)",
             ["다음 페이지 (Ctrl+PageDown)"] = "Next page (Ctrl+PageDown)",
             ["최근 검색어 삭제"] = "Remove recent search",
+            ["최근 검색어를 모두 지울까요?"] = "Clear all recent searches?",
             ["지우기"] = "Clear",
             ["최근 검색어를 모두 지웁니다"] = "Clear all recent searches",
             ["저장 검색 목록"] = "Saved searches",
