@@ -82,6 +82,24 @@ internal static class CorruptSettingsRecoveryTests
               oversized.Language == "ko",
             "Oversized settings file was not preserved and replaced with defaults.");
 
+        var prunedSettingsPath = Path.Combine(root, "pruned-settings.json");
+        AppSettingsService? latestPruned = null;
+        for (var index = 0; index < AppSettingsService.MaxCorruptSettingsBackups + 2; index++)
+        {
+            await File.WriteAllTextAsync(prunedSettingsPath, $"{{ corrupt-{index}");
+            latestPruned = new AppSettingsService(prunedSettingsPath);
+            Check(latestPruned.RecoveredFromCorruptSettings,
+                "Pruning fixture did not recover a corrupt settings file.");
+        }
+        var prunedBackups = Directory.GetFiles(root, "pruned-settings.json.corrupt-*")
+            .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal)
+            .ToArray();
+        Check(prunedBackups.Length == AppSettingsService.MaxCorruptSettingsBackups &&
+              latestPruned?.RecoveredSettingsBackupPath == prunedBackups[^1] &&
+              File.ReadAllText(prunedBackups[^1]) == "{ corrupt-6" &&
+              !File.ReadAllText(prunedBackups[^1]).Contains("corrupt-0", StringComparison.Ordinal),
+            "Corrupt settings backups were not pruned to the configured limit.");
+
         var previousLanguage = LocalizationManager.Instance.Language;
         var previousTheme = ThemeManager.CurrentTheme;
         try

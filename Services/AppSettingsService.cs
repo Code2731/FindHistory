@@ -15,6 +15,7 @@ public sealed class AppSettingsService
     public const int MaxAutoRetentionDays = 3650;
     public const int MaxAutoRetentionItems = 10_000_000;
     public const long MaxSettingsFileBytes = 1024 * 1024;
+    public const int MaxCorruptSettingsBackups = 5;
     private static readonly JsonSerializerOptions SettingsJsonOptions = new()
     {
         WriteIndented = true,
@@ -568,15 +569,43 @@ public sealed class AppSettingsService
             var candidate = Path.Combine(directory, $"{fileName}.corrupt-{timestamp}");
             for (var suffix = 1; File.Exists(candidate); suffix++)
             {
-                candidate = Path.Combine(directory, $"{fileName}.corrupt-{timestamp}-{suffix}");
+                candidate = Path.Combine(directory, $"{fileName}.corrupt-{timestamp}-{suffix:D3}");
             }
             File.Move(_settingsPath, candidate);
+            PruneCorruptSettingsBackups(directory, fileName);
             return candidate;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                                        NotSupportedException or ArgumentException)
         {
             return null;
+        }
+    }
+
+    private static void PruneCorruptSettingsBackups(string directory, string fileName)
+    {
+        try
+        {
+            var prefix = $"{fileName}.corrupt-";
+            var backups = Directory.EnumerateFiles(directory, prefix + "*")
+                .Where(path =>
+                    string.Equals(Path.GetDirectoryName(path), directory, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(path => Path.GetFileName(path), StringComparer.Ordinal)
+                .ToArray();
+            foreach (var backup in backups.Skip(MaxCorruptSettingsBackups))
+            {
+                try
+                {
+                    File.Delete(backup);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                       NotSupportedException or ArgumentException)
+        {
         }
     }
 
