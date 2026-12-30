@@ -41,7 +41,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - `ComDlg32` 레지스트리와 편집기 상태 DB 변경을 실시간 감시하고 1.5초 디바운스 후 자동 재스캔
 - Jump List DestList 접근 횟수를 대상별 최대값으로 추정 횟수에 반영
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
-- 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정
+- 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정 — 결과 우클릭 메뉴에서 선택 항목의 폴더를 바로 제외 가능
 - 손상된 `settings.json`은 같은 폴더의 고유한 `.corrupt` 백업으로 보관하고 기본 설정으로 안전하게 시작하며, 데이터 저장소에서 백업 위치를 열고 진단 보고서에서 복구 상태를 확인
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
 - 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU·편집기 최근 항목·앱 마지막 폴더·URI 기록)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
@@ -61,7 +61,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 로컬 파일·폴더의 존재 상태를 백그라운드에서 순차 갱신
 - 검색어와 필터 조합을 최대 30개까지 이름을 붙여 로컬에 저장하고 다시 불러오기, 같은 이름으로 저장하면 확인 후 덮어쓰기, 선택 삭제 시 확인 후 삭제
 - DB 백업과 별도로 설정(저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어)을 파일로 내보내고 가져오기
-- 파일 열기(없는 파일은 찾을 수 없음 안내) 및 파일 탐색기에서 위치 열기(파일이 삭제·이동된 경우 남아 있는 상위 폴더 열기), 웹 주소는 기본 브라우저에서 열기, 결과 항목 우클릭 메뉴(선택 후 `Shift+F10`·메뉴 키로도 열기)에서 열기·위치 열기·경로 복사·파일 이름 복사·존재 상태 다시 확인·상세·기록 삭제 실행
+- 파일 열기(없는 파일은 찾을 수 없음 안내) 및 파일 탐색기에서 위치 열기(파일이 삭제·이동된 경우 남아 있는 상위 폴더 열기), 웹 주소는 기본 브라우저에서 열기, 결과 항목 우클릭 메뉴(선택 후 `Shift+F10`·메뉴 키로도 열기)에서 열기·위치 열기·경로 복사·파일 이름 복사·존재 상태 다시 확인·상세·이 폴더 제외·기록 삭제 실행
 - 선택한 항목의 전체 경로를 클립보드로 복사 — `Ctrl+Shift+C`, `Ctrl+K`/`Ctrl+F` 검색창 포커스, `Esc`·검색창 ✕ 버튼으로 검색어 지우기(검색어가 없으면 `Esc`로 필터 초기화), `F5` 새로고침, 결과표에서 `Enter`로 열기, `Ctrl+PageUp`/`Ctrl+PageDown`으로 이전/다음 페이지 이동, `F1`로 단축키 목록 보기
 - 검색 결과의 폴더별·프로젝트별·애플리케이션별 그룹 보기
 - 사용자 지정 프로젝트 추가·수정·삭제와 프로젝트별 결과 보기
@@ -433,7 +433,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Watches `ComDlg32` registry and editor state-database changes in real time and rescans after a 1.5-second debounce
 - Applies the maximum DestList access count per target to the estimated open count
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
-- Saves recording pause and excluded-folder settings across restarts
+- Saves recording pause and excluded-folder settings across restarts; exclude the selected item's folder directly from the result context menu
 - Recovers from a corrupted `settings.json` by keeping it as a unique `.corrupt` backup in the same folder and starting with defaults; open the backup location from Data storage and inspect the recovery state in the diagnostics report
 - Tracks how often an item reappears and when it was last seen
 - Shows each item's collection source (Recent Items, Jump List, recent documents, Open/Save MRU, editor recent items, or last visited folder) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
@@ -455,7 +455,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Adds, edits, and deletes custom projects and groups displayed results by project
 - Saves up to 30 named search combinations locally and restores them, offering confirmation to overwrite when saving with an existing name and confirming before deleting a selected search
 - Exports and imports settings (saved searches, projects, excluded folders, theme, language, automatic backup/retention, recent searches) separately from database backups
-- Opens a file (showing a localized not-found status for missing files) or reveals its location in File Explorer (opening the existing parent folder when the file was deleted or moved); right-clicking a result row selects it and offers Open, Open location, Copy path, Copy file name, Recheck availability, Details, and Delete history in a themed context menu (also opened with `Shift+F10` or the Menu key on the selected row)
+- Opens a file (showing a localized not-found status for missing files) or reveals its location in File Explorer (opening the existing parent folder when the file was deleted or moved); right-clicking a result row selects it and offers Open, Open location, Copy path, Copy file name, Recheck availability, Details, Exclude this folder, and Delete history in a themed context menu (also opened with `Shift+F10` or the Menu key on the selected row)
 - Copies the selected item's full path to the clipboard, with keyboard shortcuts: `Ctrl+Shift+C` copy path, `Ctrl+K`/`Ctrl+F` focus search, `Esc` or the search clear button to clear search (or clear filters with `Esc` when the search box is empty), `F5` refresh, `Enter` to open a result row, and `Ctrl+PageUp`/`Ctrl+PageDown` for previous/next page, and `F1` for the shortcut list
 - Moves the current database or switches to an existing `findhistory.db`, and copies the current database path to the clipboard
 - Exports the complete history and per-open events to CSV or JSON

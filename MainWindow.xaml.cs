@@ -313,6 +313,43 @@ public partial class MainWindow : Window
     private async void OnResultContextDetailsClick(object sender, RoutedEventArgs e) =>
         await ShowSelectedItemDetailsAsync();
 
+    private async void OnResultContextExcludeFolderClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedItem is not { } item)
+        {
+            return;
+        }
+        var folder = ExcludedFolderPathRules.GetExcludedFolderForTarget(item.TargetPath);
+        if (folder is null)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                LocalizationManager.Instance.Translate("폴더가 있는 항목만 제외할 수 있습니다."),
+                LocalizationManager.Instance.Translate("제외 폴더"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var answer = System.Windows.MessageBox.Show(
+            this,
+            LocalizationManager.Instance.Format(
+                "이 폴더와 하위 폴더의 새 기록을 제외할까요?\n\n{0}",
+                "Exclude new history from this folder and its subfolders?\n\n{0}",
+                folder),
+            LocalizationManager.Instance.Translate("제외 폴더"),
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+        if (!await _viewModel.AddExcludedFolderAsync(folder))
+        {
+            System.Windows.MessageBox.Show(
+                this, _viewModel.StatusText,
+                LocalizationManager.Instance.Translate("제외 폴더"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private static T? FindAncestor<T>(DependencyObject? source) where T : DependencyObject
     {
         while (source is not null)

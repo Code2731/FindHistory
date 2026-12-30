@@ -542,6 +542,9 @@
                             <MenuItem Header="{loc:Translate '상세'}"
                                       AutomationProperties.Name="{loc:Translate '상세'}"
                                       Click="OnResultContextDetailsClick" />
+                            <MenuItem Header="{loc:Translate '이 폴더 제외'}"
+                                      AutomationProperties.Name="{loc:Translate '이 폴더 제외'}"
+                                      Click="OnResultContextExcludeFolderClick" />
                             <MenuItem Header="{loc:Translate '기록 삭제'}"
                                       AutomationProperties.Name="{loc:Translate '기록 삭제'}"
                                       Foreground="{DynamicResource DangerTextBrush}"

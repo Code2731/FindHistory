@@ -39,6 +39,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["기록 일시정지 중"] = "Recording paused",
             ["일시정지는 재시작 후에도 유지됩니다. 다시 시작하면 그 이후에 열린 항목부터 수집합니다."] = "Pause stays active across restarts. Resume captures items opened after recording restarts.",
             ["제외 폴더"] = "Excluded folders",
+            ["이 폴더 제외"] = "Exclude this folder",
+            ["폴더가 있는 항목만 제외할 수 있습니다."] = "Only items with a folder can be excluded.",
             ["제외 폴더 추가"] = "Add excluded folder",
             ["선택 해제"] = "Remove exclusion",
             ["기록에서 제외할 폴더를 선택하세요."] = "Choose a folder to exclude from recording.",

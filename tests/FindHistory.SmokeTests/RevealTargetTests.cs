@@ -35,6 +35,13 @@ internal static class RevealTargetTests
             Check(resolved.Kind == RevealTargetKind.NotFound && resolved.Path is null,
                 "Invalid reveal target was accepted.");
         }
+        Check(ExcludedFolderPathRules.GetExcludedFolderForTarget(root) == root &&
+              ExcludedFolderPathRules.GetExcludedFolderForTarget(file) == root &&
+              ExcludedFolderPathRules.GetExcludedFolderForTarget(missingFile) == root &&
+              ExcludedFolderPathRules.GetExcludedFolderForTarget(missingNested) is null &&
+              ExcludedFolderPathRules.GetExcludedFolderForTarget("https://example.com/page") is null &&
+              ExcludedFolderPathRules.GetExcludedFolderForTarget("invalid\0path") is null,
+            "Excluded folder resolution did not match the selected item target.");
 
         var previousLanguage = LocalizationManager.Instance.Language;
         try

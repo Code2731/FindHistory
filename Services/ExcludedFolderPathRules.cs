@@ -26,6 +26,44 @@ public static class ExcludedFolderPathRules
         return result.ToArray();
     }
 
+    public static string? GetExcludedFolderForTarget(string? targetPath)
+    {
+        if (string.IsNullOrWhiteSpace(targetPath) || targetPath.IndexOf('\0') >= 0 ||
+            WebUriRules.IsWebAddress(targetPath))
+        {
+            return null;
+        }
+        try
+        {
+            string? folder = null;
+            if (Directory.Exists(targetPath))
+            {
+                folder = targetPath;
+            }
+            else if (File.Exists(targetPath))
+            {
+                folder = Path.GetDirectoryName(targetPath);
+            }
+            else
+            {
+                var parent = Path.GetDirectoryName(targetPath);
+                if (!string.IsNullOrWhiteSpace(parent) && Directory.Exists(parent))
+                {
+                    folder = parent;
+                }
+            }
+            if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(folder))
+            {
+                return null;
+            }
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
     public static bool IsExcluded(string targetPath, IReadOnlyList<string> excludedFolders)
     {
         if (!Path.IsPathFullyQualified(targetPath)) return false;

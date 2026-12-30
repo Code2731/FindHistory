@@ -25,7 +25,7 @@ internal static class ResultContextMenuTests
             .ToArray();
         var expectedKeys = new[]
         {
-            "열기", "위치 열기", "경로 복사", "파일 이름 복사", "존재 상태 다시 확인", "상세", "기록 삭제"
+            "열기", "위치 열기", "경로 복사", "파일 이름 복사", "존재 상태 다시 확인", "상세", "이 폴더 제외", "기록 삭제"
         };
         Check(menuItems.Length == expectedKeys.Length,
             "Result row context menu does not contain the expected actions.");
@@ -50,6 +50,7 @@ internal static class ResultContextMenuTests
             "OnResultContextCopyNameClick",
             "OnResultContextCheckExistenceClick",
             "OnResultContextDetailsClick",
+            "OnResultContextExcludeFolderClick",
             "OnResultContextDeleteClick"
         };
         Check(handlers.All(handler => codeBehind.Contains(handler + "(", StringComparison.Ordinal)),
