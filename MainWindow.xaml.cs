@@ -301,6 +301,9 @@ public partial class MainWindow : Window
     private void OnResultContextCopyPathClick(object sender, RoutedEventArgs e) =>
         ExecuteCommand(_viewModel.CopyPathCommand);
 
+    private void OnResultContextCopyNameClick(object sender, RoutedEventArgs e) =>
+        ExecuteCommand(_viewModel.CopyNameCommand);
+
     private void OnResultContextCheckExistenceClick(object sender, RoutedEventArgs e) =>
         ExecuteCommand(_viewModel.CheckExistenceCommand);
 

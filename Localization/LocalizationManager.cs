@@ -455,9 +455,14 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["저장 검색 삭제"] = "Delete saved search",
             ["검색 이름"] = "Search name",
             ["경로 복사"] = "Copy path",
+            ["파일 이름 복사"] = "Copy file name",
             ["선택한 항목의 전체 경로를 클립보드에 복사합니다"] =
                 "Copy the selected item's full path to the clipboard",
+            ["선택한 항목의 파일 이름을 클립보드에 복사합니다"] =
+                "Copy the selected item's file name to the clipboard",
             ["항목 경로를 클립보드에 복사했습니다."] = "Copied the item path to the clipboard.",
+            ["항목 이름을 클립보드에 복사했습니다."] = "Copied the item name to the clipboard.",
+            ["이름을 복사하지 못했습니다: "] = "Could not copy the name: ",
             ["데이터베이스 경로를 클립보드에 복사했습니다."] = "Database path copied to the clipboard.",
             ["데이터베이스 경로를 복사하지 못했습니다: "] = "Could not copy the database path: ",
             ["릴리스 노트"] = "Release notes",

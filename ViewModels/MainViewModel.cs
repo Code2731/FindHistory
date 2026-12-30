@@ -743,6 +743,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         OpenCommand = new RelayCommand(OpenSelected, () => SelectedItem is not null);
         RevealCommand = new RelayCommand(RevealSelected, () => SelectedItem is not null);
         CopyPathCommand = new RelayCommand(CopySelectedPath, () => SelectedItem is not null);
+        CopyNameCommand = new RelayCommand(CopySelectedName, () => SelectedItem is not null);
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty, () => SearchText.Length > 0);
         SelectActivityDateCommand = new RelayCommand<ActivityDay>(SelectActivityDate,
             day => day.CanSelect);
@@ -946,6 +947,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand OpenCommand { get; }
     public RelayCommand RevealCommand { get; }
     public RelayCommand CopyPathCommand { get; }
+    public RelayCommand CopyNameCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
     public RelayCommand<ActivityDay> SelectActivityDateCommand { get; }
 
@@ -1108,6 +1110,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 OpenCommand.RaiseCanExecuteChanged();
                 RevealCommand.RaiseCanExecuteChanged();
                 CopyPathCommand.RaiseCanExecuteChanged();
+                CopyNameCommand.RaiseCanExecuteChanged();
                 CheckExistenceCommand.RaiseCanExecuteChanged();
                 DeleteHistoryCommand.RaiseCanExecuteChanged();
                 OnPropertyChanged(nameof(HasSelectedItem));
@@ -3366,6 +3369,28 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _log.Error("Opening a recent item failed.", ex);
             StatusText = LocalizationManager.Instance.Format(
                 "열 수 없습니다: {0}", "Could not open: {0}",
+                LocalizationManager.Instance.Translate(ex.Message));
+        }
+    }
+
+    private void CopySelectedName()
+    {
+        if (SelectedItem is not { } item)
+        {
+            return;
+        }
+
+        try
+        {
+            _copyToClipboard(item.DisplayName);
+            StatusText = LocalizationManager.Instance.Translate(
+                "항목 이름을 클립보드에 복사했습니다.");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Copying the selected item name failed.", ex);
+            StatusText = LocalizationManager.Instance.Format(
+                "이름을 복사하지 못했습니다: {0}", "Could not copy the name: {0}",
                 LocalizationManager.Instance.Translate(ex.Message));
         }
     }

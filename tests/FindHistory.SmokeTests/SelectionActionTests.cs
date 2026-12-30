@@ -36,6 +36,7 @@ internal static class SelectionActionTests
         await WaitUntilAsync(() => vm.Items.Count == 1, TimeSpan.FromSeconds(5));
 
         Check(!vm.HasSelectedItem && !vm.CopyPathCommand.CanExecute(null) &&
+              !vm.CopyNameCommand.CanExecute(null) &&
               !vm.CheckExistenceCommand.CanExecute(null),
             "Selection actions were enabled without a selected item.");
         var selectionNotifications = 0;
@@ -45,12 +46,18 @@ internal static class SelectionActionTests
         };
         vm.SelectedItem = vm.Items.Single();
         Check(vm.HasSelectedItem && vm.CopyPathCommand.CanExecute(null) &&
+              vm.CopyNameCommand.CanExecute(null) &&
               vm.CheckExistenceCommand.CanExecute(null) && selectionNotifications == 1,
-            "Copy path command or selection state was not updated for a selected item.");
+            "Selection actions or selection state were not updated for a selected item.");
         vm.CopyPathCommand.Execute(null);
         Check(copied == targetPath &&
               vm.StatusText == "항목 경로를 클립보드에 복사했습니다.",
             "Selected item path was not copied or confirmed.");
+        copied = string.Empty;
+        vm.CopyNameCommand.Execute(null);
+        Check(copied == "annual report.pdf" &&
+              vm.StatusText == "항목 이름을 클립보드에 복사했습니다.",
+            "Selected item name was not copied or confirmed.");
         copied = string.Empty;
         vm.CopyDatabasePath();
         Check(copied == database.DatabasePath &&
@@ -68,6 +75,11 @@ internal static class SelectionActionTests
             Check(copied == targetPath &&
                   vm.StatusText == "Copied the item path to the clipboard.",
                 "Copy path confirmation was not localized.");
+            copied = string.Empty;
+            vm.CopyNameCommand.Execute(null);
+            Check(copied == "annual report.pdf" &&
+                  vm.StatusText == "Copied the item name to the clipboard.",
+                "Copy name confirmation was not localized.");
             copied = string.Empty;
             vm.CopyDatabasePath();
             Check(copied == database.DatabasePath &&
@@ -113,7 +125,8 @@ internal static class SelectionActionTests
         Check(vm.SearchText.Length == 0 && !vm.ClearSearchCommand.CanExecute(null),
             "Escape clear-search command did not clear the query or update its state.");
         vm.SelectedItem = null;
-        Check(!vm.HasSelectedItem && !vm.CopyPathCommand.CanExecute(null),
+        Check(!vm.HasSelectedItem && !vm.CopyPathCommand.CanExecute(null) &&
+              !vm.CopyNameCommand.CanExecute(null),
             "Selection state did not clear after deselecting the result.");
     }
 
