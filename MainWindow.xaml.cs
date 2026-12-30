@@ -429,6 +429,12 @@ public partial class MainWindow : Window
 
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        if (e.Key == Key.F1)
+        {
+            ShowKeyboardShortcuts();
+            e.Handled = true;
+            return;
+        }
         if ((e.Key == Key.K || e.Key == Key.F) &&
             Keyboard.Modifiers == ModifierKeys.Control)
         {
@@ -466,6 +472,22 @@ public partial class MainWindow : Window
             _viewModel.CopyPathCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    private void ShowKeyboardShortcuts()
+    {
+        static string T(string key) => LocalizationManager.Instance.Translate(key);
+        var text = string.Join(Environment.NewLine,
+            $"Ctrl+K / Ctrl+F — {T("검색창 포커스")}",
+            $"Ctrl+Shift+C — {T("선택 항목 전체 경로 복사")}",
+            $"F5 — {T("최근 항목 새로고침")}",
+            $"Ctrl+PageUp / Ctrl+PageDown — {T("이전 / 다음 페이지")}",
+            $"Esc — {T("검색어 지우기, 검색어가 없으면 필터 초기화")}",
+            $"Enter — {T("결과표에서 선택 항목 열기")}",
+            $"Shift+F10 / {T("메뉴 키")} — {T("선택 행 우클릭 메뉴 열기")}",
+            $"F1 — {T("이 단축키 목록")}");
+        System.Windows.MessageBox.Show(this, text, T("키보드 단축키"),
+            MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private static bool IsTextEntryFocused() =>

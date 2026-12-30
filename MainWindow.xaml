@@ -39,7 +39,8 @@
 
             <StackPanel VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="FindHistory" FontSize="24" FontWeight="SemiBold" />
+                    <TextBlock Text="FindHistory" FontSize="24" FontWeight="SemiBold"
+                               ToolTip="{loc:Translate '키보드 단축키 (F1)'}" />
                     <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1" CornerRadius="6" Padding="7,3" Margin="10,0,0,0"
                             VerticalAlignment="Center" ToolTip="{Binding AppBuildVersion}">
