@@ -34,7 +34,8 @@ internal static class AppLifecycleTests
         }
         foreach (var member in new[]
                  {
-                     "_trayDataStorageItem", "_trayDiagnosticsItem",
+                     "_trayDataStorageItem", "_trayDiagnosticsItem", "_trayRefreshItem",
+                     "_viewModel.RefreshCommand.Execute(null);",
                      "ShowDataStorageWindow();", "ShowDiagnosticsWindow();",
                      "new StorageSettingsWindow(_viewModel) { Owner = _window }.ShowDialog();",
                      "new DiagnosticsWindow(_viewModel) { Owner = _window }.ShowDialog();",

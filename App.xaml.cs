@@ -21,6 +21,7 @@ public partial class App : System.Windows.Application
     private MainWindow? _window;
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _trayOpenItem;
+    private Forms.ToolStripMenuItem? _trayRefreshItem;
     private Forms.ToolStripMenuItem? _trayPauseItem;
     private Forms.ToolStripMenuItem? _trayDataStorageItem;
     private Forms.ToolStripMenuItem? _trayDiagnosticsItem;
@@ -330,6 +331,15 @@ public partial class App : System.Windows.Application
         _trayOpenItem = new Forms.ToolStripMenuItem();
         _trayOpenItem.Click += (_, _) => ShowWindow();
         menu.Items.Add(_trayOpenItem);
+        _trayRefreshItem = new Forms.ToolStripMenuItem();
+        _trayRefreshItem.Click += (_, _) =>
+        {
+            if (_viewModel?.RefreshCommand.CanExecute(null) == true)
+            {
+                _viewModel.RefreshCommand.Execute(null);
+            }
+        };
+        menu.Items.Add(_trayRefreshItem);
         _trayPauseItem = new Forms.ToolStripMenuItem();
         _trayPauseItem.Click += (_, _) =>
         {
@@ -387,6 +397,7 @@ public partial class App : System.Windows.Application
     private void UpdateTrayLanguage()
     {
         _trayOpenItem?.Text = LocalizationManager.Instance.Translate("FindHistory 열기");
+        _trayRefreshItem?.Text = LocalizationManager.Instance.Translate("새로고침");
         _trayPauseItem?.Text = LocalizationManager.Instance.Translate(
             _viewModel?.IsRecordingPaused == true ? "기록 다시 시작" : "기록 일시정지");
         _trayDataStorageItem?.Text = LocalizationManager.Instance.Translate("데이터 저장소");
