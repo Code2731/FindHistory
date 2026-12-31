@@ -485,6 +485,51 @@ public sealed class AppSettingsService
         return result.ToArray();
     }
 
+    private static ProjectDefinition[] NormalizeProjectsForLoad(
+        IEnumerable<ProjectDefinition?>? projects)
+    {
+        var result = new List<ProjectDefinition>();
+        if (projects is null)
+        {
+            return [];
+        }
+        foreach (var project in projects)
+        {
+            if (project is null || project.Id == Guid.Empty ||
+                string.IsNullOrWhiteSpace(project.Name))
+            {
+                continue;
+            }
+            var name = project.Name.Trim();
+            if (name.Length > 64 || string.IsNullOrWhiteSpace(project.Folder))
+            {
+                continue;
+            }
+            string folder;
+            try
+            {
+                folder = ExcludedFolderPathRules.Normalize([project.Folder])[0];
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or
+                                           PathTooLongException)
+            {
+                continue;
+            }
+            if (result.Any(existing => existing.Id == project.Id ||
+                    string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(existing.Folder, folder, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+            result.Add(project with { Name = name, Folder = folder });
+            if (result.Count >= 30)
+            {
+                break;
+            }
+        }
+        return result.ToArray();
+    }
+
     private static string ValidateSavedSearchName(SavedSearch savedSearch)
     {
         ArgumentNullException.ThrowIfNull(savedSearch);
@@ -668,7 +713,7 @@ public sealed class AppSettingsService
                 SavedSearches = NormalizeSavedSearches(settings.SavedSearches),
                 RecentSearches = NormalizeRecentSearches(settings.RecentSearches),
                 ExcludedFolders = NormalizeExcludedFoldersForLoad(settings.ExcludedFolders),
-                Projects = NormalizeProjects(settings.Projects ?? []),
+                Projects = NormalizeProjectsForLoad(settings.Projects),
                 ProjectGroupingEnabled = projectGrouping,
                 FolderGroupingEnabled = folderGrouping,
                 ApplicationGroupingEnabled = applicationGrouping,

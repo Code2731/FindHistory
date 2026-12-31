@@ -61,14 +61,21 @@ internal static class CorruptSettingsRecoveryTests
             "Null JSON settings file was not recovered.");
 
         var semanticPath = Path.Combine(root, "semantic-settings.json");
+        var semanticProjectFolder = Path.Combine(root, "semantic-project");
         await File.WriteAllTextAsync(semanticPath,
-            """{"Projects":[{"Id":"00000000-0000-0000-0000-000000000000","Name":"","Folder":""}]}""");
+            $$"""
+            {"Projects":[
+              {"Id":"00000000-0000-0000-0000-000000000000","Name":"","Folder":""},
+              {"Id":"{{Guid.NewGuid()}}","Name":"Valid","Folder":{{System.Text.Json.JsonSerializer.Serialize(semanticProjectFolder)}}},
+              {"Id":"{{Guid.NewGuid()}}","Name":"Valid","Folder":{{System.Text.Json.JsonSerializer.Serialize(Path.Combine(root, "duplicate"))}}}
+            ]}
+            """);
         var semantic = new AppSettingsService(semanticPath);
-        Check(semantic.RecoveredFromCorruptSettings &&
-              semantic.RecoveredSettingsBackupPath is not null &&
-              File.Exists(semantic.RecoveredSettingsBackupPath) &&
-              semantic.Projects.Count == 0,
-            "Settings failing semantic validation were not recovered.");
+        Check(!semantic.RecoveredFromCorruptSettings &&
+              semantic.Projects.Count == 1 &&
+              semantic.Projects[0].Name == "Valid" &&
+              semantic.Projects[0].Folder == semanticProjectFolder,
+            "Semantically invalid project entries were not normalized safely.");
 
         var oversizedPath = Path.Combine(root, "oversized-settings.json");
         await File.WriteAllTextAsync(oversizedPath,

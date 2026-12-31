@@ -2846,6 +2846,40 @@ try
            cappedExcluded.ExcludedFolders[^1] == Path.Combine(testRoot, "Excluded49"),
         "Loaded excluded folders exceeded 50 entries or lost order.");
 
+    var normalizedProjectPath = Path.Combine(testRoot, "project-normalize.json");
+    var validProjectFolder = Path.Combine(testRoot, "ProjectValid");
+    await File.WriteAllTextAsync(normalizedProjectPath, JsonSerializer.Serialize(new
+    {
+        Projects = new object?[]
+        {
+            new ProjectDefinition(Guid.Empty, "Bad Id", validProjectFolder),
+            new ProjectDefinition(Guid.NewGuid(), "  ", validProjectFolder),
+            new ProjectDefinition(Guid.NewGuid(), "Relative", "relative-folder"),
+            new ProjectDefinition(Guid.NewGuid(), "  Valid Project  ", validProjectFolder),
+            new ProjectDefinition(Guid.NewGuid(), "valid project", Path.Combine(testRoot, "DupName")),
+            new ProjectDefinition(Guid.NewGuid(), "Duplicate Folder", validProjectFolder.ToUpperInvariant()),
+            new ProjectDefinition(Guid.NewGuid(), new string('p', 65), Path.Combine(testRoot, "LongName"))
+        }
+    }));
+    var normalizedProject = new AppSettingsService(normalizedProjectPath);
+    Assert(!normalizedProject.RecoveredFromCorruptSettings &&
+           normalizedProject.Projects.Count == 1 &&
+           normalizedProject.Projects[0].Name == "Valid Project" &&
+           normalizedProject.Projects[0].Folder == validProjectFolder,
+        "Loaded projects were not normalized safely.");
+    var cappedProjectPath = Path.Combine(testRoot, "project-normalize-limit.json");
+    await File.WriteAllTextAsync(cappedProjectPath, JsonSerializer.Serialize(new
+    {
+        Projects = Enumerable.Range(0, 35)
+            .Select(index => new ProjectDefinition(Guid.NewGuid(), $"Project {index:D2}",
+                Path.Combine(testRoot, $"ProjectFolder{index:D2}"))).ToArray()
+    }));
+    var cappedProject = new AppSettingsService(cappedProjectPath);
+    Assert(cappedProject.Projects.Count == 30 &&
+           cappedProject.Projects[0].Name == "Project 00" &&
+           cappedProject.Projects[^1].Name == "Project 29",
+        "Loaded projects exceeded 30 entries or lost order.");
+
     var cappedSettings = new AppSettingsService(Path.Combine(testRoot, "saved-search-limit.json"));
     for (var index = 0; index < AppSettingsService.MaxSavedSearches; index++)
     {
