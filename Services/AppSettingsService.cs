@@ -717,7 +717,11 @@ public sealed class AppSettingsService
                 ProjectGroupingEnabled = projectGrouping,
                 FolderGroupingEnabled = folderGrouping,
                 ApplicationGroupingEnabled = applicationGrouping,
+                Language = string.Equals(settings.Language, "en", StringComparison.OrdinalIgnoreCase)
+                    ? "en"
+                    : "ko",
                 Theme = ThemeManager.Normalize(settings.Theme),
+                AutoBackupRetention = Math.Clamp(settings.AutoBackupRetention, 1, 30),
                 AutoRetentionEnabled = settings.AutoRetentionEnabled &&
                                         (autoRetentionDays > 0 || autoRetentionMaxItems > 0),
                 AutoRetentionDays = autoRetentionDays,

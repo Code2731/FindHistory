@@ -2725,11 +2725,12 @@ try
         "잘못된 자동 보존 설정 시도가 기존 값을 변경했습니다.");
     var sanitizedRetentionPath = Path.Combine(testRoot, "retention-sanitize.json");
     await File.WriteAllTextAsync(sanitizedRetentionPath,
-        """{"Theme":"sepia","AutoRetentionEnabled":true,"AutoRetentionDays":-5,"AutoRetentionMaxItems":-2}""");
+        """{"Language":"fr","Theme":"sepia","AutoBackupRetention":99,"AutoRetentionEnabled":true,"AutoRetentionDays":-5,"AutoRetentionMaxItems":-2}""");
     var sanitizedRetention = new AppSettingsService(sanitizedRetentionPath);
     Assert(!sanitizedRetention.AutoRetentionEnabled && sanitizedRetention.AutoRetentionDays == 0 &&
-           sanitizedRetention.AutoRetentionMaxItems == 0 && sanitizedRetention.Theme == "dark",
-        "잘못된 자동 보존 또는 테마 설정 파일 값이 정규화되지 않았습니다.");
+           sanitizedRetention.AutoRetentionMaxItems == 0 && sanitizedRetention.Theme == "dark" &&
+           sanitizedRetention.Language == "ko" && sanitizedRetention.AutoBackupRetention == 30,
+        "잘못된 언어·테마·자동 백업/보존 설정 파일 값이 정규화되지 않았습니다.");
     LocalizationManager.Instance.SetLanguage(reloadedSettings.Language);
     Assert(LocalizationManager.Instance.Translate("최근 기록") == "Recent history" &&
            LocalizationManager.Instance.Translate("무결성 검사") == "Check integrity" &&
