@@ -451,6 +451,40 @@ public sealed class AppSettingsService
         return result;
     }
 
+    private static string[] NormalizeExcludedFoldersForLoad(IEnumerable<string?>? folders)
+    {
+        var result = new List<string>();
+        if (folders is null)
+        {
+            return [];
+        }
+        foreach (var folder in folders)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                continue;
+            }
+            try
+            {
+                var normalized = ExcludedFolderPathRules.Normalize([folder])[0];
+                if (result.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                result.Add(normalized);
+                if (result.Count >= 50)
+                {
+                    break;
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or
+                                           PathTooLongException)
+            {
+            }
+        }
+        return result.ToArray();
+    }
+
     private static string ValidateSavedSearchName(SavedSearch savedSearch)
     {
         ArgumentNullException.ThrowIfNull(savedSearch);
@@ -633,7 +667,7 @@ public sealed class AppSettingsService
             {
                 SavedSearches = NormalizeSavedSearches(settings.SavedSearches),
                 RecentSearches = NormalizeRecentSearches(settings.RecentSearches),
-                ExcludedFolders = ExcludedFolderPathRules.Normalize(settings.ExcludedFolders ?? []),
+                ExcludedFolders = NormalizeExcludedFoldersForLoad(settings.ExcludedFolders),
                 Projects = NormalizeProjects(settings.Projects ?? []),
                 ProjectGroupingEnabled = projectGrouping,
                 FolderGroupingEnabled = folderGrouping,

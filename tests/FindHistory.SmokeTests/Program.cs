@@ -2820,6 +2820,32 @@ try
            cappedNormalized.SavedSearches[^1].Name == "S29",
         "Loaded saved searches exceeded the configured limit or lost order.");
 
+    var normalizedExcludedPath = Path.Combine(testRoot, "excluded-folder-normalize.json");
+    var validExcludedFolder = Path.Combine(testRoot, "ExcludedNormalized");
+    await File.WriteAllTextAsync(normalizedExcludedPath, JsonSerializer.Serialize(new
+    {
+        ExcludedFolders = new[]
+        {
+            "", "relative", validExcludedFolder, validExcludedFolder.ToUpperInvariant(), "bad\0path"
+        }
+    }));
+    var normalizedExcluded = new AppSettingsService(normalizedExcludedPath);
+    Assert(!normalizedExcluded.RecoveredFromCorruptSettings &&
+           normalizedExcluded.ExcludedFolders.SequenceEqual([validExcludedFolder]),
+        "Loaded excluded folders were not normalized safely.");
+
+    var cappedExcludedPath = Path.Combine(testRoot, "excluded-folder-normalize-limit.json");
+    await File.WriteAllTextAsync(cappedExcludedPath, JsonSerializer.Serialize(new
+    {
+        ExcludedFolders = Enumerable.Range(0, 55)
+            .Select(index => Path.Combine(testRoot, $"Excluded{index:D2}")).ToArray()
+    }));
+    var cappedExcluded = new AppSettingsService(cappedExcludedPath);
+    Assert(cappedExcluded.ExcludedFolders.Count == 50 &&
+           cappedExcluded.ExcludedFolders[0] == Path.Combine(testRoot, "Excluded00") &&
+           cappedExcluded.ExcludedFolders[^1] == Path.Combine(testRoot, "Excluded49"),
+        "Loaded excluded folders exceeded 50 entries or lost order.");
+
     var cappedSettings = new AppSettingsService(Path.Combine(testRoot, "saved-search-limit.json"));
     for (var index = 0; index < AppSettingsService.MaxSavedSearches; index++)
     {
