@@ -62,7 +62,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 검색어와 필터 조합을 최대 30개까지 이름을 붙여 로컬에 저장하고 다시 불러오기, 같은 이름으로 저장하면 확인 후 덮어쓰기, 선택 삭제 시 확인 후 삭제
 - DB 백업과 별도로 설정(저장 검색·프로젝트·제외 폴더·테마·언어·자동 백업/보존·최근 검색어)을 파일로 내보내고 가져오기
 - 파일 열기(없는 파일은 찾을 수 없음 안내) 및 파일 탐색기에서 위치 열기(파일이 삭제·이동된 경우 남아 있는 상위 폴더 열기), 웹 주소는 기본 브라우저에서 열기, 결과 항목 우클릭 메뉴(선택 후 `Shift+F10`·메뉴 키로도 열기)에서 열기·위치 열기·경로 복사·파일 이름 복사·존재 상태 다시 확인·상세·이 폴더 제외·기록 삭제 실행
-- 선택한 항목의 전체 경로를 클립보드로 복사 — `Ctrl+Shift+C`, `Ctrl+K`/`Ctrl+F` 검색창 포커스, `Esc`·검색창 ✕ 버튼으로 검색어 지우기(검색어가 없으면 `Esc`로 필터 초기화), `F5` 새로고침, 결과표에서 `Enter`로 열기, `Ctrl+PageUp`/`Ctrl+PageDown`으로 이전/다음 페이지 이동, `F1`로 단축키 목록 보기
+- 선택한 항목의 전체 경로 복사(`Ctrl+Shift+C`)·파일 이름 복사(`Ctrl+Shift+N`) — `Ctrl+K`/`Ctrl+F` 검색창 포커스, `Esc`·검색창 ✕ 버튼으로 검색어 지우기(검색어가 없으면 `Esc`로 필터 초기화), `F5` 새로고침, 결과표에서 `Enter`로 열기, `Ctrl+PageUp`/`Ctrl+PageDown`으로 이전/다음 페이지 이동, `F1`로 단축키 목록 보기
 - 검색 결과의 폴더별·프로젝트별·애플리케이션별 그룹 보기
 - 사용자 지정 프로젝트 추가·수정·삭제와 프로젝트별 결과 보기
 - 현재 DB를 다른 폴더로 이동하거나 기존 `findhistory.db` 선택, 현재 DB 전체 경로를 클립보드로 복사
@@ -456,7 +456,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Saves up to 30 named search combinations locally and restores them, offering confirmation to overwrite when saving with an existing name and confirming before deleting a selected search
 - Exports and imports settings (saved searches, projects, excluded folders, theme, language, automatic backup/retention, recent searches) separately from database backups
 - Opens a file (showing a localized not-found status for missing files) or reveals its location in File Explorer (opening the existing parent folder when the file was deleted or moved); right-clicking a result row selects it and offers Open, Open location, Copy path, Copy file name, Recheck availability, Details, Exclude this folder, and Delete history in a themed context menu (also opened with `Shift+F10` or the Menu key on the selected row)
-- Copies the selected item's full path to the clipboard, with keyboard shortcuts: `Ctrl+Shift+C` copy path, `Ctrl+K`/`Ctrl+F` focus search, `Esc` or the search clear button to clear search (or clear filters with `Esc` when the search box is empty), `F5` refresh, `Enter` to open a result row, and `Ctrl+PageUp`/`Ctrl+PageDown` for previous/next page, and `F1` for the shortcut list
+- Copies the selected item's full path (`Ctrl+Shift+C`) or file name (`Ctrl+Shift+N`) to the clipboard, with keyboard shortcuts: `Ctrl+Shift+C` copy path, `Ctrl+K`/`Ctrl+F` focus search, `Esc` or the search clear button to clear search (or clear filters with `Esc` when the search box is empty), `F5` refresh, `Enter` to open a result row, and `Ctrl+PageUp`/`Ctrl+PageDown` for previous/next page, and `F1` for the shortcut list
 - Moves the current database or switches to an existing `findhistory.db`, and copies the current database path to the clipboard
 - Exports the complete history and per-open events to CSV or JSON
 - Keeps recording in the system tray after the window is closed

@@ -508,6 +508,16 @@ public partial class MainWindow : Window
         {
             _viewModel.CopyPathCommand.Execute(null);
             e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.N &&
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+            (ModifierKeys.Control | ModifierKeys.Shift) &&
+            !IsTextEntryFocused() &&
+            _viewModel.CopyNameCommand.CanExecute(null))
+        {
+            _viewModel.CopyNameCommand.Execute(null);
+            e.Handled = true;
         }
     }
 
@@ -517,6 +527,7 @@ public partial class MainWindow : Window
         var text = string.Join(Environment.NewLine,
             $"Ctrl+K / Ctrl+F — {T("검색창 포커스")}",
             $"Ctrl+Shift+C — {T("선택 항목 전체 경로 복사")}",
+            $"Ctrl+Shift+N — {T("선택 항목 파일 이름 복사")}",
             $"F5 — {T("최근 항목 새로고침")}",
             $"Ctrl+PageUp / Ctrl+PageDown — {T("이전 / 다음 페이지")}",
             $"Esc — {T("검색어 지우기, 검색어가 없으면 필터 초기화")}",

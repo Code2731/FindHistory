@@ -446,6 +446,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["키보드 단축키 (F1)"] = "Keyboard shortcuts (F1)",
             ["검색창 포커스"] = "Focus search",
             ["선택 항목 전체 경로 복사"] = "Copy selected item path",
+            ["선택 항목 파일 이름 복사"] = "Copy selected item file name",
             ["최근 항목 새로고침"] = "Refresh recent items",
             ["이전 / 다음 페이지"] = "Previous / next page",
             ["검색어 지우기, 검색어가 없으면 필터 초기화"] =

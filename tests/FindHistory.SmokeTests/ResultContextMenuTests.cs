@@ -81,6 +81,8 @@ internal static class ResultContextMenuTests
               codeBehind.Contains("PlacementMode.Bottom", StringComparison.Ordinal) &&
               codeBehind.Contains("Key.PageUp", StringComparison.Ordinal) &&
               codeBehind.Contains("Key.PageDown", StringComparison.Ordinal) &&
+              codeBehind.Contains("Key.N", StringComparison.Ordinal) &&
+              codeBehind.Contains("_viewModel.CopyNameCommand.Execute(null);", StringComparison.Ordinal) &&
               codeBehind.Contains("Key.F1", StringComparison.Ordinal) &&
               codeBehind.Contains("ShowKeyboardShortcuts", StringComparison.Ordinal) &&
               codeBehind.Contains("_viewModel.ClearFiltersCommand.Execute(null);", StringComparison.Ordinal),
