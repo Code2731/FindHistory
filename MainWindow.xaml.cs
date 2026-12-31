@@ -329,6 +329,15 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+        if (ExcludedFolderPathRules.IsExcluded(folder, _viewModel.ExcludedFolders))
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                LocalizationManager.Instance.Translate("이미 제외된 폴더입니다."),
+                LocalizationManager.Instance.Translate("제외 폴더"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         var answer = System.Windows.MessageBox.Show(
             this,
             LocalizationManager.Instance.Format(

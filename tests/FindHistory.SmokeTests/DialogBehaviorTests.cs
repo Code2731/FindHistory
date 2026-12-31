@@ -91,6 +91,10 @@ internal static class DialogBehaviorTests
               mainCode.Contains("최근 검색어를 모두 지울까요?", StringComparison.Ordinal) &&
               mainCode.Contains("_viewModel.ClearRecentSearches();", StringComparison.Ordinal),
             "Clearing all recent searches is not guarded by confirmation.");
+        Check(mainCode.Contains("ExcludedFolderPathRules.IsExcluded(folder, _viewModel.ExcludedFolders)",
+                StringComparison.Ordinal) &&
+              mainCode.Contains("이미 제외된 폴더입니다.", StringComparison.Ordinal),
+            "Excluding an already excluded folder is not detected before confirmation.");
         return Task.CompletedTask;
     }
 

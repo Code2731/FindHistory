@@ -1651,8 +1651,25 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public Task<bool> AddExcludedFolderAsync(string path) =>
-        SaveExcludedFoldersAsync(_settings.ExcludedFolders.Append(path));
+    public Task<bool> AddExcludedFolderAsync(string path)
+    {
+        string normalized;
+        try
+        {
+            normalized = ExcludedFolderPathRules.Normalize([path])[0];
+        }
+        catch (Exception ex) when (ex is ArgumentException or ArgumentOutOfRangeException or
+                                       NotSupportedException or PathTooLongException)
+        {
+            return SaveExcludedFoldersAsync(_settings.ExcludedFolders.Append(path));
+        }
+        if (ExcludedFolderPathRules.IsExcluded(normalized, _settings.ExcludedFolders))
+        {
+            StatusText = LocalizationManager.Instance.Translate("이미 제외된 폴더입니다.");
+            return Task.FromResult(false);
+        }
+        return SaveExcludedFoldersAsync(_settings.ExcludedFolders.Append(normalized));
+    }
 
     public Task<bool> RemoveExcludedFolderAsync(string path) =>
         SaveExcludedFoldersAsync(_settings.ExcludedFolders.Where(folder =>

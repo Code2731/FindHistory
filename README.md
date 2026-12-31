@@ -41,7 +41,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - `ComDlg32` 레지스트리와 편집기 상태 DB 변경을 실시간 감시하고 1.5초 디바운스 후 자동 재스캔
 - Jump List DestList 접근 횟수를 대상별 최대값으로 추정 횟수에 반영
 - 최근 항목 폴더 실시간 감시 및 파일 감시 오류 시 자동 전체 재검사
-- 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정 — 결과 우클릭 메뉴에서 선택 항목의 폴더를 바로 제외 가능
+- 재시작 후에도 유지되는 기록 일시정지와 제외 폴더 설정 — 결과 우클릭 메뉴에서 선택 항목의 폴더를 바로 제외 가능, 이미 제외된 폴더는 중복 저장하지 않고 안내
 - 손상된 `settings.json`은 같은 폴더의 고유한 `.corrupt` 백업으로 보관하고 기본 설정으로 안전하게 시작하며, 데이터 저장소에서 백업 위치를 열고 진단 보고서에서 복구 상태를 확인
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
 - 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU·편집기 최근 항목·앱 마지막 폴더·URI 기록)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
@@ -433,7 +433,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Watches `ComDlg32` registry and editor state-database changes in real time and rescans after a 1.5-second debounce
 - Applies the maximum DestList access count per target to the estimated open count
 - Watches the Recent Items directory in real time and automatically rescans after watcher errors
-- Saves recording pause and excluded-folder settings across restarts; exclude the selected item's folder directly from the result context menu
+- Saves recording pause and excluded-folder settings across restarts; exclude the selected item's folder directly from the result context menu, and already excluded folders are reported instead of duplicated
 - Recovers from a corrupted `settings.json` by keeping it as a unique `.corrupt` backup in the same folder and starting with defaults; open the backup location from Data storage and inspect the recovery state in the diagnostics report
 - Tracks how often an item reappears and when it was last seen
 - Shows each item's collection source (Recent Items, Jump List, recent documents, Open/Save MRU, editor recent items, or last visited folder) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports

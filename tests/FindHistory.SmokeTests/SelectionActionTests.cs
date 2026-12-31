@@ -117,6 +117,14 @@ internal static class SelectionActionTests
         await vm.CheckExistenceCommand.ExecuteAsync();
         Check(vm.StatusText == "파일 존재 상태가 그대로입니다.",
             "Immediate existence recheck did not report an unchanged status.");
+        var excludedFolder = Path.Combine(root, "reports");
+        Check(await vm.AddExcludedFolderAsync(excludedFolder) &&
+              vm.ExcludedFolders.SequenceEqual([excludedFolder]),
+            "Excluded folder was not added from the result action.");
+        Check(!await vm.AddExcludedFolderAsync(excludedFolder + Path.DirectorySeparatorChar) &&
+              vm.ExcludedFolders.Count == 1 &&
+              vm.StatusText == "이미 제외된 폴더입니다.",
+            "Duplicate excluded folder was saved or not reported.");
 
         vm.SearchText = "annual";
         Check(vm.ClearSearchCommand.CanExecute(null),
