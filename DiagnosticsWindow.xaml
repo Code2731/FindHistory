@@ -65,25 +65,27 @@
 
         <Grid Grid.Row="6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="10" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="10" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="RefreshButton" Content="{loc:Translate '새로고침'}" Click="OnRefreshClick" />
-            <Button Grid.Column="2" Content="{loc:Translate '정보 복사'}" Click="OnCopyClick" />
-            <Button Grid.Column="4" Content="{loc:Translate '로그 폴더 열기'}" Click="OnOpenLogFolderClick" />
-            <CheckBox x:Name="MaskSensitivePathsCheckBox" Grid.Column="5"
-                      Content="{loc:Translate '경로 가리기'}"
-                      IsChecked="True" Margin="16,0,0,0" VerticalAlignment="Center"
-                      AutomationProperties.Name="{loc:Translate '경로 가리기'}"
-                      ToolTip="{loc:Translate '진단 보고서에서 Windows 경로와 URL을 가립니다'}"
-                      Click="OnMaskSensitivePathsClick" />
-            <Button Grid.Column="6" Content="{loc:Translate '닫기'}" Style="{StaticResource PrimaryButton}"
-                    Click="OnCloseClick" IsCancel="True" MinWidth="82" />
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="RefreshButton" Content="{loc:Translate '새로고침'}"
+                        Click="OnRefreshClick" Margin="0,0,8,0" />
+                <Button Content="{loc:Translate '정보 복사'}"
+                        Click="OnCopyClick" Margin="0,0,8,0" />
+                <Button x:Name="SaveReportButton" Content="{loc:Translate '보고서 저장'}"
+                        Click="OnSaveReportClick" Margin="0,0,8,0" />
+                <Button Content="{loc:Translate '로그 폴더 열기'}"
+                        Click="OnOpenLogFolderClick" Margin="0,0,8,0" />
+                <CheckBox x:Name="MaskSensitivePathsCheckBox"
+                          Content="{loc:Translate '경로 가리기'}"
+                          IsChecked="True" Margin="8,0,0,0" VerticalAlignment="Center"
+                          AutomationProperties.Name="{loc:Translate '경로 가리기'}"
+                          ToolTip="{loc:Translate '진단 보고서에서 Windows 경로와 URL을 가립니다'}"
+                          Click="OnMaskSensitivePathsClick" />
+            </WrapPanel>
+            <Button Grid.Column="1" Content="{loc:Translate '닫기'}" Style="{StaticResource PrimaryButton}"
+                    Click="OnCloseClick" IsCancel="True" MinWidth="82" Margin="12,0,0,0" />
         </Grid>
     </Grid>
 </Window>

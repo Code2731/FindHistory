@@ -328,7 +328,11 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["기록 준비 중"] = "Preparing history", ["최근 활동 준비 중"] = "Preparing recent activity",
             ["진단 정보"] = "Diagnostics",
             ["최근 항목 감시 상태, 데이터베이스 통계와 마지막 오류를 확인합니다."] = "View recent-item monitoring, database statistics, and the last error.",
-            ["정보 복사"] = "Copy report", ["로그 폴더 열기"] = "Open log folder", ["닫기"] = "Close",
+            ["정보 복사"] = "Copy report", ["보고서 저장"] = "Save report",
+            ["로그 폴더 열기"] = "Open log folder", ["닫기"] = "Close",
+            ["진단 보고서 저장"] = "Save diagnostics report",
+            ["텍스트 파일 (*.txt)|*.txt|모든 파일 (*.*)|*.*"] =
+                "Text files (*.txt)|*.txt|All files (*.*)|*.*",
             ["기록을 보관할 위치를 바꾸거나 이전 DB를 다시 연결합니다."] = "Change the history location or reconnect an existing database.",
             ["현재 데이터베이스"] = "Current database", ["폴더 열기"] = "Open folder",
             ["현재 DB 이동"] = "Move current database",

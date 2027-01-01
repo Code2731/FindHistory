@@ -70,7 +70,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 트레이 아이콘 왼쪽 클릭 또는 실행 중 재실행으로 기존 창을 복원·활성화하고, 트레이 메뉴에서 새로고침·기록 일시정지·다시 시작, 데이터 저장소·진단 창 열기 — 빠른 연속 재실행 신호도 순서대로 큐에 보관해 누락 없이 활성화
 - 메인 창 위치·크기·최대화 상태를 기억하고 재시작 시 현재 모니터 영역 안으로 보정해 복원 — 창 닫기·트레이 종료·Windows 종료/로그오프 시에도 저장, 실행 중 모니터 구성이 바뀌면 현재 가상 화면 안으로 다시 보정
 - 선택적인 Windows 로그인 시 자동 실행
-- 감시 상태·파일 존재 상태 갱신 현황·DB 통계·수집원별 통계·애플리케이션별 통계·마지막 오류를 확인하는 진단 창(기본 켜짐인 경로 가리기 포함)과 DB 무결성 검사·검색 인덱스 재구축 로컬 복구 도구
+- 감시 상태·파일 존재 상태 갱신 현황·DB 통계·수집원별 통계·애플리케이션별 통계·마지막 오류를 확인하는 진단 창(기본 켜짐인 경로 가리기 포함, 현재 설정을 적용한 진단 보고서 파일 저장 지원)과 DB 무결성 검사·검색 인덱스 재구축 로컬 복구 도구
 - 14일 보관·파일 크기 회전을 적용하고 로컬 경로·HTTP(S) URL을 가리는 로컬 진단 로그
 - SQLite FTS5 및 검색 인덱스를 사용한 대량 기록 검색
 - 네트워크 계정이나 클라우드 연결 없이 로컬에서 동작
@@ -308,7 +308,7 @@ DB 암호화를 켜면 같은 폴더에 DPAPI 보호 키 파일이 생성됩니�
 %LocalAppData%\FindHistory\Logs
 ```
 
-진단 로그는 로컬에만 저장되며 14일이 지난 파일은 앱 시작 시 자동으로 정리됩니다. 로그 메시지와 예외에 포함된 Windows 로컬 경로와 HTTP(S) URL은 `<path>`, `<url>`로 가려집니다. **진단** 창의 **경로 가리기**는 기본적으로 켜져 있어 진단 보고서와 **정보 복사** 내용에서도 Windows 경로와 URL을 `<path>`, `<url>`로 표시합니다. 전체 경로를 확인하려면 선택을 해제하세요. 화면에 표시되는 오류 메시지에는 경로가 포함될 수 있으므로 로그나 화면 메시지를 공유하기 전에 내용을 확인하세요.
+진단 로그는 로컬에만 저장되며 14일이 지난 파일은 앱 시작 시 자동으로 정리됩니다. 로그 메시지와 예외에 포함된 Windows 로컬 경로와 HTTP(S) URL은 `<path>`, `<url>`로 가려집니다. **진단** 창의 **경로 가리기**는 기본적으로 켜져 있어 진단 보고서와 **정보 복사**, **보고서 저장**으로 저장하는 UTF-8 텍스트 파일에서도 Windows 경로와 URL을 `<path>`, `<url>`로 표시합니다. 전체 경로를 확인하려면 선택을 해제하세요. 진단 보고서 저장에 실패하면 임시 파일을 정리하고 상태를 안내하며, 로그에는 예외 형식만 기록합니다. 화면에 표시되는 오류 메시지에는 경로가 포함될 수 있으므로 로그나 화면 메시지를 공유하기 전에 내용을 확인하세요.
 
 메인 화면의 **데이터 저장소**에서 기록을 유지한 채 DB를 다른 폴더로 옮기거나, 다른 위치의 기존 `findhistory.db`를 선택할 수 있습니다. DB는 실행 파일과 별도로 유지되므로 앱을 업데이트하거나 설치 프로그램으로 설치·제거하거나 게시 폴더를 교체해도 기록이 남습니다.
 
@@ -463,7 +463,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Left-clicking the tray icon or re-launching while FindHistory is running restores and activates the existing window; refresh recent items, pause and resume recording, or open Data storage and Diagnostics from the tray menu. Rapid repeated launch signals are queued without being dropped.
 - Remembers the main window position, size, and maximized state, clamped to the current monitor area on restart and re-clamped into the virtual screen when the monitor configuration changes while running; also saves on window close, tray exit, and Windows shutdown/logoff
 - Optional background startup at Windows sign-in
-- Diagnostics window for watcher health, file availability refresh status, database statistics, collection-source statistics, application statistics, and the latest error (with path hiding enabled by default), plus local database integrity check and search index rebuild recovery tools
+- Diagnostics window for watcher health, file availability refresh status, database statistics, collection-source statistics, application statistics, and the latest error (with path hiding enabled by default), save-report-to-file using the current path-hiding setting, plus local database integrity check and search index rebuild recovery tools
 - Local diagnostic logs with 14-day retention, size-based rotation, and redaction of local paths and HTTP(S) URLs
 - Uses SQLite FTS5 and dedicated indexes for large histories
 - Works locally without an account or cloud connection
@@ -686,7 +686,7 @@ Diagnostic log location:
 %LocalAppData%\FindHistory\Logs
 ```
 
-Diagnostic logs remain local and files older than 14 days are removed at application startup. Windows local paths and HTTP(S) URLs in log messages and exceptions are masked as `<path>` and `<url>`. The **Hide paths** checkbox in the **Diagnostics** window is enabled by default, so the diagnostics report and **Copy report** also show `<path>` and `<url>` placeholders; clear it to view full paths. On-screen error messages may still contain a path, so review the content before sharing logs or screen messages.
+Diagnostic logs remain local and files older than 14 days are removed at application startup. Windows local paths and HTTP(S) URLs in log messages and exceptions are masked as `<path>` and `<url>`. The **Hide paths** checkbox in the **Diagnostics** window is enabled by default, so the diagnostics report, **Copy report**, and **Save report** UTF-8 text files also use `<path>` and `<url>` placeholders; clear it to view full paths. If saving a report fails, the temporary file is removed, the failure is shown locally, and only the exception type is logged. On-screen error messages may still contain a path, so review the content before sharing logs or screen messages.
 
 Use **Data storage** on the main screen to move the database without losing existing history, or select an existing `findhistory.db` elsewhere. The database is kept separately from the executable, so updating the app, installing or uninstalling it with the installer, or replacing the publish directory does not remove your history.
 
