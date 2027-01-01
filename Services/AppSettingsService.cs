@@ -121,7 +121,17 @@ public sealed class AppSettingsService
     {
         var settings = _settings;
         return new RecordingConfiguration(settings.RecordingPaused, settings.ExcludedFolders.ToArray(),
-            settings.RecordingResumeAfterUtc);
+            NormalizeRecordingResumeAfterUtc(settings.RecordingResumeAfterUtc));
+    }
+
+    private static DateTimeOffset? NormalizeRecordingResumeAfterUtc(DateTimeOffset? resumeAfterUtc)
+    {
+        if (resumeAfterUtc is not { } cutoff)
+        {
+            return null;
+        }
+        var now = DateTimeOffset.UtcNow;
+        return cutoff > now ? now : cutoff;
     }
 
     public void SetRecordingPaused(bool paused)
@@ -767,6 +777,8 @@ public sealed class AppSettingsService
                     ? "en"
                     : "ko",
                 Theme = ThemeManager.Normalize(settings.Theme),
+                RecordingResumeAfterUtc =
+                    NormalizeRecordingResumeAfterUtc(settings.RecordingResumeAfterUtc),
                 AutoBackupRetention = Math.Clamp(settings.AutoBackupRetention, 1, 30),
                 AutoRetentionEnabled = settings.AutoRetentionEnabled &&
                                         (autoRetentionDays > 0 || autoRetentionMaxItems > 0),
