@@ -451,6 +451,29 @@ public sealed class AppSettingsService
         return result;
     }
 
+    private static string? NormalizeDatabasePathForLoad(string? databasePath)
+    {
+        if (string.IsNullOrWhiteSpace(databasePath))
+        {
+            return null;
+        }
+        try
+        {
+            var expanded = Environment.ExpandEnvironmentVariables(databasePath.Trim());
+            if (expanded.IndexOf('\0') >= 0)
+            {
+                return null;
+            }
+            var fullPath = Path.GetFullPath(expanded);
+            return fullPath.IndexOf('\0') >= 0 ? null : fullPath;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or
+                                       PathTooLongException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
     private static string[] NormalizeExcludedFoldersForLoad(IEnumerable<string?>? folders)
     {
         var result = new List<string>();
@@ -710,6 +733,7 @@ public sealed class AppSettingsService
             var autoRetentionMaxItems = NormalizeAutoRetentionItems(settings.AutoRetentionMaxItems);
             return settings with
             {
+                DatabasePath = NormalizeDatabasePathForLoad(settings.DatabasePath),
                 SavedSearches = NormalizeSavedSearches(settings.SavedSearches),
                 RecentSearches = NormalizeRecentSearches(settings.RecentSearches),
                 ExcludedFolders = NormalizeExcludedFoldersForLoad(settings.ExcludedFolders),

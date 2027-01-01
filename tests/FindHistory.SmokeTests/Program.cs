@@ -688,7 +688,7 @@ try
     var extendedActivity = await database.GetDailyActivityAsync(
         new HistoryDateRange(
             new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero),
-            new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            DateTimeOffset.UtcNow.AddDays(2),
             "확장 활동 범위"),
         TimeZoneInfo.Utc);
     Assert(extendedActivity.Sum(day => day.OpenCount) == databaseDiagnostics.StoredEvents,
@@ -2731,6 +2731,19 @@ try
            sanitizedRetention.AutoRetentionMaxItems == 0 && sanitizedRetention.Theme == "dark" &&
            sanitizedRetention.Language == "ko" && sanitizedRetention.AutoBackupRetention == 30,
         "잘못된 언어·테마·자동 백업/보존 설정 파일 값이 정규화되지 않았습니다.");
+
+    var invalidDatabasePathSettingsPath = Path.Combine(testRoot, "invalid-db-path-settings.json");
+    await File.WriteAllTextAsync(invalidDatabasePathSettingsPath, JsonSerializer.Serialize(new
+    {
+        DatabasePath = new string('x', 40000),
+        Language = "en"
+    }));
+    var invalidDatabasePathSettings = new AppSettingsService(invalidDatabasePathSettingsPath);
+    Assert(!invalidDatabasePathSettings.RecoveredFromCorruptSettings &&
+           string.Equals(invalidDatabasePathSettings.DatabasePath,
+               FindHistory.AppPaths.DefaultDatabasePath, StringComparison.OrdinalIgnoreCase) &&
+           invalidDatabasePathSettings.Language == "en",
+        "잘못된 DB 경로 설정이 기본 DB 경로로 보정되지 않거나 다른 설정을 잃었습니다.");
     LocalizationManager.Instance.SetLanguage(reloadedSettings.Language);
     Assert(LocalizationManager.Instance.Translate("최근 기록") == "Recent history" &&
            LocalizationManager.Instance.Translate("무결성 검사") == "Check integrity" &&
