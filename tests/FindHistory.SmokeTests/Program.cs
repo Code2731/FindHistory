@@ -2821,6 +2821,30 @@ try
            !normalizedSearchSettings.RecoveredFromCorruptSettings,
         "Loaded saved searches were not normalized safely.");
 
+    var normalizedSearchFolderPath = Path.Combine(testRoot, "saved-search-folder-normalize.json");
+    var validSearchFolder = Path.Combine(testRoot, "SavedSearchFolder");
+    await File.WriteAllTextAsync(normalizedSearchFolderPath, JsonSerializer.Serialize(new
+    {
+        SavedSearches = new[]
+        {
+            new SavedSearch(Guid.NewGuid(), "Valid Folder", "q", "", null,
+                validSearchFolder + Path.DirectorySeparatorChar, null, null, false),
+            new SavedSearch(Guid.NewGuid(), "Relative Folder", "q", "", null,
+                "relative\\folder", null, null, false),
+            new SavedSearch(Guid.NewGuid(), "Invalid Folder", "q", "", null,
+                "bad\0folder", null, null, false)
+        }
+    }));
+    var normalizedSearchFolders = new AppSettingsService(normalizedSearchFolderPath);
+    Assert(!normalizedSearchFolders.RecoveredFromCorruptSettings &&
+           normalizedSearchFolders.SavedSearches.Single(search => search.Name == "Valid Folder").Folder ==
+           validSearchFolder &&
+           normalizedSearchFolders.SavedSearches.Single(search => search.Name == "Relative Folder").Folder ==
+           string.Empty &&
+           normalizedSearchFolders.SavedSearches.Single(search => search.Name == "Invalid Folder").Folder ==
+           string.Empty,
+        "Saved search folder conditions were not normalized safely.");
+
     var cappedSavedSearchPath = Path.Combine(testRoot, "saved-search-normalize-limit.json");
     await File.WriteAllTextAsync(cappedSavedSearchPath, JsonSerializer.Serialize(new
     {

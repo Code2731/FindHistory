@@ -440,7 +440,7 @@ public sealed class AppSettingsService
                 Name = name,
                 SearchText = search.SearchText ?? string.Empty,
                 Extension = search.Extension ?? string.Empty,
-                Folder = search.Folder ?? string.Empty,
+                Folder = NormalizeSavedSearchFolder(search.Folder),
                 ApplicationName = search.ApplicationName ?? string.Empty
             });
             if (result.Count >= MaxSavedSearches)
@@ -471,6 +471,28 @@ public sealed class AppSettingsService
                                        PathTooLongException or System.Security.SecurityException)
         {
             return null;
+        }
+    }
+
+    private static string NormalizeSavedSearchFolder(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            return string.Empty;
+        }
+        try
+        {
+            var expanded = Environment.ExpandEnvironmentVariables(folder.Trim());
+            if (!Path.IsPathFullyQualified(expanded))
+            {
+                return string.Empty;
+            }
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(expanded));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or
+                                       PathTooLongException or System.Security.SecurityException)
+        {
+            return string.Empty;
         }
     }
 
