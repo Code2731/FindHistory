@@ -3032,6 +3032,14 @@ try
     Assert(!blockedSettings.AutoRetentionEnabled && blockedSettings.AutoRetentionDays == 0 &&
            blockedSettings.AutoRetentionMaxItems == 0,
         "자동 보존 설정 저장 실패 뒤 메모리 값이 먼저 바뀌었습니다.");
+    Assert(!File.Exists(blockedSettingsPath + ".tmp"),
+        "설정 저장 실패 뒤 임시 설정 파일이 남았습니다.");
+    var failedExportTarget = Path.Combine(testRoot, "failed-export-target");
+    Directory.CreateDirectory(failedExportTarget);
+    await AssertThrowsAsync(() => Task.Run(() => settings.ExportSettings(failedExportTarget)),
+        "폴더를 설정 내보내기 대상으로 지정했는데 실패하지 않았습니다.");
+    Assert(Directory.Exists(failedExportTarget) && !File.Exists(failedExportTarget + ".tmp"),
+        "설정 내보내기 실패 뒤 대상 폴더가 손상되었거나 임시 파일이 남았습니다.");
 
     var autoSettings = new AppSettingsService(Path.Combine(testRoot, "auto-settings.json"));
     var autoDirectory = Path.Combine(testRoot, "automatic-backups");

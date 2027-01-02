@@ -250,16 +250,8 @@ public sealed class AppSettingsService
 
     public void ExportSettings(string destinationPath)
     {
-        var fullPath = Path.GetFullPath(destinationPath);
-        var directory = Path.GetDirectoryName(fullPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
         var json = JsonSerializer.Serialize(_settings with { DatabasePath = null }, SettingsJsonOptions);
-        var temporaryPath = fullPath + ".tmp";
-        File.WriteAllText(temporaryPath, json);
-        File.Move(temporaryPath, fullPath, overwrite: true);
+        WriteAtomically(Path.GetFullPath(destinationPath), json);
     }
 
     public void ImportSettings(string sourcePath)
@@ -810,11 +802,38 @@ public sealed class AppSettingsService
 
     private void Save(AppSettings settings)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_settingsPath)!);
-        var temporaryPath = _settingsPath + ".tmp";
         var json = JsonSerializer.Serialize(settings, SettingsJsonOptions);
-        File.WriteAllText(temporaryPath, json);
-        File.Move(temporaryPath, _settingsPath, overwrite: true);
+        WriteAtomically(Path.GetFullPath(_settingsPath), json);
+    }
+
+    private static void WriteAtomically(string fullPath, string content)
+    {
+        var directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+        var temporaryPath = fullPath + ".tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, content);
+            File.Move(temporaryPath, fullPath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                {
+                    File.Delete(temporaryPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Best-effort cleanup of the temporary settings file.
+            }
+            throw;
+        }
     }
 
     private sealed record AppSettings(string? DatabasePath)
