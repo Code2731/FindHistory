@@ -448,6 +448,7 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["최근 검색어"] = "Recent searches",
             ["검색어 지우기"] = "Clear search",
             ["키보드 단축키"] = "Keyboard shortcuts",
+            ["현재 검색 조건 저장"] = "Save current search",
             ["키보드 단축키 (F1)"] = "Keyboard shortcuts (F1)",
             ["검색창 포커스"] = "Focus search",
             ["선택 항목 전체 경로 복사"] = "Copy selected item path",

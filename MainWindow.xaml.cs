@@ -489,6 +489,15 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.S &&
+            (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) ==
+            (ModifierKeys.Control | ModifierKeys.Shift) &&
+            _viewModel.SaveSearchCommand.CanExecute(null))
+        {
+            _viewModel.SaveSearchCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.F5 && _viewModel.RefreshCommand.CanExecute(null))
         {
             _viewModel.RefreshCommand.Execute(null);
@@ -535,6 +544,7 @@ public partial class MainWindow : Window
         static string T(string key) => LocalizationManager.Instance.Translate(key);
         var text = string.Join(Environment.NewLine,
             $"Ctrl+K / Ctrl+F — {T("검색창 포커스")}",
+            $"Ctrl+Shift+S — {T("현재 검색 조건 저장")}",
             $"Ctrl+Shift+C — {T("선택 항목 전체 경로 복사")}",
             $"Ctrl+Shift+N — {T("선택 항목 파일 이름 복사")}",
             $"F5 — {T("최근 항목 새로고침")}",

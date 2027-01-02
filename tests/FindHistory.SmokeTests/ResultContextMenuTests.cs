@@ -85,15 +85,19 @@ internal static class ResultContextMenuTests
               codeBehind.Contains("_viewModel.CopyNameCommand.Execute(null);", StringComparison.Ordinal) &&
               codeBehind.Contains("Key.F1", StringComparison.Ordinal) &&
               codeBehind.Contains("ShowKeyboardShortcuts", StringComparison.Ordinal) &&
+              codeBehind.Contains("Key.S", StringComparison.Ordinal) &&
+              codeBehind.Contains("_viewModel.SaveSearchCommand.Execute(null);", StringComparison.Ordinal) &&
+              codeBehind.Contains("Ctrl+Shift+S", StringComparison.Ordinal) &&
               codeBehind.Contains("_viewModel.ClearFiltersCommand.Execute(null);", StringComparison.Ordinal),
-            "Keyboard context menu, pagination, filter reset, or shortcut help was not wired.");
+            "Keyboard context menu, pagination, filter reset, save-search shortcut, or shortcut help was not wired.");
 
         var previousLanguage = LocalizationManager.Instance.Language;
         try
         {
             LocalizationManager.Instance.SetLanguage("en");
-            Check(LocalizationManager.Instance.Translate("열기") == "Open",
-                "Context menu open action was not localized.");
+            Check(LocalizationManager.Instance.Translate("열기") == "Open" &&
+                  LocalizationManager.Instance.Translate("현재 검색 조건 저장") == "Save current search",
+                "Context menu open action or save-search shortcut label was not localized.");
         }
         finally
         {
