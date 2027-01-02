@@ -305,7 +305,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         searchText ??= string.Empty;
         extension ??= string.Empty;
         folder ??= string.Empty;
-        specificDate = (specificDate ?? DateTime.Today).Date;
+        specificDate = HistoryDateRangeFactory.NormalizeCalendarDate(specificDate);
         var searchChanged = _searchText != searchText;
         var extensionChanged = _extensionFilter != extension;
         var existenceChanged = _selectedExistence != existence;
@@ -1084,7 +1084,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         get => _specificDate;
         set
         {
-            var normalizedDate = (value ?? DateTime.Today).Date;
+            var normalizedDate = HistoryDateRangeFactory.NormalizeCalendarDate(value);
             if (SetField(ref _specificDate, normalizedDate))
             {
                 ClearSavedSearchSelection();
@@ -3288,7 +3288,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 return null;
             }
 
-            var start = selectedDate.Date;
+            var start = HistoryDateRangeFactory.NormalizeCalendarDate(selectedDate);
             return HistoryDateRangeFactory.CreateLocalCalendarRange(
                 start, start.AddDays(1), start.ToString("yyyy-MM-dd"));
         }

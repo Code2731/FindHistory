@@ -445,13 +445,25 @@ public sealed class AppSettingsService
             {
                 continue;
             }
+            var specificDate = search.IsSpecificDate &&
+                               search.SpecificDate is { } date &&
+                               HistoryDateRangeFactory.IsSafeCalendarDate(date)
+                ? date.Date
+                : (DateTime?)null;
+            var calendarDayCount = search.IsSpecificDate
+                ? null
+                : NormalizeSavedSearchCalendarDayCount(search.CalendarDayCount);
             result.Add(search with
             {
                 Name = name,
                 SearchText = search.SearchText ?? string.Empty,
                 Extension = search.Extension ?? string.Empty,
                 Folder = NormalizeSavedSearchFolder(search.Folder),
-                ApplicationName = search.ApplicationName ?? string.Empty
+                CalendarDayCount = calendarDayCount,
+                SpecificDate = specificDate,
+                ApplicationName = search.NoApplication
+                    ? string.Empty
+                    : search.ApplicationName ?? string.Empty
             });
             if (result.Count >= MaxSavedSearches)
             {
@@ -483,6 +495,9 @@ public sealed class AppSettingsService
             return null;
         }
     }
+
+    private static int? NormalizeSavedSearchCalendarDayCount(int? calendarDayCount) =>
+        calendarDayCount is 1 or 7 or 30 or 365 ? calendarDayCount : null;
 
     private static string NormalizeSavedSearchFolder(string? folder)
     {

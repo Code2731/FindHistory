@@ -2845,6 +2845,60 @@ try
            string.Empty,
         "Saved search folder conditions were not normalized safely.");
 
+    var normalizedSearchDatePath = Path.Combine(testRoot, "saved-search-date-normalize.json");
+    var validSpecificDate = new DateTime(2026, 12, 15);
+    await File.WriteAllTextAsync(normalizedSearchDatePath, JsonSerializer.Serialize(new
+    {
+        SavedSearches = new[]
+        {
+            new SavedSearch(Guid.NewGuid(), "Valid Specific", "q", "txt", null, "", 30,
+                validSpecificDate, true),
+            new SavedSearch(Guid.NewGuid(), "Max Specific", "q", "", null, "", null,
+                DateTime.MaxValue, true),
+            new SavedSearch(Guid.NewGuid(), "Min Specific", "q", "", null, "", null,
+                DateTime.MinValue, true),
+            new SavedSearch(Guid.NewGuid(), "Invalid Relative", "q", "", null, "", 14,
+                validSpecificDate, false),
+            new SavedSearch(Guid.NewGuid(), "No App Conflict", "q", "", null, "", null,
+                null, false, ApplicationName: "Demo App", NoApplication: true)
+        }
+    }));
+    var normalizedSearchDates = new AppSettingsService(normalizedSearchDatePath);
+    var validSpecificLoaded = normalizedSearchDates.SavedSearches.Single(search =>
+        search.Name == "Valid Specific");
+    var maxSpecificLoaded = normalizedSearchDates.SavedSearches.Single(search =>
+        search.Name == "Max Specific");
+    var minSpecificLoaded = normalizedSearchDates.SavedSearches.Single(search =>
+        search.Name == "Min Specific");
+    var invalidRelativeLoaded = normalizedSearchDates.SavedSearches.Single(search =>
+        search.Name == "Invalid Relative");
+    var noAppConflictLoaded = normalizedSearchDates.SavedSearches.Single(search =>
+        search.Name == "No App Conflict");
+    Assert(!normalizedSearchDates.RecoveredFromCorruptSettings &&
+           normalizedSearchDates.SavedSearches.Count == 5 &&
+           validSpecificLoaded.SpecificDate == validSpecificDate &&
+           validSpecificLoaded.CalendarDayCount is null &&
+           maxSpecificLoaded.IsSpecificDate && maxSpecificLoaded.SpecificDate is null &&
+           maxSpecificLoaded.CalendarDayCount is null &&
+           minSpecificLoaded.IsSpecificDate && minSpecificLoaded.SpecificDate is null &&
+           minSpecificLoaded.CalendarDayCount is null &&
+           !invalidRelativeLoaded.IsSpecificDate &&
+           invalidRelativeLoaded.SpecificDate is null &&
+           invalidRelativeLoaded.CalendarDayCount is null &&
+           noAppConflictLoaded.NoApplication &&
+           noAppConflictLoaded.ApplicationName == string.Empty,
+        "Saved search date and application conditions were not normalized safely.");
+
+    var importedSearchDateTarget = new AppSettingsService(
+        Path.Combine(testRoot, "saved-search-date-import.json"));
+    importedSearchDateTarget.ImportSettings(normalizedSearchDatePath);
+    Assert(importedSearchDateTarget.SavedSearches.Count == 5 &&
+           importedSearchDateTarget.SavedSearches.Single(search =>
+               search.Name == "Max Specific").SpecificDate is null &&
+           importedSearchDateTarget.SavedSearches.Single(search =>
+               search.Name == "Invalid Relative").CalendarDayCount is null,
+        "Imported saved search date conditions were not normalized safely.");
+
     var cappedSavedSearchPath = Path.Combine(testRoot, "saved-search-normalize-limit.json");
     await File.WriteAllTextAsync(cappedSavedSearchPath, JsonSerializer.Serialize(new
     {

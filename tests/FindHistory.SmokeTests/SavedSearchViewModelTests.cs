@@ -163,6 +163,21 @@ internal static class SavedSearchViewModelTests
         vm.SelectedSavedSearch = missingDate;
         await Task.Delay(300);
         Check(notifications.Count == 0, "같은 저장 검색을 다시 적용할 때 불필요한 갱신이 발생했습니다.");
+
+        var extremeDate = preset with { Id = Guid.NewGuid(), SpecificDate = DateTime.MaxValue };
+        vm.SelectedSavedSearch = extremeDate;
+        Check(vm.SpecificDate == DateTime.Today && vm.IsSpecificDateSelected &&
+              vm.FilterChips.Any(chip => chip.Key == "date"),
+            "저장 검색의 경계를 벗어난 날짜가 오늘로 보정되지 않았습니다.");
+        await Task.Delay(300);
+        Check(!vm.StatusText.StartsWith("검색 실패:", StringComparison.Ordinal),
+            "경계를 벗어난 저장 검색 날짜 적용이 검색 오류를 발생시켰습니다.");
+        vm.SpecificDate = date;
+        Check(vm.SpecificDate == date, "정상 날짜가 날짜 선택기에 반영되지 않았습니다.");
+        vm.SpecificDate = DateTime.MinValue;
+        Check(vm.SpecificDate == DateTime.Today,
+            "날짜 선택기의 경계를 벗어난 날짜가 오늘로 보정되지 않았습니다.");
+
         vm.SelectedSavedSearch = preset;
         vm.ClearFiltersCommand.Execute(null);
         await WaitUntilAsync(() => vm.Items.Count == 4);

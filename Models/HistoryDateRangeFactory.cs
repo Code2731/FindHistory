@@ -4,6 +4,25 @@ namespace FindHistory.Models;
 
 public static class HistoryDateRangeFactory
 {
+    private static readonly DateTime MinSafeCalendarDate = new(2, 1, 1);
+    private static readonly DateTime MaxSafeCalendarDate = new(9998, 12, 31);
+
+    public static bool IsSafeCalendarDate(DateTime date)
+    {
+        var normalized = date.Date;
+        return normalized >= MinSafeCalendarDate && normalized <= MaxSafeCalendarDate;
+    }
+
+    public static DateTime NormalizeCalendarDate(DateTime? date)
+    {
+        if (date is not { } value)
+        {
+            return DateTime.Today;
+        }
+        var normalized = value.Date;
+        return IsSafeCalendarDate(normalized) ? normalized : DateTime.Today;
+    }
+
     public static HistoryDateRange CreateLocalCalendarRange(
         DateTime startLocal,
         DateTime endLocal,
