@@ -2834,23 +2834,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         bool maskSensitivePaths = true,
         CancellationToken cancellationToken = default)
     {
-        var temporaryPath = string.Empty;
         try
         {
             var report = await BuildDiagnosticsReportAsync(maskSensitivePaths, cancellationToken);
             var fullPath = Path.GetFullPath(destinationPath);
-            var directory = Path.GetDirectoryName(fullPath);
-            if (!string.IsNullOrEmpty(directory))
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            temporaryPath = fullPath + ".tmp";
-            await File.WriteAllTextAsync(
-                temporaryPath, report, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-                cancellationToken);
-            File.Move(temporaryPath, fullPath, overwrite: true);
-            temporaryPath = string.Empty;
+            await TextReportFile.WriteAtomicAsync(fullPath, report, cancellationToken);
             _log.Information("Diagnostics report saved.");
             StatusText = LocalizationManager.Instance.Format(
                 "진단 보고서를 저장했습니다: {0}", "Diagnostics report saved: {0}", fullPath);
@@ -2863,20 +2851,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 "진단 보고서 저장 실패: {0}", "Diagnostics report save failed: {0}",
                 LocalizationManager.Instance.Translate(ex.Message));
             return false;
-        }
-        finally
-        {
-            if (temporaryPath.Length > 0)
-            {
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Best-effort cleanup of the temporary report file.
-                }
-            }
         }
     }
 

@@ -41,7 +41,12 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button Content="{loc:Translate '정보 복사'}" Click="OnCopyClick" />
+            <StackPanel Orientation="Horizontal">
+                <Button Content="{loc:Translate '정보 복사'}" Click="OnCopyClick" Margin="0,0,8,0" />
+                <Button x:Name="SaveReportButton" Content="{loc:Translate '저장'}"
+                        Click="OnSaveClick"
+                        ToolTip="{loc:Translate '상세 정보를 텍스트 파일로 저장합니다'}" />
+            </StackPanel>
             <Button Grid.Column="2" Content="{loc:Translate '닫기'}" Style="{StaticResource PrimaryButton}"
                     Click="OnCloseClick" IsCancel="True" MinWidth="82" />
         </Grid>

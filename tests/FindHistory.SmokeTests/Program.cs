@@ -4373,6 +4373,7 @@ try
     await DatabaseChangeAutomationTests.RunAsync(testRoot);
     await CorruptSettingsRecoveryTests.RunAsync(testRoot);
     await DiagnosticsSaveTests.RunAsync(testRoot);
+    await ItemDetailsSaveTests.RunAsync();
     await RecordingResumeNormalizationTests.RunAsync(testRoot);
     await SelectionActionTests.RunAsync(testRoot);
     await RevealTargetTests.RunAsync(testRoot);
@@ -4383,7 +4384,7 @@ try
     await RecentSearchTests.RunAsync(testRoot);
     await UpdateTests.RunAsync(testRoot);
     await HeatmapViewModelTests.RunAsync(testRoot);
-    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·접근성 정적 감사·시작 검색창 포커스·필터 초기화 상태·결과 우클릭 메뉴·결과 폴더 제외·제외 폴더 중복 안내·결과 키보드 메뉴·메인 필터 레이아웃·종료 시 창 배치 저장·모니터 변경 보정·대화상자 Esc 닫기·영어 번역 감사·단일 인스턴스 창 활성화·창 위치/크기 기억·설정 내보내기/가져오기·설정 폴더 열기·가져오기 자동 실행·DB 전환 자동 실행·가져오기 창 배치 적용·설정 파일 크기 제한·저장 검색 덮어쓰기·손상된 설정 복구·손상 백업 5개 보관·복구 백업 안내·결과 경로 복사·파일 이름 복사·파일 이름 복사 단축키·DB 경로 복사·검색 지우기·Esc 필터 초기화·F1 단축키 안내·페이지/검색 저장 단축키·파일 상위 폴더 열기·없는 파일 열기 안내·존재 상태 즉시 확인·로그 경로 비식별화·진단 보고서 저장·기록 재개 시각 정규화·최근 검색어 제안·개별 삭제·전체 지우기 확인·자동 백업 상태·즉시 확인·자동 보존 상태·파일 존재 상태 진단·업데이트 확인·다운로드·진행률·취소·릴리스 날짜/크기·SHA-256 검증, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
+    Console.WriteLine("PASS: 히트맵·저장 검색·필터 화면 모델, 기록 삭제·재수집 차단·자동 보존 정책·DB 암호화(DPAPI/SQLCipher)·100만 건 페이징·가상화·로컬 진단·복구 도구·라이트 테마·접근성·접근성 정적 감사·시작 검색창 포커스·필터 초기화 상태·결과 우클릭 메뉴·결과 폴더 제외·제외 폴더 중복 안내·결과 키보드 메뉴·메인 필터 레이아웃·종료 시 창 배치 저장·모니터 변경 보정·대화상자 Esc 닫기·영어 번역 감사·단일 인스턴스 창 활성화·창 위치/크기 기억·설정 내보내기/가져오기·설정 폴더 열기·가져오기 자동 실행·DB 전환 자동 실행·가져오기 창 배치 적용·설정 파일 크기 제한·저장 검색 덮어쓰기·손상된 설정 복구·손상 백업 5개 보관·복구 백업 안내·결과 경로 복사·파일 이름 복사·파일 이름 복사 단축키·DB 경로 복사·검색 지우기·Esc 필터 초기화·F1 단축키 안내·페이지/검색 저장 단축키·파일 상위 폴더 열기·없는 파일 열기 안내·존재 상태 즉시 확인·로그 경로 비식별화·진단 보고서 저장·항목 상세 저장·기록 재개 시각 정규화·최근 검색어 제안·개별 삭제·전체 지우기 확인·자동 백업 상태·즉시 확인·자동 보존 상태·파일 존재 상태 진단·업데이트 확인·다운로드·진행률·취소·릴리스 날짜/크기·SHA-256 검증, 명령 실패·취소·중복 실행, 로그, 저장/복원/필터 내보내기, 검색, 날짜 경계/DST, 활동 집계, 진단, 기존 DB 이관, DB 이동/전환 복구, 설정 장애 복구, 실시간 감시(최근 항목·Jump List·Shell MRU·편집기 상태 DB), 기록 제어, 폴더·프로젝트 그룹화, 존재 상태 갱신, 저장 공간 정리");
 }
 finally
 {

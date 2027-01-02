@@ -329,6 +329,8 @@ public sealed class LocalizationManager : INotifyPropertyChanged
             ["진단 정보"] = "Diagnostics",
             ["최근 항목 감시 상태, 데이터베이스 통계와 마지막 오류를 확인합니다."] = "View recent-item monitoring, database statistics, and the last error.",
             ["정보 복사"] = "Copy report", ["보고서 저장"] = "Save report",
+            ["항목 상세 저장"] = "Save item details",
+            ["상세 정보를 텍스트 파일로 저장합니다"] = "Save details to a text file",
             ["로그 폴더 열기"] = "Open log folder", ["닫기"] = "Close",
             ["진단 보고서 저장"] = "Save diagnostics report",
             ["텍스트 파일 (*.txt)|*.txt|모든 파일 (*.*)|*.*"] =

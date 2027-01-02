@@ -45,7 +45,7 @@ Windows의 **최근 항목** 목록은 보관 기간과 개수가 제한적입�
 - 손상된 `settings.json`은 같은 폴더의 고유한 `.corrupt` 백업으로 보관하고 기본 설정으로 안전하게 시작하며, 데이터 저장소에서 백업 위치를 열고 진단 보고서에서 복구 상태를 확인
 - 동일 파일의 재등장 횟수와 마지막 기록 시각 누적
 - 항목별 수집원(최근 항목·Jump List·최근 문서·열기/저장 MRU·편집기 최근 항목·앱 마지막 폴더·URI 기록)과 정확·추정 신뢰도를 표시하고, 수집원별 관측 횟수·최초/최종 시각을 집계해 내보내기
-- 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인
+- 선택한 항목의 수집원별 횟수·최초/최종 관측·앱·링크 경로를 상세 창에서 확인하고 정보 복사·UTF-8 텍스트 파일 저장 지원
 - 선택한 항목 또는 현재 검색 조건에 맞는 기록을 확인 후 FindHistory DB에서 삭제 — Windows 최근 항목·Jump List·레지스트리와 실제 파일은 변경하지 않음
 - 선택적 자동 보존 — 보존 기간(로컬 날짜 기준 최근 N일)과 최대 항목 수(최근 기록 순) 중 하나 이상을 기준으로 오래된 기록을 자동 정리
 - 선택적 DB 암호화 — SQLCipher로 DB 파일을 암호화하고 Windows DPAPI로 보호한 키를 같은 폴더의 `findhistory.db.key` 파일에 보관
@@ -308,7 +308,7 @@ DB 암호화를 켜면 같은 폴더에 DPAPI 보호 키 파일이 생성됩니�
 %LocalAppData%\FindHistory\Logs
 ```
 
-진단 로그는 로컬에만 저장되며 14일이 지난 파일은 앱 시작 시 자동으로 정리됩니다. 로그 메시지와 예외에 포함된 Windows 로컬 경로와 HTTP(S) URL은 `<path>`, `<url>`로 가려집니다. **진단** 창의 **경로 가리기**는 기본적으로 켜져 있어 진단 보고서와 **정보 복사**, **보고서 저장**으로 저장하는 UTF-8 텍스트 파일에서도 Windows 경로와 URL을 `<path>`, `<url>`로 표시합니다. 전체 경로를 확인하려면 선택을 해제하세요. 진단 보고서 저장에 실패하면 임시 파일을 정리하고 상태를 안내하며, 로그에는 예외 형식만 기록합니다. 화면에 표시되는 오류 메시지에는 경로가 포함될 수 있으므로 로그나 화면 메시지를 공유하기 전에 내용을 확인하세요.
+진단 로그는 로컬에만 저장되며 14일이 지난 파일은 앱 시작 시 자동으로 정리됩니다. 로그 메시지와 예외에 포함된 Windows 로컬 경로와 HTTP(S) URL은 `<path>`, `<url>`로 가려집니다. **진단** 창의 **경로 가리기**는 기본적으로 켜져 있어 진단 보고서와 **정보 복사**, **보고서 저장**으로 저장하는 UTF-8 텍스트 파일에서도 Windows 경로와 URL을 `<path>`, `<url>`로 표시합니다. 전체 경로를 확인하려면 선택을 해제하세요. 진단 보고서 저장에 실패하면 임시 파일을 정리하고 상태를 안내하며, 로그에는 예외 형식만 기록합니다. **항목 상세** 창에서 저장하는 UTF-8 텍스트 파일에는 전체 경로가 포함되므로 공유하기 전에 내용을 확인하세요. 화면에 표시되는 오류 메시지에도 경로가 포함될 수 있으므로 로그나 화면 메시지를 공유하기 전에 내용을 확인하세요.
 
 메인 화면의 **데이터 저장소**에서 기록을 유지한 채 DB를 다른 폴더로 옮기거나, 다른 위치의 기존 `findhistory.db`를 선택할 수 있습니다. DB는 실행 파일과 별도로 유지되므로 앱을 업데이트하거나 설치 프로그램으로 설치·제거하거나 게시 폴더를 교체해도 기록이 남습니다.
 
@@ -437,7 +437,7 @@ Your history is not sent to an external server. It remains in the database file 
 - Recovers from a corrupted `settings.json` by keeping it as a unique `.corrupt` backup in the same folder and starting with defaults; open the backup location from Data storage and inspect the recovery state in the diagnostics report
 - Tracks how often an item reappears and when it was last seen
 - Shows each item's collection source (Recent Items, Jump List, recent documents, Open/Save MRU, editor recent items, or last visited folder) and exact/estimated confidence, with per-source observation counts and first/last-seen times in exports
-- Shows per-source counts, first/last observations, application, and link path in a details window
+- Shows per-source counts, first/last observations, application, and link path in a details window, with copy and UTF-8 text file save
 - Deletes the selected item or records matching the current search conditions from the FindHistory database after confirmation, without changing Windows recent items, Jump Lists, the registry, or actual files
 - Opt-in automatic retention removes old records using a retention period (recent local calendar days) and/or a maximum item count (most recently seen first)
 - Optional database encryption encrypts the database file with SQLCipher and stores a Windows DPAPI-protected key in `findhistory.db.key` beside it
@@ -686,7 +686,7 @@ Diagnostic log location:
 %LocalAppData%\FindHistory\Logs
 ```
 
-Diagnostic logs remain local and files older than 14 days are removed at application startup. Windows local paths and HTTP(S) URLs in log messages and exceptions are masked as `<path>` and `<url>`. The **Hide paths** checkbox in the **Diagnostics** window is enabled by default, so the diagnostics report, **Copy report**, and **Save report** UTF-8 text files also use `<path>` and `<url>` placeholders; clear it to view full paths. If saving a report fails, the temporary file is removed, the failure is shown locally, and only the exception type is logged. On-screen error messages may still contain a path, so review the content before sharing logs or screen messages.
+Diagnostic logs remain local and files older than 14 days are removed at application startup. Windows local paths and HTTP(S) URLs in log messages and exceptions are masked as `<path>` and `<url>`. The **Hide paths** checkbox in the **Diagnostics** window is enabled by default, so the diagnostics report, **Copy report**, and **Save report** UTF-8 text files also use `<path>` and `<url>` placeholders; clear it to view full paths. If saving a report fails, the temporary file is removed, the failure is shown locally, and only the exception type is logged. Files saved from the **Item details** window include full paths, so review them before sharing. On-screen error messages may also contain a path, so review the content before sharing logs or screen messages.
 
 Use **Data storage** on the main screen to move the database without losing existing history, or select an existing `findhistory.db` elsewhere. The database is kept separately from the executable, so updating the app, installing or uninstalling it with the installer, or replacing the publish directory does not remove your history.
 
